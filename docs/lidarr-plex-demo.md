@@ -64,11 +64,11 @@ This extends Path A or B: after Cuearr has verified and published every output F
 3. Optionally set the import poll interval. The safety-net poller retries eligible completed jobs whose import state is `none` or `failed`.
 4. Trigger the album through Path A, Path B, or the watch folder. Cuearr sends Lidarr `POST /api/v1/command` with `{"name":"DownloadedAlbumsScan","path":"<mapped-output-dir>"}`.
 
-Split and import have separate states. A rejected or unavailable Lidarr request records `import_status=failed` and the sanitized error, while the verified split remains `status=completed` and its FLACs remain published. Use **Request import** on the completed job to retry manually.
+Split and import have separate states. A rejected or unavailable Lidarr request records `import_status=failed` and the sanitized error, while the verified split remains `status=completed` and its FLACs remain published. **Request import** retries a completed job whose import status is `none` or `failed`. A job already marked `skipped` (connector was off when the split finished) returns HTTP 500 and is not retried.
 
 **Verified in automated tests:** command payload/path mapping, API-key redaction, import-state transitions, manual request, retry polling, and preservation of completed split status on import failure.
 
-**Operator validation still required:** no live Lidarr server runs in CI. Confirm that your Lidarr version accepts `DownloadedAlbumsScan`, both containers resolve the mapped directory to the same files, and Lidarr imports those FLACs into its configured root.
+**Live check (2026-12-10):** [Path C proof](lidarr-pathc-proof-2026-12-10.md) against Lidarr 3.1.6.5079. Cuearr marked the import `imported` after Lidarr accepted the command. The command then finished `unsuccessful` / `Failed to import`, and nothing was added to the music root. The synthetic files stayed in the dedicated download folder.
 
 ## Expected Cuearr output
 
