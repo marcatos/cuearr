@@ -315,8 +315,8 @@
     const requestImportAction =
       j.status === "completed" && settings.lidarr_import_enabled
         ? '<button type="button" id="btn-import"' +
-          (importState === "imported" || importState === "skipped"
-            ? ' disabled title="This import cannot be requested again"'
+          (importState === "imported"
+            ? ' disabled title="This import already completed"'
             : "") +
           ">Request import</button>"
         : "";

@@ -143,6 +143,17 @@ test("late responses for a different job do not replace the current job", async 
   assert.equal(browser.element("view").innerHTML, current);
 });
 
+test("skipped imports can be requested again", async function () {
+  const browser = browserAt("#/jobs/job-1");
+  browser.respond(0, { id: "job-1", status: "completed", import_status: "skipped", import_error: "Lidarr import disabled or not configured" });
+  browser.respond(1, { lidarr_import_enabled: true });
+  await settle();
+  assert.match(
+    browser.element("view").innerHTML,
+    /<button type="button" id="btn-import">Request import<\/button>/,
+  );
+});
+
 test("import button posts the request and renders its result", async function () {
   const browser = browserAt("#/jobs/job-1");
   const job = { id: "job-1", status: "completed", import_status: "failed", import_error: "Lidarr unavailable" };

@@ -358,6 +358,8 @@ func (s *Server) handleImportJob(w http.ResponseWriter, r *http.Request) {
 		status := http.StatusInternalServerError
 		if errors.Is(err, domain.ErrNotFound) {
 			status = http.StatusNotFound
+		} else if errors.Is(err, domain.ErrConflict) {
+			status = http.StatusConflict
 		}
 		writeError(w, status, err.Error())
 		slog.Error("job import request failed",
