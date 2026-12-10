@@ -95,9 +95,22 @@ pct destroy 184 --purge 1
 
 Do not delete `/hot/downloads` itself.
 
-## Rough edges (for a later fix)
+## Rerun after the fixes (same CT, image built from this branch)
 
-1. **False import success.** `import_status=imported` means the command POST returned success. Lidarr’s command result (`unsuccessful` / `Failed to import`) is not observed.
-2. **`skipped` is terminal.** Enabling the connector after a split cannot request import for that job. The API returns 500, not a 409 with a recoverable status.
-3. **Track file names.** shntool wrote `split-track01.flac` and `split-track02.flac`, not the CUE titles `Proof One` / `Proof Two`. Lidarr had no existing artist `Cuearr Test Proof` and did not create one. A scan of an unknown album is not a library import.
-4. **This worker cannot host the proof.** `10.100.30.111` has no `shntool`, `flac`, Docker, or the media mounts. Path C needs a guest that bind-mounts `/hot/downloads` the same way Lidarr does.
+The container was rebuilt as `cuearr:pathc` and started again on CT184. A second synthetic album used performer `Cuearr Rerun Proof`, album `Path C Rerun`, tracks `Rerun One` and `Rerun Two`, `REM DATE 2026`.
+
+| Check | Outcome |
+|---|---|
+| Layout | `/data/downloads/cuearr-test/out/Cuearr Rerun Proof/Path C Rerun/` |
+| Files | `01 - Rerun One.flac`, `02 - Rerun Two.flac` |
+| Tags on track 1 | `TITLE=Rerun One`, `ARTIST=Cuearr Rerun Proof`, `ALBUMARTIST=Cuearr Rerun Proof`, `ALBUM=Path C Rerun`, `TRACKNUMBER=1`, `DATE=2026` |
+| Cuearr import | `failed`, error `lidarr command 327475 unsuccessful: Failed to import` |
+| Manual reimport | `POST /api/v1/jobs/{id}/import` returned **200** with `import_status=failed` and the same Lidarr message (command 327478). It no longer returns 500 for a skipped or failed job. |
+| Library | No `Cuearr*` directory under `/data/media/music`. |
+
+Lidarr still refuses the scan because `Cuearr Rerun Proof` is not an artist it already has. `DownloadedAlbumsScan` does not create artists. A scan that matched a monitored album would copy files into `/data/media/music`, which would change the real library, so that was not attempted. The user flow is: add or already have the artist and album in Lidarr, then let Path C scan the split folder. Adding that artist is a Lidarr library change and was left undone.
+
+## Rough edges that remain
+
+1. **Unknown albums cannot be imported by the scan alone.** Cuearr now reports the Lidarr failure honestly. Getting a file into the music root still needs the artist and album to exist in Lidarr first.
+2. **This worker cannot host the proof.** `10.100.30.111` has no `shntool`, `flac`, Docker, or the media mounts. Path C needs a guest that bind-mounts `/hot/downloads` the same way Lidarr does.
