@@ -1,7 +1,6 @@
 package domain_test
 
 import (
-	"path/filepath"
 	"testing"
 
 	"github.com/marcatos/cuearr/internal/domain"
@@ -28,14 +27,20 @@ func TestTrackFileNameFallsBackToNumber(t *testing.T) {
 	}
 }
 
-func TestAlbumDirUsesPerformerAndTitle(t *testing.T) {
-	got, ok := domain.AlbumDir(domain.CueSheet{Performer: "Cuearr Test", Title: "Path C"})
+func TestAlbumDirUsesPerformerTitleAndYear(t *testing.T) {
+	got, ok := domain.AlbumDir(domain.CueSheet{Performer: "Chris Zabriskie", Title: "Stunt Island", Date: "2011-09-27"})
 	if !ok {
 		t.Fatal("ok=false")
 	}
-	want := filepath.Join("Cuearr Test", "Path C")
-	if got != want {
-		t.Fatalf("dir=%q want %q", got, want)
+	if got != "Chris Zabriskie - Stunt Island (2011)" {
+		t.Fatalf("dir=%q", got)
+	}
+}
+
+func TestAlbumDirOmitsYearWhenDateIsAbsent(t *testing.T) {
+	got, ok := domain.AlbumDir(domain.CueSheet{Performer: "Cuearr Test", Title: "Path C"})
+	if !ok || got != "Cuearr Test - Path C" {
+		t.Fatalf("dir=%q ok=%v", got, ok)
 	}
 }
 

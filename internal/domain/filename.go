@@ -2,7 +2,6 @@ package domain
 
 import (
 	"fmt"
-	"path/filepath"
 	"strings"
 	"unicode"
 )
@@ -19,7 +18,9 @@ func TrackFileName(track CueTrack) string {
 	return fmt.Sprintf("%02d - %s.flac", track.Number, title)
 }
 
-// AlbumDir is Artist/Album when both names survive sanitizing.
+// AlbumDir is the single folder Lidarr's download scanner can parse:
+// "Artist - Album" or "Artist - Album (Year)". A nested Artist/Album path
+// is parsed as an unknown artist named after the album.
 // The bool is false when the caller should keep a collision-safe fallback.
 func AlbumDir(sheet CueSheet) (string, bool) {
 	artist := SanitizeFileComponent(sheet.Performer)
@@ -27,7 +28,28 @@ func AlbumDir(sheet CueSheet) (string, bool) {
 	if artist == "" || album == "" {
 		return "", false
 	}
-	return filepath.Join(artist, album), true
+	name := artist + " - " + album
+	if year := albumYear(sheet.Date); year != "" {
+		name += " (" + year + ")"
+	}
+	return name, true
+}
+
+func albumYear(date string) string {
+	digits := strings.TrimSpace(date)
+	if len(digits) < 4 {
+		return ""
+	}
+	year := digits[:4]
+	for _, r := range year {
+		if r < '0' || r > '9' {
+			return ""
+		}
+	}
+	if year < "1000" {
+		return ""
+	}
+	return year
 }
 
 // SanitizeFileComponent keeps a single path segment: no separators,

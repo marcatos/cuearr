@@ -139,8 +139,8 @@ func runE2ESplitFixture(t *testing.T, fixtureDir, imageName string) {
 			t.Fatalf("track %d name=%q want %q", i+1, filepath.Base(track), wantNames[i])
 		}
 	}
-	if filepath.Base(finished.OutDir) != "Fixture Album" || filepath.Base(filepath.Dir(finished.OutDir)) != "Cuearr Test" {
-		t.Fatalf("out dir=%q, want Cuearr Test/Fixture Album", finished.OutDir)
+	if filepath.Base(finished.OutDir) != "Cuearr Test - Fixture Album" {
+		t.Fatalf("out dir=%q, want Cuearr Test - Fixture Album", finished.OutDir)
 	}
 
 	expectedTags := [][5]string{

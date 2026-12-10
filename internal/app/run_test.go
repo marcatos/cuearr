@@ -171,7 +171,7 @@ func TestRunJob_SuccessMarksCompletedAndLogsFiles(t *testing.T) {
 	if len(splitter.outDirs) != 1 || splitter.outDirs[0] != staging {
 		t.Fatalf("split out dirs=%v, want [%q]", splitter.outDirs, staging)
 	}
-	finalOut := filepath.Join(baseOut, "Artist", "Album")
+	finalOut := filepath.Join(baseOut, "Artist - Album")
 	if got.OutDir != finalOut {
 		t.Fatalf("out_dir=%q, want %q", got.OutDir, finalOut)
 	}
@@ -345,7 +345,7 @@ func TestRunJob_InPlaceStagesBesideImageAndKeepsOriginals(t *testing.T) {
 	if len(splitter.outDirs) != 1 || splitter.outDirs[0] != staging {
 		t.Fatalf("split out dirs=%v, want [%q]", splitter.outDirs, staging)
 	}
-	finalOut := filepath.Join(imageDir, "Artist", "Album")
+	finalOut := filepath.Join(imageDir, "Artist - Album")
 	if got.OutDir != finalOut {
 		t.Fatalf("out_dir=%q, want %q", got.OutDir, finalOut)
 	}
