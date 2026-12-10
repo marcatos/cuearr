@@ -26,6 +26,19 @@ func TestBeginImportRequestAllowsNoneAndClearsPreviousError(t *testing.T) {
 	}
 }
 
+func TestBeginImportRequestAllowsSkippedRetry(t *testing.T) {
+	now := time.Date(2026, time.September, 11, 8, 0, 0, 0, time.UTC)
+	job := domain.Job{ImportStatus: domain.ImportSkipped, ImportError: "Lidarr import disabled or not configured"}
+
+	got, err := domain.BeginImportRequest(job, now)
+	if err != nil {
+		t.Fatalf("BeginImportRequest() error = %v", err)
+	}
+	if got.ImportStatus != domain.ImportRequested || got.ImportError != "" {
+		t.Fatalf("status=%q error=%q", got.ImportStatus, got.ImportError)
+	}
+}
+
 func TestBeginImportRequestAllowsFailedRetry(t *testing.T) {
 	now := time.Date(2026, time.September, 11, 8, 0, 0, 0, time.UTC)
 	job := domain.Job{ImportStatus: domain.ImportFailed, ImportError: "lidarr unavailable"}

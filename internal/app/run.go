@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -31,7 +32,7 @@ func (r JobRunner) RunJob(ctx context.Context, job domain.Job, outDir string, in
 	if inPlace {
 		stagingBase = filepath.Dir(job.ImagePath)
 	}
-	finalOut := filepath.Join(stagingBase, albumOutputKey(job))
+	finalOut := filepath.Join(stagingBase, r.albumDir(job))
 
 	running := domain.BeginAttempt(job, time.Now().UTC())
 	if err := r.Store.Update(ctx, running); err != nil {
@@ -117,6 +118,17 @@ func (r JobRunner) RunJob(ctx context.Context, job domain.Job, outDir string, in
 		runErr := cleanup(err)
 		return r.failJob(ctx, finished, result, runErr, log)
 	}
+	sheet, err := r.cueSheet(job.CuePath)
+	if err != nil {
+		runErr := cleanup(err)
+		return r.failJob(ctx, finished, result, runErr, log)
+	}
+	renamed, err := RenameSplitTracks(result.OutputFiles, sheet)
+	if err != nil {
+		runErr := cleanup(err)
+		return r.failJob(ctx, finished, result, runErr, log)
+	}
+	result.OutputFiles = renamed
 
 	stagedFiles := result.OutputFiles
 	result.OutputFiles = publishedPaths(finalOut, stagedFiles)
@@ -195,6 +207,32 @@ func (r JobRunner) failJob(
 	}
 	log.Warn("run job failed", "job_id", finished.ID, "error", runErr.Error())
 	return finished, runErr
+}
+
+func (r JobRunner) albumDir(job domain.Job) string {
+	sheet, err := r.cueSheet(job.CuePath)
+	if err == nil {
+		if dir, ok := domain.AlbumDir(sheet); ok {
+			return dir
+		}
+	}
+	return albumOutputKey(job)
+}
+
+func (r JobRunner) cueSheet(cuePath string) (domain.CueSheet, error) {
+	readFile := r.ReadFile
+	if readFile == nil {
+		readFile = os.ReadFile
+	}
+	data, err := readFile(cuePath)
+	if err != nil {
+		return domain.CueSheet{}, fmt.Errorf("read CUE %q: %w", cuePath, err)
+	}
+	sheet, err := domain.ParseCue(data)
+	if err != nil {
+		return domain.CueSheet{}, fmt.Errorf("parse CUE %q: %w", cuePath, err)
+	}
+	return sheet, nil
 }
 
 func albumOutputKey(job domain.Job) string {

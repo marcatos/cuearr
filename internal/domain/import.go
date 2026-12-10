@@ -14,7 +14,7 @@ func BeginImportRequest(job Job, now time.Time) (Job, error) {
 	}
 
 	switch status {
-	case ImportNone, ImportFailed:
+	case ImportNone, ImportFailed, ImportSkipped:
 	case ImportRequested:
 		if now.Before(job.ImportRequestedAt.Add(ImportRequestCooldown)) {
 			return job, fmt.Errorf("import request is within %s cooldown", ImportRequestCooldown)

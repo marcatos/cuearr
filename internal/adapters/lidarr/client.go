@@ -17,14 +17,17 @@ import (
 const responseSnippetLimit = 4 << 10
 
 type Client struct {
-	BaseURL    string
-	APIKey     string
-	HTTPClient *http.Client
-	PathMap    []domain.PathMapRule
+	BaseURL      string
+	APIKey       string
+	HTTPClient   *http.Client
+	PathMap      []domain.PathMapRule
+	PollInterval time.Duration
+	PollTimeout  time.Duration
 }
 
 func (c Client) Ping(ctx context.Context) error {
-	return c.do(ctx, http.MethodGet, "/api/v1/system/status", nil, "lidarr_ping")
+	_, err := c.do(ctx, http.MethodGet, "/api/v1/system/status", nil, "lidarr_ping")
+	return err
 }
 
 func (c Client) RequestImport(ctx context.Context, albumPath string) error {
@@ -35,11 +38,19 @@ func (c Client) RequestImport(ctx context.Context, albumPath string) error {
 		Name: "DownloadedAlbumsScan",
 		Path: domain.MapLidarrPath(albumPath, c.PathMap),
 	}
-	body, err := json.Marshal(payload)
+	encoded, err := json.Marshal(payload)
 	if err != nil {
 		return fmt.Errorf("encode Lidarr import request: %w", err)
 	}
-	return c.do(ctx, http.MethodPost, "/api/v1/command", body, "lidarr_request_import")
+	body, err := c.do(ctx, http.MethodPost, "/api/v1/command", encoded, "lidarr_request_import")
+	if err != nil {
+		return err
+	}
+	id, err := commandID(body)
+	if err != nil {
+		return err
+	}
+	return c.waitForCommand(ctx, id)
 }
 
 func (c Client) do(
@@ -48,7 +59,7 @@ func (c Client) do(
 	endpoint string,
 	body []byte,
 	operation string,
-) error {
+) ([]byte, error) {
 	started := time.Now()
 	slog.Info("Lidarr request started", "operation", operation)
 
@@ -64,7 +75,7 @@ func (c Client) do(
 			"duration_ms", time.Since(started).Milliseconds(),
 			"error_type", "build_request",
 		)
-		return fmt.Errorf("build Lidarr request: %w", err)
+		return nil, fmt.Errorf("build Lidarr request: %w", err)
 	}
 	request.Header.Set("X-Api-Key", c.APIKey)
 	if body != nil {
@@ -78,31 +89,30 @@ func (c Client) do(
 			"duration_ms", time.Since(started).Milliseconds(),
 			"error_type", "transport",
 		)
-		return fmt.Errorf("send Lidarr request: %w", err)
+		return nil, fmt.Errorf("send Lidarr request: %w", err)
 	}
 	defer response.Body.Close()
 
+	body, readErr := io.ReadAll(io.LimitReader(response.Body, responseSnippetLimit))
+	if readErr != nil {
+		slog.Error("Lidarr request failed",
+			"operation", operation,
+			"duration_ms", time.Since(started).Milliseconds(),
+			"status", response.StatusCode,
+			"error_type", "read_response",
+		)
+		return nil, fmt.Errorf("Lidarr returned HTTP %d; read response: %w", response.StatusCode, readErr)
+	}
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		snippet, readErr := io.ReadAll(io.LimitReader(response.Body, responseSnippetLimit))
-		if readErr != nil {
-			slog.Error("Lidarr request failed",
-				"operation", operation,
-				"duration_ms", time.Since(started).Milliseconds(),
-				"status", response.StatusCode,
-				"error_type", "read_response",
-			)
-			return fmt.Errorf("Lidarr returned HTTP %d; read response: %w", response.StatusCode, readErr)
-		}
-
 		slog.Warn("Lidarr request rejected",
 			"operation", operation,
 			"duration_ms", time.Since(started).Milliseconds(),
 			"status", response.StatusCode,
 		)
-		return fmt.Errorf(
+		return nil, fmt.Errorf(
 			"Lidarr returned HTTP %d: %s",
 			response.StatusCode,
-			c.sanitize(strings.TrimSpace(string(snippet))),
+			c.sanitize(strings.TrimSpace(string(body))),
 		)
 	}
 
@@ -111,7 +121,7 @@ func (c Client) do(
 		"duration_ms", time.Since(started).Milliseconds(),
 		"status", response.StatusCode,
 	)
-	return nil
+	return body, nil
 }
 
 func (c Client) httpClient() *http.Client {

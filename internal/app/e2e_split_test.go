@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -131,10 +132,20 @@ func runE2ESplitFixture(t *testing.T, fixtureDir, imageName string) {
 	if len(tracks) != 2 {
 		t.Fatalf("expected exactly 2 track flacs in %s, got %d (log=%q)", finished.OutDir, len(tracks), finished.Log)
 	}
+	sort.Strings(tracks)
+	wantNames := []string{"01 - Track One.flac", "02 - Track Two.flac"}
+	for i, track := range tracks {
+		if filepath.Base(track) != wantNames[i] {
+			t.Fatalf("track %d name=%q want %q", i+1, filepath.Base(track), wantNames[i])
+		}
+	}
+	if filepath.Base(finished.OutDir) != "Cuearr Test - Fixture Album" {
+		t.Fatalf("out dir=%q, want Cuearr Test - Fixture Album", finished.OutDir)
+	}
 
-	expectedTags := [][4]string{
-		{"TITLE=Track One", "ARTIST=Cuearr Test", "ALBUM=Fixture Album", "TRACKNUMBER=1"},
-		{"TITLE=Track Two", "ARTIST=Cuearr Test", "ALBUM=Fixture Album", "TRACKNUMBER=2"},
+	expectedTags := [][5]string{
+		{"TITLE=Track One", "ARTIST=Cuearr Test", "ALBUMARTIST=Cuearr Test", "ALBUM=Fixture Album", "TRACKNUMBER=1"},
+		{"TITLE=Track Two", "ARTIST=Cuearr Test", "ALBUMARTIST=Cuearr Test", "ALBUM=Fixture Album", "TRACKNUMBER=2"},
 	}
 	for i, track := range tracks {
 		info, inspectErr := audio.Inspect(ctx, track)

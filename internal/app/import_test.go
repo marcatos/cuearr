@@ -159,6 +159,26 @@ func TestImportService_RequestedWithinCooldownIsIdempotent(t *testing.T) {
 	}
 }
 
+func TestImportService_ReimportsSkippedJob(t *testing.T) {
+	ctx := context.Background()
+	job := completedImportJob("import-skipped", domain.ImportSkipped)
+	job.ImportError = "Lidarr import disabled or not configured"
+	store := newImportStore(t, job)
+	client := &fakeLidarrClient{}
+	service := app.ImportService{Store: store, Client: client}
+
+	got, err := service.RequestImportForJob(ctx, job.ID, enabledImportSettings())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ImportStatus != domain.ImportImported || got.ImportError != "" {
+		t.Fatalf("status=%q error=%q", got.ImportStatus, got.ImportError)
+	}
+	if len(client.paths) != 1 {
+		t.Fatalf("paths=%v", client.paths)
+	}
+}
+
 func TestImportService_RequestImportForJobRequiresCompletedJob(t *testing.T) {
 	ctx := context.Background()
 	job := completedImportJob("manual-running", domain.ImportNone)

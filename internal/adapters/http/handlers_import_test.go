@@ -3,6 +3,8 @@ package httpapi_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -88,6 +90,49 @@ func TestImportJob_RequestsImport(t *testing.T) {
 	}
 	if body.ID != want.ID || body.ImportStatus != domain.ImportImported {
 		t.Fatalf("body=%+v", body)
+	}
+}
+
+func TestImportJob_InvalidTransitionIsConflict(t *testing.T) {
+	srv := httpapi.New(httpapi.Deps{
+		Jobs:          &memJobStore{jobs: map[string]domain.Job{"job-1": {ID: "job-1", Status: domain.JobCompleted, ImportStatus: domain.ImportImported}}},
+		Settings:      &memSettingsStore{s: domain.Settings{Auth: domain.AuthSettings{APIKey: testAPIKey}}},
+		SessionSecret: []byte("test-session-secret"),
+		RequestImport: func(context.Context, string) (domain.Job, error) {
+			return domain.Job{}, fmt.Errorf("%w: import already completed", domain.ErrConflict)
+		},
+	})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/jobs/job-1/import", nil)
+	req.Header.Set("X-Api-Key", testAPIKey)
+	rec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), "import already completed") {
+		t.Fatalf("body=%s", rec.Body.String())
+	}
+}
+
+func TestImportJob_RecordedLidarrFailureIsOk(t *testing.T) {
+	failed := domain.Job{ID: "job-1", Status: domain.JobCompleted, ImportStatus: domain.ImportFailed, ImportError: "lidarr command 9 unsuccessful: Failed to import"}
+	srv := httpapi.New(httpapi.Deps{
+		Jobs:          &memJobStore{jobs: map[string]domain.Job{"job-1": failed}},
+		Settings:      &memSettingsStore{s: domain.Settings{Auth: domain.AuthSettings{APIKey: testAPIKey}}},
+		SessionSecret: []byte("test-session-secret"),
+		RequestImport: func(context.Context, string) (domain.Job, error) {
+			return failed, errors.New(failed.ImportError)
+		},
+	})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/jobs/job-1/import", nil)
+	req.Header.Set("X-Api-Key", testAPIKey)
+	rec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), "Failed to import") {
+		t.Fatalf("body=%s", rec.Body.String())
 	}
 }
 

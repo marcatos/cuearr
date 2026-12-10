@@ -16,7 +16,7 @@ type FLACInspector interface {
 }
 
 type TrackTags struct {
-	Title, Artist, Album, TrackNumber string
+	Title, Artist, AlbumArtist, Album, TrackNumber, Date string
 }
 
 type FLACTagger interface {

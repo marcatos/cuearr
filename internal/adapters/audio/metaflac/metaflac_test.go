@@ -125,8 +125,10 @@ func TestApplyTags_BuildsRemoveAndSetArgs(t *testing.T) {
 	tags := ports.TrackTags{
 		Title:       "Track One",
 		Artist:      "Artist",
+		AlbumArtist: "Album Artist",
 		Album:       "Album",
 		TrackNumber: "1",
+		Date:        "1999",
 	}
 
 	if err := c.ApplyTags(context.Background(), "/out/01.flac", tags); err != nil {
@@ -138,12 +140,16 @@ func TestApplyTags_BuildsRemoveAndSetArgs(t *testing.T) {
 	want := []string{
 		"--remove-tag=TITLE",
 		"--remove-tag=ARTIST",
+		"--remove-tag=ALBUMARTIST",
 		"--remove-tag=ALBUM",
 		"--remove-tag=TRACKNUMBER",
+		"--remove-tag=DATE",
 		"--set-tag=TITLE=Track One",
 		"--set-tag=ARTIST=Artist",
+		"--set-tag=ALBUMARTIST=Album Artist",
 		"--set-tag=ALBUM=Album",
 		"--set-tag=TRACKNUMBER=1",
+		"--set-tag=DATE=1999",
 		"/out/01.flac",
 	}
 	if !reflect.DeepEqual(runner.calls[0], want) {
