@@ -354,7 +354,7 @@ func (s *Server) handleImportJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	job, err := s.deps.RequestImport(r.Context(), id)
-	if err != nil {
+	if err != nil && job.ImportStatus != domain.ImportFailed && job.ImportStatus != domain.ImportImported {
 		status := http.StatusInternalServerError
 		if errors.Is(err, domain.ErrNotFound) {
 			status = http.StatusNotFound
