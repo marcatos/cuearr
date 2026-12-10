@@ -1,21 +1,25 @@
 # 10-minute onboarding (beta)
 
-Quick path: run Cuearr in Docker, drop a synthetic album in the watch folder, confirm verified tracks in `out`. No Lidarr required for this smoke test.
+First path for a new user: run **Cuearr v0.5.1** in Docker, drop a synthetic album in the watch folder, and confirm verified tracks in `out`. No Lidarr required for this smoke test. Lidarr comes after, in the [demo path](lidarr-plex-demo.md).
 
 ## Prerequisites
 
 - Docker with Compose
-- ~10 minutes
+- About 10 minutes
+- A clone of this repo (the commands below use `deploy/docker` and `scripts/`)
 
 ## 1. Start Cuearr with watch + out dirs
 
-From the repo root:
+From the repo root, use the published image (`ghcr.io/marcatos/cuearr:latest`, which tracks the newest release; today that is v0.5.1):
 
 ```bash
 cd deploy/docker
 export CUEARR_INITIAL_PASSWORD='choose-a-strong-password'
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
+
+To run the checkout you have instead of the published image, replace those two commands with `docker compose up -d --build`.
 
 Compose defaults (no extra env needed):
 
@@ -41,16 +45,12 @@ If any command is missing, rebuild from this repo or pull a current tag from [GH
 
 ## 3. Generate a synthetic album and drop it in watch
 
-On the **host** (repo root), create a copyright-free fixture:
+Back at the **repo root** (the previous step left you in `deploy/docker`), create a copyright-free fixture. The host needs `ffmpeg` or `sox`, plus `flac`:
 
 ```bash
+cd ../..
 bash scripts/generate_fixture.sh
-# default output: testdata/e2e_album/ (album.flac + album.cue)
-```
-
-Copy the album folder into the watch mount:
-
-```bash
+# default output: testdata/e2e_album/ (album.flac + album.cue, two 3-second tracks)
 cp -r testdata/e2e_album deploy/docker/watch/
 ```
 
@@ -58,16 +58,16 @@ On Windows, use `pwsh scripts/generate_fixture.ps1` and copy the folder into `de
 
 ## 4. What to expect
 
-1. UI **Queue** — job moves from pending → running → **completed** (verified split).
-2. Host **`deploy/docker/out/`** — subdirectory with per-track FLACs (e.g. two tracks for the default fixture).
-3. **History / logs** — no split failure; if the job errors, check logs for missing tools or bad CUE/image pairing.
+1. UI **Queue** — the job moves `queued` → `running` → `publishing` → **`completed`**. `completed` means the split was verified (two tracks for this fixture), not merely that shntool exited 0.
+2. Host **`deploy/docker/out/`** — an album subdirectory with two `.flac` files.
+3. **History / logs** — empty error text. If the job is `failed`, the log names a missing tool or a bad CUE/image pair.
 
-This matches the verified split cases exercised in CI ([compatibility matrix](compatibility-matrix.md)).
+This is the same FLAC fixture CI splits ([compatibility matrix](compatibility-matrix.md)). A PCM WAV fixture exists for CI (`scripts/generate_fixture.sh testdata/e2e_album_wav wav`); the Docker steps above use FLAC.
 
-## 5. Next: Lidarr Connect
+## 5. Next: Lidarr
 
-When Cuearr splits reliably, wire Lidarr so downloads trigger splits automatically:
+When that job is `completed` and the two FLACs are in `out/`, wire Lidarr:
 
-**[Lidarr / Plex demo path](lidarr-plex-demo.md)** — folder layout, webhook URL, API key, and optional custom script.
+**[Lidarr / Plex demo path](lidarr-plex-demo.md)** — folder layout, webhook URL, API key, custom script, and the optional “Enable Lidarr import” setting (Path C). CI checks the webhook and the import-request payload. It does not run your Lidarr or Plex.
 
-For install variants (Unraid, Helm, binary), see the [README](../README.md#homelab-install-paths).
+For other installers (Unraid, Helm, binary), see the [README](../README.md#homelab-install-paths). Unraid has a template; it is not a verified install path yet.
