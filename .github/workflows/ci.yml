@@ -1,7 +1,7 @@
 name: ci
 on:
   push:
-    branches: [main]
+    branches: [main, cursor/align-ci-docs-v051-ad0e]
   pull_request:
 jobs:
   test:
