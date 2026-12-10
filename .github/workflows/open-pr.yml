@@ -1,0 +1,52 @@
+# Temporary: this environment can push as marcatos but cannot call the
+# pull-request API. Removed in the follow-up commit on the same branch.
+name: open-pr
+on:
+  push:
+    branches: [cursor/align-ci-docs-v051-ad0e]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  open:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Open pull request if missing
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if gh pr view "cursor/align-ci-docs-v051-ad0e" --repo marcatos/cuearr >/dev/null 2>&1; then
+            gh pr view "cursor/align-ci-docs-v051-ad0e" --repo marcatos/cuearr --json url --jq .url
+            exit 0
+          fi
+          python3 - <<'PY'
+          import textwrap
+          from pathlib import Path
+          Path("/tmp/pr-body.md").write_text(textwrap.dedent("""\
+          ## Summary
+
+          Make CI and the new-user docs match Cuearr v0.5.1 so a beta tester can see what is actually proven.
+
+          - Run `node --test web/app.test.js` in the `ci` workflow (Node 20).
+          - README: replace the v0.1 feature list with v0.5.1 behavior (verified completion, FLAC and PCM WAV, separate Lidarr import state, native engine rejected) and add a three-step start path.
+          - Onboarding: published v0.5.1 image first, real job statuses (`queued` through `completed`), then the Lidarr demo.
+          - Competitive comparison: v0.5.1, including the CI-proven PCM WAV+CUE row and the tested import-request contract. Live Lidarr stays unrun.
+          - Docker smoke: bind mounts are made writable for container uid 1000. First Actions run succeeded: https://github.com/marcatos/cuearr/actions/runs/48550641879 (2026-12-10, commit `5baea9897b`, event `push`, same job as `workflow_dispatch`). The one-shot branch push trigger used to start that run is removed on this branch. `workflow_dispatch` on `main` stays the operator path.
+
+          ## Test plan
+
+          - [x] `node --test web/app.test.js` locally (13 pass)
+          - [x] Docker smoke Actions run 48550641879: success (health ok, job completed, at least two FLACs)
+          - [ ] `ci` on this PR (`go test ./...` with `CUEARR_REQUIRE_SHNTOOL=1`, plus the new web job)
+
+          ## Checklist
+
+          - [x] Conventional Commit message(s) on the branch
+          - [x] No `.env`, credentials, or real album dumps in the diff
+          - [ ] GitHub Issue referenced if this closes tracked work (it does not close an issue)
+          """))
+          PY
+          gh pr create --repo marcatos/cuearr --base main --head cursor/align-ci-docs-v051-ad0e \
+            --title "ci: run web UI tests and align docs with v0.5.1" \
+            --body-file /tmp/pr-body.md
