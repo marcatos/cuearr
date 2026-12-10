@@ -158,7 +158,7 @@ func TestRunJob_SuccessMarksCompletedAndLogsFiles(t *testing.T) {
 	if got.Error != "" {
 		t.Fatalf("error=%q", got.Error)
 	}
-	if !strings.Contains(got.Log, "01.flac") || !strings.Contains(got.Log, "02.flac") {
+	if !strings.Contains(got.Log, "01 - One.flac") || !strings.Contains(got.Log, "02 - Two.flac") {
 		t.Fatalf("log=%q", got.Log)
 	}
 	if got.FinishedAt.IsZero() {
@@ -171,11 +171,11 @@ func TestRunJob_SuccessMarksCompletedAndLogsFiles(t *testing.T) {
 	if len(splitter.outDirs) != 1 || splitter.outDirs[0] != staging {
 		t.Fatalf("split out dirs=%v, want [%q]", splitter.outDirs, staging)
 	}
-	finalOut := filepath.Join(baseOut, job.Fingerprint)
+	finalOut := filepath.Join(baseOut, "Artist", "Album")
 	if got.OutDir != finalOut {
 		t.Fatalf("out_dir=%q, want %q", got.OutDir, finalOut)
 	}
-	for _, name := range []string{"01.flac", "02.flac"} {
+	for _, name := range []string{"01 - One.flac", "02 - Two.flac"} {
 		if _, err := os.Stat(filepath.Join(finalOut, name)); err != nil {
 			t.Fatalf("published %q: %v", name, err)
 		}
@@ -345,11 +345,11 @@ func TestRunJob_InPlaceStagesBesideImageAndKeepsOriginals(t *testing.T) {
 	if len(splitter.outDirs) != 1 || splitter.outDirs[0] != staging {
 		t.Fatalf("split out dirs=%v, want [%q]", splitter.outDirs, staging)
 	}
-	finalOut := filepath.Join(imageDir, job.Fingerprint)
+	finalOut := filepath.Join(imageDir, "Artist", "Album")
 	if got.OutDir != finalOut {
 		t.Fatalf("out_dir=%q, want %q", got.OutDir, finalOut)
 	}
-	for _, path := range []string{imagePath, filepath.Join(finalOut, "01.flac")} {
+	for _, path := range []string{imagePath, filepath.Join(finalOut, "01 - One.flac")} {
 		if _, err := os.Stat(path); err != nil {
 			t.Fatalf("expected file %q: %v", path, err)
 		}

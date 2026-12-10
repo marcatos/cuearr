@@ -22,7 +22,7 @@ func (s *completionVisibilityStore) Update(ctx context.Context, job domain.Job) 
 		return err
 	}
 	if job.Status == domain.JobCompleted {
-		if _, err := os.Stat(filepath.Join(job.OutDir, "01.flac")); err != nil {
+		if _, err := os.Stat(filepath.Join(job.OutDir, "01 - One.flac")); err != nil {
 			s.t.Errorf("completed job is visible in the store before its output exists: %v", err)
 		}
 	}

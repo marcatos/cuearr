@@ -11,7 +11,7 @@ import (
 	"github.com/marcatos/cuearr/internal/ports"
 )
 
-var tagFields = []string{"TITLE", "ARTIST", "ALBUM", "TRACKNUMBER"}
+var tagFields = []string{"TITLE", "ARTIST", "ALBUMARTIST", "ALBUM", "TRACKNUMBER", "DATE"}
 
 type Client struct {
 	runner      ports.CommandRunner
@@ -68,18 +68,32 @@ func (c *Client) Inspect(ctx context.Context, path string) (ports.FLACInfo, erro
 	}, nil
 }
 
+func tagArgs(tags ports.TrackTags) []string {
+	pairs := [][2]string{
+		{"TITLE", tags.Title},
+		{"ARTIST", tags.Artist},
+		{"ALBUMARTIST", tags.AlbumArtist},
+		{"ALBUM", tags.Album},
+		{"TRACKNUMBER", tags.TrackNumber},
+		{"DATE", tags.Date},
+	}
+	args := make([]string, 0, len(pairs))
+	for _, pair := range pairs {
+		if pair[1] == "" {
+			continue
+		}
+		args = append(args, "--set-tag="+pair[0]+"="+pair[1])
+	}
+	return args
+}
+
 func (c *Client) ApplyTags(ctx context.Context, path string, tags ports.TrackTags) error {
 	args := make([]string, 0, len(tagFields)*2+5)
 	for _, field := range tagFields {
 		args = append(args, "--remove-tag="+field)
 	}
-	args = append(args,
-		"--set-tag=TITLE="+tags.Title,
-		"--set-tag=ARTIST="+tags.Artist,
-		"--set-tag=ALBUM="+tags.Album,
-		"--set-tag=TRACKNUMBER="+tags.TrackNumber,
-		path,
-	)
+	args = append(args, tagArgs(tags)...)
+	args = append(args, path)
 	_, stderr, exitCode, err := c.runner.Run(ctx, c.binPath, args...)
 	if err != nil {
 		return fmt.Errorf("metaflac apply tags: %w", err)

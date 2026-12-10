@@ -103,8 +103,10 @@ func (r JobRunner) VerifySplit(
 		tags := ports.TrackTags{
 			Title:       track.Title,
 			Artist:      artist,
+			AlbumArtist: sheet.Performer,
 			Album:       sheet.Title,
 			TrackNumber: strconv.Itoa(track.Number),
+			Date:        sheet.Date,
 		}
 		if err := r.Tagger.ApplyTags(ctx, path, tags); err != nil {
 			return fmt.Errorf("tag output track %d %q: %w", track.Number, path, err)
