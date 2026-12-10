@@ -68,7 +68,7 @@ Split and import have separate states. A rejected or unavailable Lidarr request 
 
 **Verified in automated tests:** command payload/path mapping, API-key redaction, import-state transitions, manual request, retry polling, and preservation of completed split status on import failure.
 
-**Live check (2026-12-10):** [Path C proof](lidarr-pathc-proof-2026-12-10.md) against Lidarr 3.1.6.5079. After the command is polled, an unsuccessful scan is `import_status=failed` with Lidarr’s message. A skipped or failed import can be requested again. Tracks are published as `Artist/Album/NN - Title.flac` with CUE tags. Lidarr still does not create an unknown artist, so the synthetic album stayed in the download folder.
+**Live check (2026-12-10):** [Path C proof](lidarr-pathc-proof-2026-12-10.md) against Lidarr 3.1.6.5079. The download folder must be named `Artist - Album (Year)` or Lidarr parses the leaf as an unknown artist. With that name, a monitored album, and matching tags, the command completed `successful` and Cuearr recorded `imported`. The temporary artist was then deleted.
 
 ## Expected Cuearr output
 

@@ -110,6 +110,27 @@ The container was rebuilt as `cuearr:pathc` and started again on CT184. A second
 
 Lidarr still refuses the scan because `Cuearr Rerun Proof` is not an artist it already has. `DownloadedAlbumsScan` does not create artists. A scan that matched a monitored album would copy files into `/data/media/music`, which would change the real library, so that was not attempted. The user flow is: add or already have the artist and album in Lidarr, then let Path C scan the split folder. Adding that artist is a Lidarr library change and was left undone.
 
+## Successful import (Chris Zabriskie — Stunt Island)
+
+Lidarr only imports a folder whose **leaf name** parses as `Artist - Album (Year)`. `Artist/Album` was read as an unknown artist named after the album. `Artist - Album` without the year also failed to parse. `Chris Zabriskie - Stunt Island (2011)` imported.
+
+The artist was not already in the library (7725 artists). MusicBrainz artist `cd661c5c-c9ce-42ff-83f8-7b1dd1515d64`, release `dcee23d7-818d-425f-906f-a1615e57c6d3` (`Stunt Island`, 2011-09-27, four tracks, about 43m 52s). Added with the existing profiles quality `Any` (id 1) and metadata `Standard` (id 1), root `/data/media/music`, `addOptions.monitor=none`, `searchForMissingAlbums=false`. Every other album was then set `monitored=false`; only `Stunt Island` stayed monitored. No album search was started.
+
+The synthetic image was 2632 seconds of silence. The CUE used the MusicBrainz titles and index points `00:00:00`, `13:13:00`, `21:43:00`, `35:55:00`, plus `REM DATE 2011`. Cuearr job `7a718150-5669-403a-99d5-aa4caa656e44` finished `completed` / `imported`, output `/out/Chris Zabriskie - Stunt Island (2011)`. Lidarr’s command completed `successful` (`Importing 4 tracks`). `GET /api/v1/trackfile?albumId=65391` listed four files, 100% of the album:
+
+| Track | Path | Bytes |
+|---|---|---|
+| 1 | `/data/media/music/Chris Zabriskie/01 - Take Off and Shoot a Zero.flac` | 144160 |
+| 2 | `/data/media/music/Chris Zabriskie/02 - Land on the Golden Gate.flac` | 94886 |
+| 3 | `/data/media/music/Chris Zabriskie/03 - Fly Inverted Past a Jenny.flac` | 154444 |
+| 4 | `/data/media/music/Chris Zabriskie/04 - Pick Up a Convict on Alcatraz.flac` | 89152 |
+
+Lidarr’s own naming put the tracks under the artist folder, not `Artist/Album`.
+
+### Cleanup
+
+`DELETE /api/v1/artist/7730?deleteFiles=true` returned 200. Artist count went from **7726** back to **7725**. The MusicBrainz id was gone. `/data/media/music` had no `*zabriskie*` directory. An unrelated file `Maceo Plex/11-maceo_plex-dexters_flight.mp3` was still there. The Stunt Island watch folder, the published folder, and the parse probes under `/data/downloads/cuearr-test` were removed. CT184 was left running. Earlier trial artists (Dexter Britain, Broke For Free) were deleted the same way before this run; the count was 7725 after each removal.
+
 ## Rough edges that remain
 
 1. **Unknown albums cannot be imported by the scan alone.** Cuearr now reports the Lidarr failure honestly. Getting a file into the music root still needs the artist and album to exist in Lidarr first.
