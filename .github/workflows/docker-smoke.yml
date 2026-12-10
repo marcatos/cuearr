@@ -2,10 +2,6 @@ name: Docker smoke
 
 on:
   workflow_dispatch:
-  # One-shot so this branch can start the same job without an Actions API token.
-  # Removed before merge; workflow_dispatch on main stays the operator path.
-  push:
-    branches: [cursor/align-ci-docs-v051-ad0e]
 
 jobs:
   smoke:
