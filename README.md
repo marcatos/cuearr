@@ -26,13 +26,13 @@
 
 **Roadmap:** [Project board](https://github.com/users/marcatos/projects/1) · [Milestones](https://github.com/marcatos/cuearr/milestones) · [product strategy](docs/product-strategy-2026-09-10.md) · [batches B1–B6](docs/roadmap-batches.md) · [Issues](https://github.com/marcatos/cuearr/issues)
 
-**Verified integration (B1 + B4):** [Lidarr/Plex demo path](docs/lidarr-plex-demo.md) (incl. Path C import request) · [compatibility matrix](docs/compatibility-matrix.md) (automated tests + Docker smoke; live Lidarr/Plex assumed until you validate).
+**Verified integration (B1 + B4):** [Lidarr/Plex demo path](docs/lidarr-plex-demo.md) (incl. Path C import request) · [compatibility matrix](docs/compatibility-matrix.md) (automated tests; Docker smoke [succeeded](https://github.com/marcatos/cuearr/actions/runs/48550641879) on 2026-12-10). Live Lidarr and Plex stay operator checks.
 
-**Beta (B3):** [Recruitment + reporting](docs/beta.md) · [10-minute onboarding](docs/onboarding.md) — synthetic fixture first, then signup issue for the assisted cohort.
+**Beta:** [10-minute onboarding](docs/onboarding.md) first (synthetic album, no Lidarr) · then [recruitment + reporting](docs/beta.md).
 
 ## Why choose Cuearr
 
-Many music downloads still ship as **one big FLAC (or WAV/APE) + a `.cue` sheet**. That layout is fine for archival players. It is a poor fit for the *arr + Plex stack:
+Many music downloads still ship as **one big FLAC or PCM WAV + a `.cue` sheet**. That layout is fine for archival players. It is a poor fit for the *arr + Plex stack. APE+CUE is not supported.
 
 | Without an automated companion | With Cuearr (goal) |
 |--------------------------------|---------------------|
@@ -47,15 +47,24 @@ fingerprinting, and actionable diagnostics matter. See the
 Splittarr, or Flacon is a better fit. Flow: watch (or hook) → split with
 **shntool** → verify → publish ready tracks where Lidarr looks.
 
-## What it does (v0.1)
+## What it does (v0.5.1)
 
-- **Watch folders** — detects image+`.cue`, queues a job, writes tracks under a collision-safe album subdirectory of `out_dir` (or in-place)
-- **Lidarr Connect** — `POST /api/v1/hooks/lidarr` (+ [custom script](scripts/lidarr-custom-script.sh)); understands real Connect payloads (`trackFiles[].path`, Lidarr env vars)
-- **Embedded UI** — queue, history/logs, settings (port **8787**)
-- **Auth** — local password, API key (`X-Api-Key`), optional **OIDC** (e.g. Authentik) with email-domain allow-list + `email_verified`
-- **Engine** — default **shntool** (+ cuetools/flac in the container); native Go splitter is deferred ([#10](https://github.com/marcatos/cuearr/issues/10))
-- **Persistence** — SQLite jobs + settings; UI settings apply at runtime (watcher restart when watch dirs change); [job fingerprint](docs/fingerprint.md) includes full image content hash
-- **Ops-friendly packaging** — binary releases, Docker/Compose, Helm, Proxmox LXC script, Unraid template
+- **Watch folders** — detects one image + one `.cue`, queues a job, and writes tracks under a collision-safe album subdirectory of `out_dir` (or in-place)
+- **Verified completion** — a job becomes `completed` only after track count, FLAC decode, duration, and CUE tags (TITLE, ARTIST, ALBUM, TRACKNUMBER) match. Output is staged, then published. Originals stay in place
+- **Inputs** — single-file FLAC+CUE and PCM WAV+CUE (WAV is split to FLAC). A second `.cue`, a second `FILE`, and APE are rejected or unsupported
+- **Lidarr Connect** — `POST /api/v1/hooks/lidarr` (+ [custom script](scripts/lidarr-custom-script.sh)); understands real Connect payloads (`trackFiles[].path`, Lidarr env vars). Webhook test payloads are accepted
+- **Lidarr import** — optional. After a verified split, Cuearr can request `DownloadedAlbumsScan`. Split status and import status are separate; a failed import does not un-complete the split. This request is tested against a fake Lidarr; a live server is not in CI
+- **Embedded UI** — queue (`queued`, `running`, `publishing`), history/logs, settings, manual retry, and “Request import” (port **8787**)
+- **Auth** — local password, API key (`X-Api-Key`), optional **OIDC** (e.g. Authentik) with email-domain allow-list + `email_verified`. Redacted diagnostics export
+- **Engine** — **shntool** (+ cuetools/flac in the container). The native Go splitter is deferred; selecting it returns `400` ([#10](https://github.com/marcatos/cuearr/issues/10))
+- **Persistence** — SQLite jobs + settings; UI settings apply at runtime (watcher restart when watch dirs change); [job fingerprint](docs/fingerprint.md) includes the full image content hash
+- **Packaging** — binary releases, Docker/Compose, Helm, Proxmox LXC script, Unraid template (Unraid is packaged, not a verified install path)
+
+## Start here
+
+1. **Ten minutes, no Lidarr.** Follow [onboarding](docs/onboarding.md): Docker, the synthetic two-track album, UI login, job `completed`, FLACs under `out/`.
+2. **Then Lidarr.** Follow [the demo path](docs/lidarr-plex-demo.md) (webhook or script, then optional import request). Confirm that path on your own Lidarr and Plex; CI does not.
+3. **Another installer** only if you are not using Docker. Use the table below. The [compatibility matrix](docs/compatibility-matrix.md) lists what is already proven.
 
 ## Not in scope
 
@@ -167,11 +176,13 @@ HTTPS reverse proxy: set `cookie_secure: true` / `CUEARR_COOKIE_SECURE=true`.
 
 ```bash
 go test ./...
+node --test web/app.test.js
 bash scripts/generate_fixture.sh   # or pwsh scripts/generate_fixture.ps1
-go test ./internal/app -run TestE2E_SplitFixtureWithShntool -count=1
+bash scripts/generate_fixture.sh testdata/e2e_album_wav wav
+go test ./internal/app -run 'TestE2E_RunJobSplits' -count=1
 ```
 
-E2E split test **skips** if `shntool` or the synthetic fixture is missing (no copyrighted audio in CI).
+The E2E split tests **skip** if `shntool` or the synthetic fixture is missing. CI sets `CUEARR_REQUIRE_SHNTOOL=1`, which turns that skip into a failure. No copyrighted audio is used.
 
 Design / plan: [`docs/superpowers/specs/2026-09-10-cuearr-design.md`](docs/superpowers/specs/2026-09-10-cuearr-design.md) · Branding: [`docs/branding`](docs/branding)
 

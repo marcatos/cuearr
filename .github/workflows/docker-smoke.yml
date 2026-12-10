@@ -40,7 +40,11 @@ jobs:
 
       - name: Prepare watch/out
         if: steps.docker.outputs.available == 'true' || runner.environment != 'self-hosted'
-        run: mkdir -p watch out
+        run: |
+          mkdir -p watch out
+          # The image runs as uid 1000. Hosted runners do not, and bind mounts
+          # keep the runner's ownership, so the container could not publish tracks.
+          chmod a+rwx watch out
 
       - name: Compose up
         if: steps.docker.outputs.available == 'true' || runner.environment != 'self-hosted'

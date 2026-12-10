@@ -12,6 +12,8 @@ Use after a tagged release image exists on GHCR, or build locally from this repo
 
 GitHub Actions: **Docker smoke** workflow (`.github/workflows/docker-smoke.yml`), `workflow_dispatch` only.
 
+Last run: [48550641879](https://github.com/marcatos/cuearr/actions/runs/48550641879) on 2026-12-10, conclusion **success**, commit `5baea9897b`, event `push` on `cursor/align-ci-docs-v051-ad0e` (the same job `workflow_dispatch` runs). Health was ok, one job reached `completed`, and `out/` held at least two FLACs. This was the first time the workflow ran on Actions. The prepare step makes `watch` and `out` writable by the image user (uid 1000).
+
 ## Manual checklist
 
 Run from the repo root unless noted.
