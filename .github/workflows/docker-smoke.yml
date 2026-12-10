@@ -2,6 +2,10 @@ name: Docker smoke
 
 on:
   workflow_dispatch:
+  # One-shot so this branch can start the same job without an Actions API token.
+  # Removed before merge; workflow_dispatch on main stays the operator path.
+  push:
+    branches: [cursor/align-ci-docs-v051-ad0e]
 
 jobs:
   smoke:
@@ -40,7 +44,11 @@ jobs:
 
       - name: Prepare watch/out
         if: steps.docker.outputs.available == 'true' || runner.environment != 'self-hosted'
-        run: mkdir -p watch out
+        run: |
+          mkdir -p watch out
+          # The image runs as uid 1000. Hosted runners do not, and bind mounts
+          # keep the runner's ownership, so the container could not publish tracks.
+          chmod a+rwx watch out
 
       - name: Compose up
         if: steps.docker.outputs.available == 'true' || runner.environment != 'self-hosted'
