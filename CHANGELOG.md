@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A split is refused when the output volume has less than **Min free space** free (default 256 MB). The job error names that minimum.
 - An optional webhook URL receives JSON when a job completes, fails terminally, or imports. Delivery retries on network errors and HTTP 5xx.
 - An optional Plex library refresh runs after a successful import. It is off unless enabled, and the token stays off the wire log.
+- `GET /api/v1/metrics` is Prometheus text for job counts, import outcomes, and split durations. It is off until enabled and still requires auth.
 
 ## [0.9.0] - 2026-12-11
 

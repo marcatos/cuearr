@@ -60,6 +60,7 @@ type settingsJSON struct {
 	MaxRetries              int                  `json:"max_retries"`
 	RetryBackoffSec         int                  `json:"retry_backoff_sec"`
 	MinFreeMB               int                  `json:"min_free_mb"`
+	MetricsEnabled          bool                 `json:"metrics_enabled"`
 	WebhookURL              string               `json:"webhook_url"`
 	PlexRefreshEnabled      bool                 `json:"plex_refresh_enabled"`
 	PlexURL                 string               `json:"plex_url"`
@@ -87,6 +88,7 @@ type settingsPutJSON struct {
 	MaxRetries              int                  `json:"max_retries"`
 	RetryBackoffSec         int                  `json:"retry_backoff_sec"`
 	MinFreeMB               int                  `json:"min_free_mb"`
+	MetricsEnabled          bool                 `json:"metrics_enabled"`
 	WebhookURL              string               `json:"webhook_url"`
 	PlexRefreshEnabled      bool                 `json:"plex_refresh_enabled"`
 	PlexURL                 string               `json:"plex_url"`
@@ -152,6 +154,7 @@ func settingsToJSON(s domain.Settings) settingsJSON {
 		MaxRetries:              s.MaxAttempts(),
 		RetryBackoffSec:         int(s.RetryBackoff() / time.Second),
 		MinFreeMB:               int(s.MinFreeBytes() >> 20),
+		MetricsEnabled:          s.MetricsEnabled,
 		WebhookURL:              s.WebhookURL,
 		PlexRefreshEnabled:      s.PlexRefreshEnabled,
 		PlexURL:                 s.PlexURL,
@@ -488,6 +491,7 @@ func (s *Server) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 		MaxRetries:              body.MaxRetries,
 		RetryBackoffSec:         body.RetryBackoffSec,
 		MinFreeMB:               body.MinFreeMB,
+		MetricsEnabled:          body.MetricsEnabled,
 		WebhookURL:              body.WebhookURL,
 		PlexRefreshEnabled:      body.PlexRefreshEnabled,
 		PlexURL:                 body.PlexURL,
