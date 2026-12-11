@@ -41,7 +41,7 @@ detect_arch() {
   esac
 }
 
-# Installs the newest GitHub release (v0.10.1 and later). There is no pinned tag.
+# Installs the newest GitHub release (v0.10.2 and later). There is no pinned tag.
 latest_release_tag() {
   curl -fsSL "https://api.github.com/repos/${GITHUB_REPO}/releases/latest" |
     grep -Po '"tag_name"\s*:\s*"\K[^"]+' | head -1

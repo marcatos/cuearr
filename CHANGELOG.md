@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-11
+
+### Fixed
+
+- A restart during the Lidarr command wait no longer leaves the job at `import: requested`. Cuearr saves the command id before it waits. On startup it polls that command again. If the id was not saved, the command is gone, or the wait is older than the command timeout, the import is marked failed with a message that says to request it again.
+
 ## [0.10.1] - 2026-12-11
 
 ### Fixed
@@ -50,6 +56,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Upgrade notes
 
 These are the behavior changes an existing install must notice.
+
+### From 0.10.1 to 0.10.2
+
+- Jobs that were waiting on Lidarr when Cuearr stopped are finished on the next start. A failed resume can be requested again from the job page. The command timeout is unchanged.
 
 ### From 0.10.0 to 0.10.1
 
@@ -149,7 +159,8 @@ These are the behavior changes an existing install must notice.
 
 - README, onboarding, and the competitive comparison describe this release, including PCM WAV+CUE and the separate Lidarr import state.
 
-[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.10.1...HEAD
+[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.10.2...HEAD
+[0.10.2]: https://github.com/marcatos/cuearr/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/marcatos/cuearr/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/marcatos/cuearr/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/marcatos/cuearr/compare/v0.8.1...v0.9.0
