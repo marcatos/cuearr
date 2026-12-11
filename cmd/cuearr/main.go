@@ -38,7 +38,7 @@ var version = "dev"
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: cuearr <version|serve> [flags]")
+		fmt.Fprintln(os.Stderr, "usage: cuearr <version|serve|backup|restore> [flags]")
 		os.Exit(2)
 	}
 	switch os.Args[1] {
@@ -48,6 +48,16 @@ func main() {
 		os.Args = append(os.Args[:1], os.Args[2:]...)
 		if err := runServe(); err != nil {
 			fmt.Fprintf(os.Stderr, "serve: %v\n", err)
+			os.Exit(1)
+		}
+	case "backup":
+		if err := runBackup(os.Args[2:], logging.New("info")); err != nil {
+			fmt.Fprintf(os.Stderr, "backup: %v\n", err)
+			os.Exit(1)
+		}
+	case "restore":
+		if err := runRestore(os.Args[2:], logging.New("info")); err != nil {
+			fmt.Fprintf(os.Stderr, "restore: %v\n", err)
 			os.Exit(1)
 		}
 	default:
