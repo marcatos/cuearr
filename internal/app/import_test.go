@@ -3,6 +3,7 @@ package app_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
 	"time"
@@ -25,6 +26,44 @@ func (f *fakeLidarrClient) RequestImport(_ context.Context, albumPath string) er
 		f.onRequest()
 	}
 	return f.err
+}
+
+func TestPollPendingImportsLeavesInFlightCommandAlone(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 12, 11, 2, 0, 0, 0, time.UTC)
+	job := completedImportJob("in-flight", domain.ImportRequested)
+	job.ImportRequestedAt = now.Add(-3 * time.Minute)
+	store := newImportStore(t, job)
+	client := &fakeLidarrClient{}
+	settings := enabledImportSettings()
+	settings.LidarrPollIntervalSec = 30
+	settings.LidarrCommandTimeoutSec = 600
+	n, err := (app.ImportService{Store: store, Client: client, Clock: func() time.Time { return now }}).PollPendingImports(ctx, settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 0 || len(client.paths) != 0 {
+		t.Fatalf("in-flight import was requested again: n=%d paths=%v", n, client.paths)
+	}
+}
+
+func TestPollPendingImportsIgnoresClaimConflict(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 12, 11, 2, 0, 0, 0, time.UTC)
+	job := completedImportJob("racing", domain.ImportRequested)
+	job.ImportRequestedAt = now.Add(-11 * time.Minute)
+	store := newImportStore(t, job)
+	client := &fakeLidarrClient{err: fmt.Errorf("wrapped %w", domain.ErrConflict)}
+	settings := enabledImportSettings()
+	settings.LidarrPollIntervalSec = 30
+	settings.LidarrCommandTimeoutSec = 600
+	n, err := (app.ImportService{Store: store, Client: client, Clock: func() time.Time { return now }}).PollPendingImports(ctx, settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Fatalf("processed=%d", n)
+	}
 }
 
 func TestImportService_AfterSplitCompleteRequestsEnabledImport(t *testing.T) {
@@ -276,8 +315,8 @@ func (s *importOrderStore) Update(ctx context.Context, job domain.Job) error {
 	return s.fakeJobStore.Update(ctx, job)
 }
 
-func (s *importOrderStore) ClaimImport(ctx context.Context, id string, at time.Time) (domain.Job, error) {
-	job, err := s.fakeJobStore.ClaimImport(ctx, id, at)
+func (s *importOrderStore) ClaimImport(ctx context.Context, id string, at time.Time, cooldown time.Duration) (domain.Job, error) {
+	job, err := s.fakeJobStore.ClaimImport(ctx, id, at, cooldown)
 	if err == nil {
 		*s.events = append(*s.events, "update:"+job.ImportStatus+":"+job.Status)
 	}

@@ -51,7 +51,7 @@ install_packages() {
   msg_info "Installing dependencies…"
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq
-  apt-get install -y -qq shntool cuetools flac curl ca-certificates tar
+  apt-get install -y -qq shntool cuetools flac ffmpeg curl ca-certificates tar
   msg_ok "Packages installed"
 }
 

@@ -12,7 +12,7 @@ import (
 func TestReview_PollerRecoversInterruptedImport(t *testing.T) {
 	now := time.Now().UTC()
 	job := completedImportJob("interrupted-request", domain.ImportRequested)
-	job.ImportRequestedAt = now.Add(-2 * domain.ImportRequestCooldown)
+	job.ImportRequestedAt = now.Add(-11 * time.Minute)
 	recent := completedImportJob("active-request", domain.ImportRequested)
 	recent.ImportRequestedAt = now.Add(-time.Second)
 	store := newImportStore(t, job, recent)

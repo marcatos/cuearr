@@ -615,6 +615,62 @@ FILE "disc2.flac" WAVE
 	}
 }
 
+func TestRunJob_RemovesTranscodedSourceAfterPublish(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	album := filepath.Join(root, "album")
+	if err := os.MkdirAll(album, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cue := `PERFORMER "Ada Lovelace"
+TITLE "Packed"
+FILE "album.ape" WAVE
+  TRACK 01 AUDIO
+    TITLE "One"
+    INDEX 01 00:00:00
+  TRACK 02 AUDIO
+    TITLE "Two"
+    INDEX 01 00:03:00
+`
+	job := domain.Job{
+		ID: "job-ape", Fingerprint: "fp-ape",
+		CuePath: writeCueIn(t, album, cue), ImagePath: filepath.Join(album, "album.ape"),
+		Status: domain.JobQueued,
+	}
+	store := &fakeJobStore{}
+	if _, err := store.Create(ctx, job); err != nil {
+		t.Fatal(err)
+	}
+	splitter := &fakeSplitter{result: ports.SplitResult{OutputFiles: []string{"01.flac", "02.flac"}}}
+	inspector := &fakeFLACInspector{info: map[string]ports.FLACInfo{
+		"decoded-album.flac": {Duration: 6 * time.Second},
+		"01.flac":            {Duration: 3 * time.Second},
+		"02.flac":            {Duration: 3 * time.Second},
+	}}
+	baseOut := filepath.Join(root, "out")
+	runner := app.JobRunner{
+		Store: store, Splitter: splitter, Transcoder: writeEncoder{},
+		Inspector: inspector, Tagger: &fakeFLACTagger{}, Preflight: &fakePreflight{},
+		ReadFile: os.ReadFile,
+	}
+	got, err := runner.RunJob(ctx, job, baseOut, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, statErr := os.Stat(app.StagingDir(baseOut, job.ID)); !os.IsNotExist(statErr) {
+		t.Fatalf("decoded staging remains: %v", statErr)
+	}
+	entries, err := os.ReadDir(got.OutDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if strings.Contains(entry.Name(), "decoded-") {
+			t.Fatalf("published the temporary decode: %s", entry.Name())
+		}
+	}
+}
+
 func TestRunJob_EncodesSingleTrackImages(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()
@@ -680,6 +736,10 @@ type writeEncoder struct{}
 
 func (writeEncoder) EncodeFLAC(_ context.Context, _, dest string) error {
 	return os.WriteFile(dest, []byte("flac"), 0o644)
+}
+
+func (e writeEncoder) ToFLAC(ctx context.Context, source, dest string) error {
+	return e.EncodeFLAC(ctx, source, dest)
 }
 
 type sequenceSplitter struct {

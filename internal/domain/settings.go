@@ -1,8 +1,14 @@
 package domain
 
-import "strings"
+import (
+	"strings"
+	"time"
+)
 
 const DefaultMaxRetries = 3
+
+// DefaultCommandTimeoutSec waits long enough for a large album import.
+const DefaultCommandTimeoutSec = 600
 
 type AuthSettings struct {
 	PasswordHash            string   `json:"password_hash,omitempty"`
@@ -30,12 +36,30 @@ type Settings struct {
 	LidarrImportEnabled   bool
 	LidarrPathMap         []PathMapRule
 	LidarrPollIntervalSec int
+	// LidarrCommandTimeoutSec is how long to wait for one DownloadedAlbumsScan.
+	// Zero uses DefaultCommandTimeoutSec.
+	LidarrCommandTimeoutSec int
 	// MaxRetries is the maximum total number of attempts, including the first.
 	// Values less than one use DefaultMaxRetries.
 	MaxRetries int
 	// Pregap is "keep" or "drop". Empty means drop.
 	Pregap string
 	Auth   AuthSettings
+}
+
+func (s Settings) CommandTimeoutSeconds() int {
+	return int(s.CommandTimeout() / time.Second)
+}
+
+func (s Settings) CommandTimeout() time.Duration {
+	seconds := s.LidarrCommandTimeoutSec
+	if seconds <= 0 {
+		seconds = DefaultCommandTimeoutSec
+	}
+	if seconds > 24*60*60 {
+		seconds = 24 * 60 * 60
+	}
+	return time.Duration(seconds) * time.Second
 }
 
 func (s Settings) PregapMode() string {

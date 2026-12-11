@@ -29,7 +29,7 @@ func TestClaimImportIsAtomicAndPreservesJobFields(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			got, err := store.ClaimImport(ctx, job.ID, time.Now().UTC())
+			got, err := store.ClaimImport(ctx, job.ID, time.Now().UTC(), 0)
 			if err == nil {
 				claims.Add(1)
 				claimed <- got

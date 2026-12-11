@@ -4,6 +4,7 @@ fullnameOverride: ""
 replicaCount: 1
 
 image:
+  # Empty tag uses Chart appVersion. The image runs as uid 1000 and includes ffmpeg.
   repository: ghcr.io/marcatos/cuearr
   tag: ""
   pullPolicy: IfNotPresent

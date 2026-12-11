@@ -8,6 +8,17 @@ import (
 const ImportRequestCooldown = 2 * time.Minute
 
 func BeginImportRequest(job Job, now time.Time) (Job, error) {
+	return BeginImportRequestWithin(job, now, ImportRequestCooldown)
+}
+
+// BeginImportRequestWithin is BeginImportRequest with an explicit cooldown.
+// A non-positive cooldown uses ImportRequestCooldown. The cooldown should be at
+// least as long as the Lidarr command wait, so a second scan is not started
+// while the first command is still running.
+func BeginImportRequestWithin(job Job, now time.Time, cooldown time.Duration) (Job, error) {
+	if cooldown <= 0 {
+		cooldown = ImportRequestCooldown
+	}
 	status := job.ImportStatus
 	if status == "" {
 		status = ImportNone
@@ -16,8 +27,8 @@ func BeginImportRequest(job Job, now time.Time) (Job, error) {
 	switch status {
 	case ImportNone, ImportFailed, ImportSkipped:
 	case ImportRequested:
-		if now.Before(job.ImportRequestedAt.Add(ImportRequestCooldown)) {
-			return job, fmt.Errorf("import request is within %s cooldown", ImportRequestCooldown)
+		if now.Before(job.ImportRequestedAt.Add(cooldown)) {
+			return job, fmt.Errorf("import request is within %s cooldown", cooldown)
 		}
 	case ImportImported:
 		return job, fmt.Errorf("import already completed")
