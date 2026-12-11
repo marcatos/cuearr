@@ -9,7 +9,7 @@ Production Lidarr (CT136) and production Plex (CT114, `10.100.30.52`) were not c
 | Unraid 7.4.0 trial | pve03 | VM **185** `unraid-test` | `http://10.100.30.185/` | `onboot=0` |
 | Isolated Plex 1.43.6.11212 | pve03 | CT **186** `plex-test` | `http://10.100.30.186:32400/web` | `onboot=0` |
 
-Both addresses were free in Kea and did not answer ping before the guests were created. The Unraid disk is the official `unraid-vm-7.4.0.qcow2` (sha256 `5d2c32c89ac0e40ef72c6c869b85fb97b89af8b033d37a44063d92c562920ad0`), attached as NVMe. Two extra disks are 16 GB and 8 GB. The root password for VM 185 is only in `/root/unraid-test-root.txt` on pve03, mode 600.
+Both addresses were free in Kea and did not answer ping before the guests were created. The Unraid boot disk is the official `unraid-vm-7.4.0.qcow2` (sha256 `5d2c32c89ac0e40ef72c6c869b85fb97b89af8b033d37a44063d92c562920ad0`), attached as NVMe (`serial=UNRAIDBOOT0001`). Two data disks are 4 GB thin volumes on `vmdata` (`serial=unraid-test-185-data1` and `unraid-test-185-data2`). A 256 MB sparse FAT image, partitioned and labeled `UNRAID`, is attached as QEMU `usb-storage` with the default id `46f4:0001` and `serial=qemu-unraid-test-185`. The root password for VM 185 is only in `/root/unraid-test-root.txt` on pve03, mode 600.
 
 Cleanup, from pve03:
 
@@ -21,13 +21,15 @@ pct stop 186 && pct destroy 186 --purge 1
 
 ## Unraid
 
-The WebGUI answers on port 80 and redirects to registration until a root password exists. After a local password is set, `/Tools/Registration` is "Install Key": paste a key-file URL. There is no in-GUI trial button.
+The WebGUI answers on port 80. After a local password is set, `/Tools/Registration` is "Install Key": paste a key-file URL. The browser UI also has Start Trial, which opens Unraid Connect. That sign-in was not performed.
 
-`/var/local/emhttp/var.ini` reports `regCheck="ENOFLASH3"`, `regTy="Flash device error"`, and an empty `flashGUID`. The internal boot pool is ZFS, not a USB flash device, so a key cannot be installed from this VM as it stands. The array stays `STOPPED`. Docker is not running, so the container was not created.
+A whole-disk FAT image labeled `UNRAID` was not enough: Unraid saw the QEMU stick and reported `regCheck="ENOFLASH4"`, `regTy="Flash device error"`, and an empty GUID. The same image with an MBR partition labeled `UNRAID` is accepted. Vendor and product were left at QEMU's defaults (`46f4:0001`, product `QEMU HARDDISK`). They were not rewritten to a real USB vendor.
+
+`/var/local/emhttp/var.ini` then reports `regCheck="ENOKEYFILE"`, `regTy="Unregistered"`, `flashVendor="QEMU"`, `flashProduct="QEMU_HARDDISK"`, and `flashGUID="46F4-0001--UNR-AID-TEST-185"`. The array stays `STOPPED`. Docker is not running, so the container was not created. The two 4 GB disks are thin on `vmdata` and allocate 0% after boot. They are online with SCSI serials `unraid-test-185-data1` and `unraid-test-185-data2` (`ID_SCSI_SERIAL`). Their by-id links are `scsi-0QEMU_QEMU_HARDDISK_drive-scsi1` and `drive-scsi2`. The USB image uses about 5 KB of the 256 MB sparse file.
 
 Unraid's dockerMan parser (`xmlToVar` / `xmlToCommand` in `dynamix.docker.manager`) accepts `deploy/unraid/cuearr.xml`. With the bridge driver table filled in, the generated command publishes `8787:8787/tcp`, mounts `/data`, `/watch`, and `/out`, sets the masked password and API key variables, and uses `ghcr.io/marcatos/cuearr:latest`. The icon URL returns HTTP 200. Issue [#29](https://github.com/marcatos/cuearr/issues/29) stays open until the container actually runs.
 
-What is still needed: sign in at the WebGUI, obtain a trial or paid key from an Unraid account, and install that key. If `ENOFLASH3` remains, the boot device still is not a flash GUID Unraid will license. Do not point this VM at the production array.
+What is still needed: open http://10.100.30.185/, sign in, and start the official trial in Unraid Connect (or paste a key-file URL). Docker and the Cuearr template cannot run until that key is installed. Do not point this VM at the production array.
 
 ## Isolated Plex
 
