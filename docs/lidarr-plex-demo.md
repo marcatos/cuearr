@@ -81,7 +81,7 @@ After a successful job (watch or hook):
 
 ## Plex Music
 
-**Assumed:** If Lidarr imports per-track files into a root Plex scans, Plex Music shows one library entry per track/album as usual. **Plex is not exercised in CI**. Validate on your library after Lidarr import.
+Plex is not called by Cuearr and is not exercised in CI. After Lidarr has imported the album into a folder a Plex music library already scans, a library scan shows the tracks. The expected steps, and why a live scan was not run against the shared music root, are in [Plex after import](plex-after-import.md).
 
 ## Quick webhook smoke (no Lidarr binary)
 
