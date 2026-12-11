@@ -14,7 +14,7 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build \
 
 FROM debian:bookworm-slim AS runtime
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates cuetools flac shntool \
+    && apt-get install -y --no-install-recommends ca-certificates cuetools ffmpeg flac shntool \
     && rm -rf /var/lib/apt/lists/*
 RUN useradd --create-home --uid 1000 --home-dir /data --shell /usr/sbin/nologin cuearr
 COPY --from=build /out/cuearr /usr/local/bin/cuearr

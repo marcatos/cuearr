@@ -15,6 +15,11 @@ type FLACInspector interface {
 	Inspect(ctx context.Context, path string) (FLACInfo, error)
 }
 
+// AudioTranscoder decodes an image shntool cannot cut (APE, WavPack) to FLAC.
+type AudioTranscoder interface {
+	ToFLAC(ctx context.Context, sourcePath, destPath string) error
+}
+
 // FLACEncoder writes one FLAC file for an image that has a single track.
 // shntool split discards a lone index at 00:00:00 and then has nothing to cut.
 type FLACEncoder interface {

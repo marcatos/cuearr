@@ -18,7 +18,7 @@
 
 ## Status
 
-**v0.8.1** is current: [binaries + notes](https://github.com/marcatos/cuearr/releases/tag/v0.8.1), container [`ghcr.io/marcatos/cuearr:v0.8.1`](https://github.com/marcatos/cuearr/pkgs/container/cuearr) (`:latest` tracks the newest tag). See [releasing](docs/releasing.md) and the [changelog](CHANGELOG.md).
+**v0.9.0** is current: [binaries + notes](https://github.com/marcatos/cuearr/releases/tag/v0.9.0), container [`ghcr.io/marcatos/cuearr:v0.9.0`](https://github.com/marcatos/cuearr/pkgs/container/cuearr) (`:latest` tracks the newest tag). See [releasing](docs/releasing.md) and the [changelog](CHANGELOG.md).
 
 **Shipped:** **B1**–**B3** (verified splits, [file reliability](docs/file-reliability.md), [assisted beta](docs/beta.md)) · **B4** Lidarr import state/connector + WAV+CUE · **B6** [competitive comparison](docs/competitive-comparison.md) · **B5** [corpus policies](docs/corpus-policies.md) and [SQLite backup](docs/sqlite-backup.md)
 
@@ -47,7 +47,7 @@ fingerprinting, and actionable diagnostics matter. See the
 Splittarr, or Flacon is a better fit. Flow: watch (or hook) → split with
 **shntool** → verify → publish ready tracks where Lidarr looks.
 
-## What it does (v0.8.1)
+## What it does (v0.9.0)
 
 - **Watch folders** — detects one image + one `.cue`, queues a job, and writes tracks under a collision-safe album subdirectory of `out_dir` (or in-place)
 - **Verified completion** — a job becomes `completed` only after track count, FLAC decode, duration, and CUE tags (TITLE, ARTIST, ALBUM, TRACKNUMBER) match. Output is staged, then published. Originals stay in place

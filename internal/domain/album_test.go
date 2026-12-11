@@ -115,11 +115,14 @@ func TestBuildSplitPlan_AutoDetectSingleFlac(t *testing.T) {
 	}
 }
 
-func TestBuildSplitPlan_RejectsWavPackAndAPE(t *testing.T) {
+func TestBuildSplitPlan_AcceptsAPEAndWavPackNames(t *testing.T) {
 	sheet := CueSheet{File: "album.ape", Tracks: []CueTrack{{Number: 1}}}
-	_, err := BuildSplitPlan("/album", sheet, []DirEntry{{Name: "album.ape"}, {Name: "album.cue"}})
-	if err == nil || !strings.Contains(err.Error(), "unsupported image") {
-		t.Fatalf("err=%v", err)
+	plan, err := BuildSplitPlan("/album", sheet, []DirEntry{{Name: "album.ape"}, {Name: "album.cue"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix(plan.ImagePath, "album.ape") {
+		t.Fatalf("image=%q", plan.ImagePath)
 	}
 }
 

@@ -33,7 +33,16 @@ type Settings struct {
 	// MaxRetries is the maximum total number of attempts, including the first.
 	// Values less than one use DefaultMaxRetries.
 	MaxRetries int
-	Auth       AuthSettings
+	// Pregap is "keep" or "drop". Empty means drop.
+	Pregap string
+	Auth   AuthSettings
+}
+
+func (s Settings) PregapMode() string {
+	if s.Pregap == PregapKeep {
+		return PregapKeep
+	}
+	return PregapDrop
 }
 
 func (s Settings) MaxAttempts() int {

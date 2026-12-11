@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-11
+
+### Added
+
+- APE and WavPack images are decoded to FLAC with ffmpeg, then split. PCM WAV is still split directly. CI encodes a WavPack fixture with `wavpack` and splits it with shntool.
+- Pregap audio can be kept as track 0. The default remains drop. Settings has "Keep pregap audio as track 0".
+- The empty queue explains what to drop in the watch folder and links to troubleshooting. Settings can test the saved Lidarr URL and API key.
+
+### Changed
+
+- v0.8.0 rejected APE and WavPack. v0.9.0 accepts them when ffmpeg is installed. The container image includes ffmpeg.
+
+## Upgrade notes
+
+These are the behavior changes an existing install must notice.
+
+### From 0.8.0 to 0.8.1
+
+- There is no `ghcr.io/marcatos/cuearr:v0.8.0` image. The tag's release build failed. Use **v0.8.1** or newer.
+- Writes that authenticate with the session cookie (save settings, scan, retry, import, logout) must send `X-Cuearr-Request: 1`. The bundled UI does. Clients that only send `X-Api-Key` are unchanged.
+- Eight failed passwords from the same TCP address lock login for ten minutes (`429 too many login attempts`).
+
+### In 0.8.0
+
+- APE and WavPack images were rejected before the split. Later releases decode them with ffmpeg instead.
+- A CUE sheet that is not UTF-8 is read as Shift-JIS or Windows-1252. A UTF-8 BOM is stripped.
+
 ## [0.8.1] - 2026-12-11
 
 ### Fixed
@@ -79,7 +106,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - README, onboarding, and the competitive comparison describe this release, including PCM WAV+CUE and the separate Lidarr import state.
 
-[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/marcatos/cuearr/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/marcatos/cuearr/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/marcatos/cuearr/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/marcatos/cuearr/compare/v0.6.1...v0.7.0

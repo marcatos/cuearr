@@ -111,9 +111,6 @@ func BuildSplitPlan(dir string, sheet CueSheet, entries []DirEntry) (SplitPlan, 
 		if err := safeImageName(name); err != nil {
 			return SplitPlan{}, err
 		}
-		if err := supportedImage(name); err != nil {
-			return SplitPlan{}, err
-		}
 		if !entryExists(entries, name) {
 			return SplitPlan{}, fmt.Errorf("%w: %s", ErrImageNotFound, name)
 		}
@@ -138,15 +135,6 @@ func BuildSplitPlan(dir string, sheet CueSheet, entries []DirEntry) (SplitPlan, 
 // SafeImageName rejects a FILE value that is not a single path segment.
 func SafeImageName(name string) error {
 	return safeImageName(name)
-}
-
-func supportedImage(name string) error {
-	switch strings.ToLower(filepath.Ext(name)) {
-	case ".ape", ".wv", ".wavpack":
-		return fmt.Errorf("unsupported image %s: only FLAC and PCM WAV are supported", name)
-	default:
-		return nil
-	}
 }
 
 func safeImageName(name string) error {

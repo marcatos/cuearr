@@ -14,37 +14,61 @@ import (
 func (r JobRunner) splitJob(ctx context.Context, job domain.Job, staging string) (ports.SplitResult, error) {
 	sheet, err := r.cueSheet(job.CuePath)
 	if err != nil {
-		return r.splitSingle(ctx, job, staging)
+		return r.splitSingle(ctx, job, staging, domain.CueSheet{})
 	}
+	sheet = sheet.WithPregap(r.pregapMode())
 	groups := sheet.FileGroups()
-	if len(groups) == 1 && (len(groups[0].Tracks) >= 2 || r.Encoder == nil) {
-		return r.splitSingle(ctx, job, staging)
+	if len(groups) == 1 && (len(groups[0].Tracks) >= 2 || r.Encoder == nil) && !domain.NeedsTranscode(job.ImagePath) {
+		return r.splitSingle(ctx, job, staging, groups[0])
 	}
 	return r.splitFileGroups(ctx, job, staging, sheet)
 }
 
-func (r JobRunner) splitSingle(ctx context.Context, job domain.Job, staging string) (ports.SplitResult, error) {
+func (r JobRunner) pregapMode() string {
+	if r.Settings == nil {
+		return domain.PregapDrop
+	}
+	return r.Settings().PregapMode()
+}
+
+func (r JobRunner) splitSingle(ctx context.Context, job domain.Job, staging string, group domain.CueSheet) (ports.SplitResult, error) {
+	imagePath, err := r.prepareImage(ctx, job.ImagePath, staging)
+	if err != nil {
+		return ports.SplitResult{}, err
+	}
+	cuePath := job.CuePath
+	if group.File != "" && len(group.Tracks) != 0 {
+		rewritten := filepath.Join(staging, "split.cue")
+		if err := os.WriteFile(rewritten, domain.FormatCue(group), 0o644); err != nil {
+			return ports.SplitResult{}, err
+		}
+		cuePath = rewritten
+	}
 	plan := domain.SplitPlan{
-		CuePath:   job.CuePath,
-		ImagePath: job.ImagePath,
+		CuePath:   cuePath,
+		ImagePath: imagePath,
 		WorkDir:   filepath.Dir(job.ImagePath),
 	}
 	result, err := r.Splitter.Split(ctx, plan, staging)
 	if err != nil {
 		return result, err
 	}
-	imageInfo, err := r.inspectSource(ctx, job.ImagePath)
+	imageInfo, err := r.inspectSource(ctx, imagePath)
 	if err != nil {
-		return result, fmt.Errorf("inspect source image %q: %w", job.ImagePath, err)
+		return result, fmt.Errorf("inspect source image %q: %w", imagePath, err)
 	}
-	if err := r.VerifySplit(ctx, job.CuePath, result.OutputFiles, imageInfo.Duration); err != nil {
+	if err := r.VerifySplit(ctx, cuePath, result.OutputFiles, imageInfo.Duration); err != nil {
 		return result, err
 	}
-	sheet, err := r.cueSheet(job.CuePath)
-	if err != nil {
-		return result, err
+	renameSheet := group
+	if len(renameSheet.Tracks) == 0 {
+		loaded, loadErr := r.cueSheet(cuePath)
+		if loadErr != nil {
+			return result, loadErr
+		}
+		renameSheet = loaded
 	}
-	renamed, err := RenameSplitTracks(result.OutputFiles, sheet)
+	renamed, err := RenameSplitTracks(result.OutputFiles, renameSheet)
 	if err != nil {
 		return result, err
 	}
@@ -62,7 +86,10 @@ func (r JobRunner) splitFileGroups(ctx context.Context, job domain.Job, staging 
 			return combined, err
 		}
 		imageName := group.File
-		imagePath := filepath.Join(dir, imageName)
+		imagePath, err := r.prepareImage(ctx, filepath.Join(dir, imageName), staging)
+		if err != nil {
+			return combined, err
+		}
 		if r.Preflight != nil {
 			if err := r.Preflight.Check(ctx, imagePath, staging); err != nil {
 				return combined, err
@@ -74,7 +101,6 @@ func (r JobRunner) splitFileGroups(ctx context.Context, job domain.Job, staging 
 		}
 		outDir := filepath.Join(staging, fmt.Sprintf("file-%d", i+1))
 		var result ports.SplitResult
-		var err error
 		if len(group.Tracks) < 2 && r.Encoder != nil {
 			result, err = r.encodeWholeTrack(ctx, imagePath, outDir)
 		} else {
@@ -101,6 +127,20 @@ func (r JobRunner) splitFileGroups(ctx context.Context, job domain.Job, staging 
 	}
 	combined.OutputFiles = files
 	return combined, nil
+}
+
+func (r JobRunner) prepareImage(ctx context.Context, imagePath, staging string) (string, error) {
+	if !domain.NeedsTranscode(imagePath) {
+		return imagePath, nil
+	}
+	if r.Transcoder == nil {
+		return "", fmt.Errorf("ffmpeg is required to decode %s", filepath.Base(imagePath))
+	}
+	dest := filepath.Join(staging, "decoded-"+strings.TrimSuffix(filepath.Base(imagePath), filepath.Ext(imagePath))+".flac")
+	if err := r.Transcoder.ToFLAC(ctx, imagePath, dest); err != nil {
+		return "", err
+	}
+	return dest, nil
 }
 
 func (r JobRunner) encodeWholeTrack(ctx context.Context, imagePath, outDir string) (ports.SplitResult, error) {

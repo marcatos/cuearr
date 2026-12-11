@@ -93,7 +93,7 @@ test("remediationHint maps common operational failures", function () {
   assert.match(remediationHint("insufficient free space"), /disk space/i);
   assert.match(remediationHint("multiple CUE sheets found"), /one CUE/i);
   assert.match(remediationHint("image file not found: disc2.flac"), /every audio file/i);
-  assert.match(remediationHint("unsupported image album.ape: only FLAC and PCM WAV are supported"), /FLAC and PCM WAV/i);
+  assert.match(remediationHint("ffmpeg is required to decode album.ape"), /Install ffmpeg/i);
   assert.match(remediationHint("single-track image disc.wav cannot be split by shntool"), /converts it with flac/i);
   assert.match(remediationHint("verification duration mismatch"), /source image and CUE/i);
 });
@@ -205,7 +205,7 @@ test("settings submission preserves zero polling and sends connector values", as
   assert.match(browser.element("view").innerHTML, /min="0" name="lidarr_poll_interval_sec" value="0"/);
   const form = {};
   for (const name of ["watch_dirs", "out_dir", "in_place", "max_retries", "lidarr_url",
-    "lidarr_import_enabled", "lidarr_poll_interval_sec", "lidarr_path_map", "oidc_domains",
+    "lidarr_import_enabled", "lidarr_poll_interval_sec", "lidarr_path_map", "keep_pregap", "oidc_domains",
     "browser_api_key", "oidc_enabled", "oidc_issuer", "oidc_client_id", "oidc_redirect_url",
     "password", "api_key", "oidc_client_secret", "lidarr_api_key"]) {
     form[name] = { value: "", checked: false };
@@ -222,6 +222,7 @@ test("settings submission preserves zero polling and sends connector values", as
   const body = JSON.parse(browser.requests[1].options.body);
   assert.equal(body.lidarr_poll_interval_sec, 0);
   assert.equal(body.lidarr_import_enabled, true);
+  assert.equal(body.pregap, "drop");
   assert.equal(body.lidarr_url, "http://lidarr:8686");
   assert.deepEqual(body.watch_dirs, ["/watch", "/other"]);
   assert.deepEqual(body.lidarr_path_map, [{ from: "/out", to: "/imports" }]);
@@ -229,6 +230,15 @@ test("settings submission preserves zero polling and sends connector values", as
   browser.respond(1, {});
   await submit;
   assert.match(browser.element("settings-msg").innerHTML, /Saved/);
+});
+
+test("empty queue explains the next step", async function () {
+  const browser = browserAt("#/");
+  browser.respond(0, { jobs: [] });
+  await settle();
+  const html = browser.element("view").innerHTML;
+  assert.match(html, /Nothing is queued yet/);
+  assert.match(html, /troubleshooting\.md/);
 });
 
 test("dashboard counts completed Lidarr imports outside the active queue", async function () {

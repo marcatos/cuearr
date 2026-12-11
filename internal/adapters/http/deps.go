@@ -24,4 +24,5 @@ type Deps struct {
 	CheckSQLite     func(ctx context.Context) error
 	CheckShntool    func(ctx context.Context) error
 	CheckMetaflac   func(ctx context.Context) error
+	TestLidarr      func(ctx context.Context, url, apiKey string) error
 }

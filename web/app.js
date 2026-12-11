@@ -57,8 +57,8 @@
     if (/image file not found/.test(message)) {
       return "Put every audio file named by the CUE sheet in this album folder, then retry.";
     }
-    if (/unsupported image/.test(message)) {
-      return "Cuearr splits FLAC and PCM WAV only. Convert WavPack or APE to FLAC, then retry.";
+    if (/ffmpeg is required|ffmpeg decode/.test(message)) {
+      return "This image is APE or WavPack. Install ffmpeg so Cuearr can decode it to FLAC, then retry.";
     }
     if (/single-track image/.test(message)) {
       return "This image has one track, so Cuearr converts it with flac instead of cutting it. Install flac and retry.";
@@ -312,6 +312,7 @@
     const imports = countImports(jobs);
     el.view.innerHTML =
       "<h1>Queue</h1>" +
+      '<p class="muted">Drop one album folder into a watch directory: the <code>.cue</code> file and the audio it names. Cuearr queues a split, checks the tracks, then can ask Lidarr to import them. <a href="https://github.com/marcatos/cuearr/blob/main/docs/troubleshooting.md">Troubleshooting</a>.</p>' +
       '<div class="stats">' +
       stat("Queued", counts.queued) +
       stat("Running", counts.running) +
@@ -331,7 +332,7 @@
       '<button type="button" class="secondary" id="btn-refresh">Refresh</button>' +
       "</div>" +
       '<div class="card">' +
-      jobsTable(all, "No jobs in queue.") +
+      jobsTable(all, "Nothing is queued yet. The first album usually shows up a few seconds after the copy finishes.") +
       "</div>";
     document.getElementById("btn-refresh").onclick = function () {
       refreshCurrentView("dashboard");
@@ -551,6 +552,7 @@
       esc(String(s.max_retries != null ? s.max_retries : 3)) +
       '" /></div>' +
       "<h2>Lidarr connector</h2>" +
+      '<p class="muted">After a verified split, Cuearr can ask Lidarr to scan the album folder. Save the URL and API key before testing the connection.</p>' +
       '<div class="checkbox-row"><input type="checkbox" name="lidarr_import_enabled" id="lidarr_import_enabled"' +
       (s.lidarr_import_enabled ? " checked" : "") +
       ' /><label for="lidarr_import_enabled">Enable Lidarr import</label></div>' +
@@ -566,6 +568,11 @@
       '<div class="form-row"><label>Path map (one from=&gt;to rule per line)</label><textarea name="lidarr_path_map" rows="4" placeholder="/downloads=&gt;/data">' +
       esc(lidarrPathMap) +
       "</textarea></div>" +
+      '<p><button type="button" class="secondary" id="btn-lidarr-test">Test Lidarr connection</button></p>' +
+      '<div id="lidarr-test-msg"></div>' +
+      '<div class="checkbox-row"><input type="checkbox" name="keep_pregap" id="keep_pregap"' +
+      (s.pregap === "keep" ? " checked" : "") +
+      ' /><label for="keep_pregap">Keep pregap audio as track 0 when the first song does not start at 00:00:00</label></div>' +
       "<h2>API access</h2>" +
       '<p class="muted">Optional API key sent as X-Api-Key (stored in this browser only).</p>' +
       '<div class="form-row"><label>Browser API key</label><input type="password" name="browser_api_key" autocomplete="off" value="' +
@@ -605,6 +612,24 @@
       '<div id="settings-msg"></div>' +
       '<button type="submit">Save settings</button>' +
       "</form>";
+    document.getElementById("btn-lidarr-test").onclick = async function () {
+      const btn = document.getElementById("btn-lidarr-test");
+      const msg = document.getElementById("lidarr-test-msg");
+      btn.disabled = true;
+      msg.innerHTML = '<p class="muted">Contacting Lidarr…</p>';
+      try {
+        const result = await api("/api/v1/lidarr/test", { method: "POST" });
+        if (result.ok) {
+          msg.innerHTML = '<p class="msg ok">' + esc(result.message || "Lidarr accepted the API key.") + "</p>";
+        } else {
+          msg.innerHTML = '<p class="msg err">' + esc(result.error || "Lidarr did not accept the connection.") + "</p>";
+        }
+      } catch (e) {
+        msg.innerHTML = '<p class="msg err">' + esc(e.message) + "</p>";
+      } finally {
+        btn.disabled = false;
+      }
+    };
     document.getElementById("btn-diagnostics").onclick = async function () {
       const btn = document.getElementById("btn-diagnostics");
       btn.disabled = true;
@@ -665,6 +690,7 @@
         lidarr_import_enabled: f.lidarr_import_enabled.checked,
         lidarr_poll_interval_sec: lidarrPollInterval,
         lidarr_path_map: lidarrPathMap,
+        pregap: f.keep_pregap.checked ? "keep" : "drop",
         auth: {
           oidc_enabled: f.oidc_enabled.checked,
           oidc_issuer: f.oidc_issuer.value.trim(),

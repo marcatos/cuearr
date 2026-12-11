@@ -1,0 +1,50 @@
+name: note superseded v0.8.0
+
+# One-shot: the v0.8.0 release job failed before it created a GitHub Release.
+# This records that the tag has no image and is superseded by v0.8.1.
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/note-v080.yml
+
+permissions:
+  contents: write
+
+jobs:
+  note:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const body = [
+              "Superseded by [v0.8.1](https://github.com/marcatos/cuearr/releases/tag/v0.8.1).",
+              "",
+              "The v0.8.0 image build failed: `go.mod` required Go 1.24 while the Dockerfile ran Go 1.23 (`GOTOOLCHAIN=local`). No `ghcr.io/marcatos/cuearr:v0.8.0` image was published. The tag is unchanged. Install v0.8.1 or newer.",
+            ].join("\n");
+            const common = {
+              owner: "marcatos",
+              repo: "cuearr",
+              tag_name: "v0.8.0",
+              name: "v0.8.0 (superseded, no image)",
+              body,
+              prerelease: true,
+              make_latest: "false",
+            };
+            try {
+              const existing = await github.rest.repos.getReleaseByTag({
+                owner: "marcatos",
+                repo: "cuearr",
+                tag: "v0.8.0",
+              });
+              await github.rest.repos.updateRelease({
+                ...common,
+                release_id: existing.data.id,
+              });
+            } catch (error) {
+              if (error.status !== 404) {
+                throw error;
+              }
+              await github.rest.repos.createRelease(common);
+            }

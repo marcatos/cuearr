@@ -24,6 +24,7 @@ type JobRunner struct {
 	Store        ports.JobStore
 	Splitter     ports.Splitter
 	Encoder      ports.FLACEncoder
+	Transcoder   ports.AudioTranscoder
 	Inspector    ports.FLACInspector
 	WAVInspector ports.FLACInspector
 	Tagger       ports.FLACTagger
