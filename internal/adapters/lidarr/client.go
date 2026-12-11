@@ -71,6 +71,17 @@ func (c Client) do(
 	body []byte,
 	operation string,
 ) ([]byte, error) {
+	return c.doLimited(ctx, method, endpoint, body, operation, responseSnippetLimit)
+}
+
+func (c Client) doLimited(
+	ctx context.Context,
+	method string,
+	endpoint string,
+	body []byte,
+	operation string,
+	limit int64,
+) ([]byte, error) {
 	started := time.Now()
 	slog.Info("Lidarr request started", "operation", operation)
 
@@ -104,7 +115,7 @@ func (c Client) do(
 	}
 	defer response.Body.Close()
 
-	body, readErr := io.ReadAll(io.LimitReader(response.Body, responseSnippetLimit))
+	body, readErr := io.ReadAll(io.LimitReader(response.Body, limit))
 	if readErr != nil {
 		slog.Error("Lidarr request failed",
 			"operation", operation,
@@ -120,7 +131,11 @@ func (c Client) do(
 			"duration_ms", time.Since(started).Milliseconds(),
 			"status", response.StatusCode,
 		)
-		return nil, statusError{code: response.StatusCode, body: c.sanitize(strings.TrimSpace(string(body)))}
+		snippet := strings.TrimSpace(string(body))
+		if len(snippet) > responseSnippetLimit {
+			snippet = snippet[:responseSnippetLimit]
+		}
+		return nil, statusError{code: response.StatusCode, body: c.sanitize(snippet)}
 	}
 
 	slog.Info("Lidarr request completed",

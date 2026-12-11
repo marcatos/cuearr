@@ -157,6 +157,17 @@ Triggers: On Download / On Import. Full walkthrough: [Lidarr/Plex demo path](doc
 
 **Custom script:** [`scripts/lidarr-custom-script.sh`](scripts/lidarr-custom-script.sh) with `CUEARR_URL` + `CUEARR_API_KEY` (same endpoint as the webhook).
 
+**Queue poller (no webhook):** Settings → Lidarr connector → *Queue poller interval* (`lidarr_queue_poll_interval_sec`, off by default, minimum 30 s). Cuearr reads Lidarr's `GET /api/v1/queue`, keeps only finished downloads in `importPending`, `importBlocked` or `importFailed`, maps `outputPath` back through the path map, and enqueues the folder when it holds a CUE+image album. Items Lidarr can already import are never touched, and the same folder is enqueued once (fingerprint dedup).
+
+| | Webhook / custom script | Queue poller |
+|---|---|---|
+| Latency | Immediate | Up to one interval |
+| Lidarr setup | Connect entry per instance | None beyond URL + API key |
+| Missed events (Cuearr down, webhook never set) | Lost until a rescan | Picked up on the next poll |
+| Metrics | – | `cuearr_lidarr_queue_*` in `/api/v1/metrics`, `lidarr_queue_poller` in diagnostics |
+
+Both can be on at once; the second trigger for the same album is a no-op.
+
 Response: `{"job_id":"…","created":true|false}` (idempotent per album fingerprint).
 
 ## Auth (facts)

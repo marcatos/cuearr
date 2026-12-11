@@ -214,6 +214,21 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, scanAll fun
 		_, _ = importService.ResumeRequestedImports(ctx, settings)
 	}()
 
+	queuePoller := &app.QueuePoller{
+		Reader: lidarrClient,
+		Enqueue: func(c context.Context, dir string) (domain.Job, bool, error) {
+			settings, _ := runtimeCfg.Snapshot()
+			return app.ScanDir(c, dir, store, settings.Engine, os.ReadFile, listDirEntries)
+		},
+		Log: log,
+	}
+	queuePoller.SetConfigured(runtimeSettings.LidarrQueuePollInterval())
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		runQueuePoller(ctx, runtimeCfg, queuePoller, log)
+	}()
+
 	watchers := newWatcherController(ctx, func(dir string) { scanCtx(ctx, dir) }, log)
 	if err := watchers.Restart(runtimeSettings.WatchDirs); err != nil {
 		return err
@@ -239,6 +254,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, scanAll fun
 			settings, _ := runtimeCfg.Snapshot()
 			return settings
 		},
+		QueuePollStatus: queuePoller.Status,
 		ApplySettings: func(_ context.Context, next domain.Settings) error {
 			nextSplitter, err := newSplitter(next.Engine)
 			if err != nil {
@@ -251,6 +267,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, scanAll fun
 				}
 			}
 			runtimeCfg.Apply(next, nextSplitter)
+			queuePoller.SetConfigured(next.LidarrQueuePollInterval())
 			log.Info("runtime settings applied",
 				"engine", next.Engine,
 				"watch_dirs", len(next.WatchDirs),
@@ -508,6 +525,10 @@ func (c *runtimeLidarrClient) AwaitImport(ctx context.Context, commandID int, ti
 	return c.client().AwaitImport(ctx, commandID, timeout)
 }
 
+func (c *runtimeLidarrClient) Queue(ctx context.Context) ([]ports.LidarrQueueItem, error) {
+	return c.client().Queue(ctx)
+}
+
 func (c *runtimeLidarrClient) client() lidarr.Client {
 	settings := c.settings()
 	return lidarr.Client{
@@ -572,11 +593,55 @@ func waitForImportPoll(
 	runtimeCfg *app.RuntimeConfig,
 	intervalFor func(int) time.Duration,
 ) (domain.Settings, bool) {
+	return waitForInterval(ctx, runtimeCfg, func(s domain.Settings) int { return s.LidarrPollIntervalSec }, intervalFor)
+}
+
+// runQueuePoller reads Lidarr's queue on lidarr_queue_poll_interval_sec. It is
+// idle while the interval is 0 or Lidarr is not configured, and wakes on any
+// settings change.
+func runQueuePoller(
+	ctx context.Context,
+	runtimeCfg *app.RuntimeConfig,
+	poller *app.QueuePoller,
+	log *slog.Logger,
+) {
+	started := time.Now()
+	polls := 0
+	defer func() {
+		log.Info("Lidarr queue poller stopped",
+			"polls", polls,
+			"total_ms", time.Since(started).Milliseconds(),
+		)
+	}()
+	log.Info("Lidarr queue poller started")
+	for {
+		settings, ready := waitForInterval(ctx, runtimeCfg,
+			func(s domain.Settings) int { return s.LidarrQueuePollInterval() },
+			func(seconds int) time.Duration { return time.Duration(seconds) * time.Second },
+		)
+		if !ready {
+			return
+		}
+		if settings.LidarrURL == "" || settings.LidarrAPIKey == "" {
+			log.Debug("Lidarr queue poll skipped", "reason", "lidarr url or api key empty")
+			continue
+		}
+		polls++
+		_, _ = poller.PollOnce(ctx, settings)
+	}
+}
+
+func waitForInterval(
+	ctx context.Context,
+	runtimeCfg *app.RuntimeConfig,
+	secondsOf func(domain.Settings) int,
+	intervalFor func(int) time.Duration,
+) (domain.Settings, bool) {
 	for {
 		settings, _, changed := runtimeCfg.SnapshotWithChanges()
 		interval := time.Duration(0)
-		if settings.LidarrPollIntervalSec > 0 {
-			interval = intervalFor(settings.LidarrPollIntervalSec)
+		if seconds := secondsOf(settings); seconds > 0 {
+			interval = intervalFor(seconds)
 		}
 		if interval <= 0 {
 			select {

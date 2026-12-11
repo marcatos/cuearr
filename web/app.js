@@ -600,6 +600,9 @@
       '<div class="form-row"><label for="lidarr_poll_interval_sec">Poll interval (seconds, 0 disables polling)</label><input type="number" min="0" id="lidarr_poll_interval_sec" name="lidarr_poll_interval_sec" value="' +
       esc(String(s.lidarr_poll_interval_sec != null ? s.lidarr_poll_interval_sec : 300)) +
       '" /></div>' +
+      '<div class="form-row"><label for="lidarr_queue_poll_interval_sec">Queue poller interval (seconds, 0 disables; minimum 30)</label><input type="number" min="0" id="lidarr_queue_poll_interval_sec" name="lidarr_queue_poll_interval_sec" value="' +
+      esc(String(s.lidarr_queue_poll_interval_sec != null ? s.lidarr_queue_poll_interval_sec : 0)) +
+      '" /><p class="muted">Without a webhook: reads the Lidarr queue for finished downloads stuck in import pending or blocked, and splits the CUE+image albums it finds there.</p></div>' +
       '<div class="form-row"><label for="lidarr_command_timeout_sec">Lidarr command timeout (seconds)</label><input type="number" min="30" id="lidarr_command_timeout_sec" name="lidarr_command_timeout_sec" value="' +
       esc(String(s.lidarr_command_timeout_sec || 600)) +
       '" /><p class="muted">How long to wait for one import scan. A long album can take more than two minutes. The same wait blocks a second scan of that job.</p></div>' +
@@ -711,9 +714,14 @@
       }
       let lidarrPathMap;
       let lidarrPollInterval;
+      let lidarrQueuePollInterval;
       try {
         lidarrPathMap = parsePathMap(f.lidarr_path_map.value);
         lidarrPollInterval = parsePollInterval(f.lidarr_poll_interval_sec.value);
+        lidarrQueuePollInterval =
+          f.lidarr_queue_poll_interval_sec && String(f.lidarr_queue_poll_interval_sec.value).trim() !== ""
+            ? parsePollInterval(f.lidarr_queue_poll_interval_sec.value)
+            : 0;
       } catch (e) {
         msg.innerHTML = '<p class="msg err" role="alert">' + esc(e.message) + "</p>";
         return;
@@ -739,6 +747,7 @@
         lidarr_url: f.lidarr_url.value.trim(),
         lidarr_import_enabled: f.lidarr_import_enabled.checked,
         lidarr_poll_interval_sec: lidarrPollInterval,
+        lidarr_queue_poll_interval_sec: lidarrQueuePollInterval,
         lidarr_command_timeout_sec: parseInt(f.lidarr_command_timeout_sec.value, 10) || 600,
         lidarr_path_map: lidarrPathMap,
         pregap: f.keep_pregap.checked ? "keep" : "drop",

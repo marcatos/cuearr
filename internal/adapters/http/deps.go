@@ -25,4 +25,9 @@ type Deps struct {
 	CheckShntool    func(ctx context.Context) error
 	CheckMetaflac   func(ctx context.Context) error
 	TestLidarr      func(ctx context.Context, url, apiKey string) error
+	// QueuePollStatus reports the Lidarr queue poller counters. Nil hides them.
+	QueuePollStatus func() ports.QueuePollStatus
+	// MediaRefreshCounts reports media-server refresh outcomes by server and
+	// result ("ok", "failed", "skipped"). Nil hides them.
+	MediaRefreshCounts func() map[string]map[string]int64
 }

@@ -75,6 +75,7 @@ type settingsJSON struct {
 	LidarrImportEnabled     bool                 `json:"lidarr_import_enabled"`
 	LidarrPathMap           []domain.PathMapRule `json:"lidarr_path_map"`
 	LidarrPollIntervalSec   int                  `json:"lidarr_poll_interval_sec"`
+	LidarrQueuePollSec      int                  `json:"lidarr_queue_poll_interval_sec"`
 	LidarrCommandTimeoutSec int                  `json:"lidarr_command_timeout_sec"`
 	Pregap                  string               `json:"pregap,omitempty"`
 	Auth                    authSettingsJSON     `json:"auth"`
@@ -103,6 +104,7 @@ type settingsPutJSON struct {
 	LidarrImportEnabled     bool                 `json:"lidarr_import_enabled"`
 	LidarrPathMap           []domain.PathMapRule `json:"lidarr_path_map"`
 	LidarrPollIntervalSec   int                  `json:"lidarr_poll_interval_sec"`
+	LidarrQueuePollSec      int                  `json:"lidarr_queue_poll_interval_sec"`
 	LidarrCommandTimeoutSec int                  `json:"lidarr_command_timeout_sec"`
 	Pregap                  string               `json:"pregap,omitempty"`
 	Auth                    *authSettingsJSON    `json:"auth"`
@@ -172,6 +174,7 @@ func settingsToJSON(s domain.Settings) settingsJSON {
 		LidarrImportEnabled:     s.LidarrImportEnabled,
 		LidarrPathMap:           append([]domain.PathMapRule(nil), s.LidarrPathMap...),
 		LidarrPollIntervalSec:   s.LidarrPollIntervalSec,
+		LidarrQueuePollSec:      s.LidarrQueuePollInterval(),
 		LidarrCommandTimeoutSec: s.CommandTimeoutSeconds(),
 		Pregap:                  s.PregapMode(),
 		Auth: authSettingsJSON{
@@ -493,27 +496,28 @@ func (s *Server) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	settings := domain.Settings{
-		WatchDirs:               body.WatchDirs,
-		OutDir:                  body.OutDir,
-		InPlace:                 body.InPlace,
-		Engine:                  body.Engine,
-		MaxRetries:              body.MaxRetries,
-		RetryBackoffSec:         body.RetryBackoffSec,
-		MinFreeMB:               body.MinFreeMB,
-		MetricsEnabled:          body.MetricsEnabled,
-		TrustedProxies:          proxies,
-		WebhookURL:              body.WebhookURL,
-		PlexRefreshEnabled:      body.PlexRefreshEnabled,
-		PlexURL:                 body.PlexURL,
-		PlexSection:             body.PlexSection,
-		PlexPathFrom:            body.PlexPathFrom,
-		PlexPathTo:              body.PlexPathTo,
-		LidarrURL:               body.LidarrURL,
-		LidarrImportEnabled:     body.LidarrImportEnabled,
-		LidarrPathMap:           append([]domain.PathMapRule(nil), body.LidarrPathMap...),
-		LidarrPollIntervalSec:   body.LidarrPollIntervalSec,
-		LidarrCommandTimeoutSec: body.LidarrCommandTimeoutSec,
-		Pregap:                  body.Pregap,
+		WatchDirs:                  body.WatchDirs,
+		OutDir:                     body.OutDir,
+		InPlace:                    body.InPlace,
+		Engine:                     body.Engine,
+		MaxRetries:                 body.MaxRetries,
+		RetryBackoffSec:            body.RetryBackoffSec,
+		MinFreeMB:                  body.MinFreeMB,
+		MetricsEnabled:             body.MetricsEnabled,
+		TrustedProxies:             proxies,
+		WebhookURL:                 body.WebhookURL,
+		PlexRefreshEnabled:         body.PlexRefreshEnabled,
+		PlexURL:                    body.PlexURL,
+		PlexSection:                body.PlexSection,
+		PlexPathFrom:               body.PlexPathFrom,
+		PlexPathTo:                 body.PlexPathTo,
+		LidarrURL:                  body.LidarrURL,
+		LidarrImportEnabled:        body.LidarrImportEnabled,
+		LidarrPathMap:              append([]domain.PathMapRule(nil), body.LidarrPathMap...),
+		LidarrPollIntervalSec:      body.LidarrPollIntervalSec,
+		LidarrQueuePollIntervalSec: body.LidarrQueuePollSec,
+		LidarrCommandTimeoutSec:    body.LidarrCommandTimeoutSec,
+		Pregap:                     body.Pregap,
 	}
 	settings.MaxRetries = settings.MaxAttempts()
 	existing, err := s.deps.Settings.Get(r.Context())

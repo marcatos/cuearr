@@ -207,7 +207,7 @@ test("settings submission preserves zero polling and sends connector values", as
   const form = {};
   for (const name of ["watch_dirs", "out_dir", "in_place", "max_retries", "retry_backoff_sec", "min_free_mb",
     "metrics_enabled", "trusted_proxies", "webhook_url", "plex_refresh_enabled", "plex_url", "plex_token", "plex_section", "plex_path_from", "plex_path_to", "lidarr_url",
-    "lidarr_import_enabled", "lidarr_poll_interval_sec", "lidarr_command_timeout_sec", "lidarr_path_map", "keep_pregap", "oidc_domains",
+    "lidarr_import_enabled", "lidarr_poll_interval_sec", "lidarr_queue_poll_interval_sec", "lidarr_command_timeout_sec", "lidarr_path_map", "keep_pregap", "oidc_domains",
     "browser_api_key", "oidc_enabled", "oidc_issuer", "oidc_client_id", "oidc_redirect_url",
     "password", "api_key", "oidc_client_secret", "lidarr_api_key"]) {
     form[name] = { value: "", checked: false };
@@ -218,12 +218,14 @@ test("settings submission preserves zero polling and sends connector values", as
   form.lidarr_url.value = "http://lidarr:8686";
   form.lidarr_import_enabled.checked = true;
   form.lidarr_poll_interval_sec.value = "0";
+  form.lidarr_queue_poll_interval_sec.value = "120";
   form.lidarr_path_map.value = "/out=>/imports";
   const submit = browser.element("settings-form").onsubmit({ preventDefault() {}, target: form });
   assert.equal(browser.requests[1].url, "/api/v1/settings");
   assert.equal(browser.requests[1].options.method, "PUT");
   const body = JSON.parse(browser.requests[1].options.body);
   assert.equal(body.lidarr_poll_interval_sec, 0);
+  assert.equal(body.lidarr_queue_poll_interval_sec, 120);
   assert.equal(body.lidarr_import_enabled, true);
   assert.equal(body.pregap, "drop");
   assert.equal(body.lidarr_url, "http://lidarr:8686");

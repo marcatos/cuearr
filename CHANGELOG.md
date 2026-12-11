@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `docs/compatibility.md`: the v1.x contract for `/api/v1`, config and `CUEARR_*` env, output layout, SQLite upgrades, CLI exit codes, container mounts and `--user 99:100`, and the deprecation policy. `docs/releasing.md` now requires the upgrade matrix and a 7-day soak before a `v1.*` tag.
 - Soak harness (`internal/soak`, `scripts/soak.sh`, `docs/soak.md`): synthetic albums through scan → split → publish with crash/restart, hot backup + restore, and goroutine/heap/fd/DB-size sampling. A fast mode runs in `go test ./...`.
 - Unraid Community Applications readiness (#42): `go test ./deploy/unraid` validates `cuearr.xml` (CA fields, https URLs, PNG icon, `--user 99:100`, not privileged, known `CUEARR_*` variables, masked secrets) and `ca_profile.xml` on every push. `docs/unraid-ca-submission.md` has the checklist and submission text.
+- Lidarr queue poller (#43): optional `lidarr_queue_poll_interval_sec` (off by default, minimum 30 s) reads `/api/v1/queue`, maps `importPending`/`importBlocked`/`importFailed` items back through the path map and enqueues CUE+image folders through the normal fingerprinted scanner, so albums reach Cuearr without a webhook. Counters in `/api/v1/metrics` (`cuearr_lidarr_queue_*`) and diagnostics; a Lidarr outage is counted, never fatal.
 
 ### Changed
 - Startup refuses a database written by a newer schema (`database schema is newer than this cuearr`) instead of running older code on it, and checks every `jobs` column after migrating.

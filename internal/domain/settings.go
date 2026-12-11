@@ -43,6 +43,10 @@ type Settings struct {
 	LidarrImportEnabled   bool
 	LidarrPathMap         []PathMapRule
 	LidarrPollIntervalSec int
+	// LidarrQueuePollIntervalSec reads Lidarr's queue for finished downloads
+	// stuck in importPending/importBlocked and enqueues CUE+image albums found
+	// there. Zero disables it; positive values below 30 are raised to 30.
+	LidarrQueuePollIntervalSec int
 	// LidarrCommandTimeoutSec is how long to wait for one DownloadedAlbumsScan.
 	// Zero uses DefaultCommandTimeoutSec.
 	LidarrCommandTimeoutSec int
