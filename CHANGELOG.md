@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A decoded APE/WavPack FLAC stays in the job staging directory and is removed when the job finishes, including when the split fails.
 - Audio that is not 16-bit 44.1 kHz stereo is split with `flac --skip/--until` at exact sample offsets. A CUE frame is 1/75 second, so 44.1, 48, 88.2, 96, and 192 kHz land on whole samples, including 24-bit, mono, and multichannel. The last track runs to the end of the image. With pregap kept, the audio before the first `INDEX 01` is track 0; dropped, it is not published. Each output's sample count is checked against that span. A 16-bit 44.1 kHz stereo FLAC still uses shntool. Extensible PCM WAV is read directly.
 - A failed attempt waits **Retry backoff** seconds (default 15) and is not claimed while that time remains. Other queued jobs run first. The worker is still one job at a time.
+- Stale login-failure entries are dropped after 10 minutes, and the map stops growing past 1024 addresses.
+- A split is refused when the output volume has less than **Min free space** free (default 256 MB). The job error names that minimum.
 
 ## [0.9.0] - 2026-12-11
 

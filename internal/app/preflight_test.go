@@ -3,6 +3,7 @@ package app_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -76,6 +77,19 @@ func TestPreflight_RequiresWritableOutput(t *testing.T) {
 	err := checker.Check(context.Background(), "/music/album.flac", "/read-only")
 	if !errors.Is(err, app.ErrOutputNotWritable) {
 		t.Fatalf("got %v, want ErrOutputNotWritable", err)
+	}
+}
+
+func TestPreflight_RejectsBelowConfiguredMinimum(t *testing.T) {
+	probe := &fakeSafetyProbe{sizes: []int64{1024, 1024}, free: 999}
+	checker := instantPreflight(probe)
+	checker.MinFreeBytes = 1000
+	err := checker.Check(context.Background(), "/music/album.flac", "/output")
+	if !errors.Is(err, app.ErrInsufficientSpace) {
+		t.Fatalf("got %v", err)
+	}
+	if err == nil || !strings.Contains(err.Error(), "configured minimum") {
+		t.Fatalf("error=%v", err)
 	}
 }
 

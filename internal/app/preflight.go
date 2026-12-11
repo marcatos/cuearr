@@ -8,6 +8,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/marcatos/cuearr/internal/domain"
 	"github.com/marcatos/cuearr/internal/ports"
 )
 
@@ -29,6 +30,7 @@ type Preflight struct {
 	Probe        ports.FileSafetyProbe
 	StabilityGap time.Duration
 	Wait         func(context.Context, time.Duration) error
+	MinFreeBytes uint64
 	Log          *slog.Logger
 }
 
@@ -62,6 +64,11 @@ func (p Preflight) Check(ctx context.Context, imagePath, outputParent string) (e
 	available, err := p.Probe.FreeSpace(outputParent)
 	if err != nil {
 		return fmt.Errorf("%w for %q: %v", ErrFreeSpaceUnavailable, outputParent, err)
+	}
+	minimum := p.minFree()
+	if available < minimum {
+		return fmt.Errorf("%w: configured minimum %d bytes, available %d bytes",
+			ErrInsufficientSpace, minimum, available)
 	}
 	required := requiredFreeSpace(uint64(firstSize))
 	if available < required {
@@ -115,6 +122,13 @@ func (p Preflight) logger() *slog.Logger {
 		return p.Log
 	}
 	return slog.Default()
+}
+
+func (p Preflight) minFree() uint64 {
+	if p.MinFreeBytes > 0 {
+		return p.MinFreeBytes
+	}
+	return uint64(domain.DefaultMinFreeMB) << 20
 }
 
 func requiredFreeSpace(imageSize uint64) uint64 {

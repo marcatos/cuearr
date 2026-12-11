@@ -97,6 +97,9 @@ func (w *Worker) runOnce(ctx context.Context) (err error) {
 		splitter, outDir, inPlace = currentSplitter, settings.OutDir, settings.InPlace
 	}
 	maxAttempts := settings.MaxAttempts()
+	if pf, ok := w.Preflight.(*Preflight); ok {
+		pf.MinFreeBytes = settings.MinFreeBytes()
+	}
 	if job.AttemptCount >= maxAttempts {
 		job.Status = domain.JobFailed
 		job.FinishedAt = time.Now().UTC()
