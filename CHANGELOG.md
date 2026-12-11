@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.3] - 2026-12-11
+
 ### Fixed
 
 - The Unraid template now passes `--user 99:100`. The image runs as uid 1000, but Unraid creates the appdata share as `nobody:users`, so a container started from the old template stopped at `unable to open database file`. Checked on Unraid 7.4.0 Pro: the container runs, the web UI answers, and a CUE album splits and imports.
@@ -163,7 +165,8 @@ These are the behavior changes an existing install must notice.
 
 - README, onboarding, and the competitive comparison describe this release, including PCM WAV+CUE and the separate Lidarr import state.
 
-[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.10.2...HEAD
+[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.10.3...HEAD
+[0.10.3]: https://github.com/marcatos/cuearr/compare/v0.10.2...v0.10.3
 [0.10.2]: https://github.com/marcatos/cuearr/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/marcatos/cuearr/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/marcatos/cuearr/compare/v0.9.0...v0.10.0
