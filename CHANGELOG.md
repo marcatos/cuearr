@@ -1,0 +1,35 @@
+# Changelog
+
+All notable changes to Cuearr are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.6.0] - 2026-12-11
+
+### Added
+
+- GitHub Actions runs the web UI tests (`node --test web/app.test.js`) next to `go test`.
+- Lidarr `DownloadedAlbumsScan` is polled until the command finishes. Cuearr records `imported` only when Lidarr reports success.
+- Published album folders are `Artist - Album` or `Artist - Album (Year)`, which is the leaf Lidarr's download scanner can parse. Track files are named from the CUE sheet (`NN - Title.flac`).
+- Tags written with metaflac include `ALBUMARTIST` and `DATE` when the CUE sheet has them.
+- A missing album performer uses the shared track performer, or `Various Artists` when the track performers differ. `REM DISCNUMBER` keeps one album folder and prefixes track files as `D-NN`. Unicode titles are kept. Windows reserved names are rewritten.
+- The job page names import states (not requested, waiting on Lidarr, imported, failed, skipped) and offers another request after a skip or failure.
+- `cuearr backup` writes a consistent SQLite snapshot. `cuearr restore` checks integrity and refuses a locked database. Opening the database records schema version 1. See [SQLite backup](docs/sqlite-backup.md).
+- [Corpus policies](docs/corpus-policies.md) list the albums this version accepts and rejects.
+- A live Path C import against Lidarr 3.1.6 is recorded in [the 2026-12-10 proof](docs/lidarr-pathc-proof-2026-12-10.md).
+
+### Fixed
+
+- An import that was skipped or failed can be requested again. Only `imported` is terminal.
+- Docker smoke bind-mounts are writable by the container user (uid 1000). The 2026-12-10 smoke run succeeded.
+- Audio-tool CI jobs run on `ubuntu-24.04`. `ubuntu-latest` is 26.04 and does not ship `shntool`, `cuetools`, `flac`, `sox`, or `ffmpeg`.
+
+### Changed
+
+- README, onboarding, and the competitive comparison describe this release, including PCM WAV+CUE and the separate Lidarr import state.
+
+[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/marcatos/cuearr/compare/v0.5.1...v0.6.0

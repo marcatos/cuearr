@@ -64,7 +64,7 @@ This extends Path A or B: after Cuearr has verified and published every output F
 3. Optionally set the import poll interval. The safety-net poller retries eligible completed jobs whose import state is `none` or `failed`.
 4. Trigger the album through Path A, Path B, or the watch folder. Cuearr sends Lidarr `POST /api/v1/command` with `{"name":"DownloadedAlbumsScan","path":"<mapped-output-dir>"}`.
 
-Split and import have separate states. A rejected or unavailable Lidarr request records `import_status=failed` and the sanitized error, while the verified split remains `status=completed` and its FLACs remain published. **Request import** retries a completed job whose import status is `none` or `failed`. A job already marked `skipped` (connector was off when the split finished) returns HTTP 500 and is not retried.
+Split and import have separate states. Cuearr waits until Lidarr's command reaches a terminal state. A rejected or unavailable request records `import_status=failed` and the sanitized error, while the verified split remains `status=completed` and its FLACs remain published. **Retry Lidarr import** is available when the import status is `none`, `failed`, or `skipped`. `imported` is terminal.
 
 **Verified in automated tests:** command payload/path mapping, API-key redaction, import-state transitions, manual request, retry polling, and preservation of completed split status on import failure.
 
@@ -74,7 +74,7 @@ Split and import have separate states. A rejected or unavailable Lidarr request 
 
 After a successful job (watch or hook):
 
-- Non–in-place jobs write under `out_dir/<album-subdir>/` with one `.flac` per CUE track (default **shntool** names).
+- Non–in-place jobs write one leaf folder, `Artist - Album` or `Artist - Album (Year)`, with one `.flac` per CUE track named `NN - Title.flac` (or `D-NN - Title.flac` when the CUE has `REM DISCNUMBER`). See [corpus policies](corpus-policies.md).
 - Jobs reach `completed` only after split verification (track count, decode, duration tolerance, CUE-derived tags) — see [`internal/app/verify.go`](../internal/app/verify.go) and E2E in [`e2e_split_test.go`](../internal/app/e2e_split_test.go).
 
 **Manual check without Lidarr:** follow [Docker smoke](docker-smoke.md) (watch drop → two FLACs under `out/`).
