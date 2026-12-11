@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CommunityApplications>
+  <Profile>Cuearr splits lossless image+CUE albums (FLAC, WAV, APE, WavPack plus one .cue) into verified per-track FLAC files so Lidarr and Plex can import them. This repository holds the Cuearr container and its Unraid template (deploy/unraid/cuearr.xml). Report problems and ask for help in GitHub issues.</Profile>
+  <Icon>https://raw.githubusercontent.com/marcatos/cuearr/main/docs/branding/cuearr-icon.png</Icon>
+  <WebPage>https://github.com/marcatos/cuearr</WebPage>
+</CommunityApplications>

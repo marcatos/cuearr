@@ -11,11 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - v1.0 upgrade gate (#39): a SQL fixture per released schema (`testdata/schemas/`, v0.1.0 → schema v3) restored, migrated and recovered in CI with a per-column no-data-loss check, plus `cuearr restore` on each fixture. CI fails when a release has no fixture or the schema changes without one.
 - `docs/compatibility.md`: the v1.x contract for `/api/v1`, config and `CUEARR_*` env, output layout, SQLite upgrades, CLI exit codes, container mounts and `--user 99:100`, and the deprecation policy. `docs/releasing.md` now requires the upgrade matrix and a 7-day soak before a `v1.*` tag.
 - Soak harness (`internal/soak`, `scripts/soak.sh`, `docs/soak.md`): synthetic albums through scan → split → publish with crash/restart, hot backup + restore, and goroutine/heap/fd/DB-size sampling. A fast mode runs in `go test ./...`.
+- Unraid Community Applications readiness (#42): `go test ./deploy/unraid` validates `cuearr.xml` (CA fields, https URLs, PNG icon, `--user 99:100`, not privileged, known `CUEARR_*` variables, masked secrets) and `ca_profile.xml` on every push. `docs/unraid-ca-submission.md` has the checklist and submission text.
 
 ### Changed
 - Startup refuses a database written by a newer schema (`database schema is newer than this cuearr`) instead of running older code on it, and checks every `jobs` column after migrating.
 
 ### Fixed
+- Unraid template: the watch override was `CUEARR_WATCH_DIR`, which cuearr does not read; it is now `CUEARR_WATCH_DIRS`. `docs/branding/cuearr-icon.png` was a JPEG with a .png name and is now a real 512×512 PNG.
 - `cuearr restore` and the backup tests failed on Windows with `out of memory`: the read-only check built `file://C:/...`, so SQLite took the drive letter as the URI authority and rejected it. The same bug hit relative `--from` paths on every OS. Backup paths are now made absolute and passed as `file:///...` with spaces, `#`, `?` and `%` escaped.
 
 ## [0.11.0] - 2026-12-12

@@ -79,7 +79,7 @@ Pick what you already run:
 | Platform | Start here |
 |----------|------------|
 | **Docker Compose** | [`deploy/docker`](deploy/docker) |
-| **Unraid** | [`deploy/unraid/cuearr.xml`](deploy/unraid/cuearr.xml) |
+| **Unraid** | [`deploy/unraid/cuearr.xml`](deploy/unraid/cuearr.xml) · [CA submission checklist](docs/unraid-ca-submission.md) |
 | **Proxmox VE** | [`deploy/proxmox/cuearr-install.sh`](deploy/proxmox/cuearr-install.sh) |
 | **Kubernetes** | [`deploy/helm/cuearr`](deploy/helm/cuearr) |
 | **Bare metal / LXC binary** | [Releases](https://github.com/marcatos/cuearr/releases) or build below |
