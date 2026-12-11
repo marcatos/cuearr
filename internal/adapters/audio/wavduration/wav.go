@@ -10,6 +10,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/marcatos/cuearr/internal/domain"
 	"github.com/marcatos/cuearr/internal/ports"
 )
 
@@ -27,6 +28,34 @@ func New(log *slog.Logger) *Inspector {
 		log = slog.Default()
 	}
 	return &Inspector{log: log}
+}
+
+func (i *Inspector) ShntoolReady(ctx context.Context, path string) (ready bool, err error) {
+	start := time.Now()
+	i.log.Info("WAV shntool compatibility check started", "path", path)
+	defer func() {
+		attrs := []any{"path", path, "duration_ms", time.Since(start).Milliseconds()}
+		if err != nil {
+			attrs = append(attrs, "error", err.Error())
+			i.log.Error("WAV shntool compatibility check failed", attrs...)
+			return
+		}
+		attrs = append(attrs, "ready", ready)
+		i.log.Info("WAV shntool compatibility check finished", attrs...)
+	}()
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return false, fmt.Errorf("open WAV: %w", err)
+	}
+	defer file.Close()
+	format, bits, err := readWaveFormat(file)
+	if err != nil {
+		return false, err
+	}
+	return domain.ShntoolCutsWAV(int(format), int(bits)), nil
 }
 
 func (i *Inspector) Inspect(ctx context.Context, path string) (info ports.FLACInfo, err error) {
@@ -53,6 +82,62 @@ func (i *Inspector) Inspect(ctx context.Context, path string) (info ports.FLACIn
 	defer file.Close()
 
 	return inspect(file)
+}
+
+func readWaveFormat(reader io.ReadSeeker) (format, bits uint16, err error) {
+	var header [12]byte
+	if _, err := io.ReadFull(reader, header[:]); err != nil {
+		return 0, 0, fmt.Errorf("read WAV header: %w", err)
+	}
+	if string(header[0:4]) != "RIFF" || string(header[8:12]) != "WAVE" {
+		return 0, 0, errors.New("invalid WAV RIFF header")
+	}
+	end, err := reader.Seek(0, io.SeekEnd)
+	if err != nil {
+		return 0, 0, fmt.Errorf("measure WAV: %w", err)
+	}
+	riffEnd := int64(binary.LittleEndian.Uint32(header[4:8])) + 8
+	if riffEnd < 12 || riffEnd > end {
+		return 0, 0, errors.New("truncated or invalid WAV RIFF size")
+	}
+	if _, err := reader.Seek(12, io.SeekStart); err != nil {
+		return 0, 0, fmt.Errorf("seek WAV chunks: %w", err)
+	}
+	for {
+		position, err := reader.Seek(0, io.SeekCurrent)
+		if err != nil {
+			return 0, 0, err
+		}
+		if position == riffEnd {
+			break
+		}
+		if position+chunkHeader > riffEnd {
+			return 0, 0, errors.New("truncated WAV chunk header")
+		}
+		var chunk [chunkHeader]byte
+		if _, err := io.ReadFull(reader, chunk[:]); err != nil {
+			return 0, 0, fmt.Errorf("read WAV chunk: %w", err)
+		}
+		size := int64(binary.LittleEndian.Uint32(chunk[4:8]))
+		if position+chunkHeader+size+size%2 > riffEnd {
+			return 0, 0, errors.New("truncated WAV chunk data")
+		}
+		if string(chunk[0:4]) != "fmt " {
+			if err := skip(reader, size+size%2); err != nil {
+				return 0, 0, err
+			}
+			continue
+		}
+		if size < 16 {
+			return 0, 0, errors.New("invalid WAV fmt chunk")
+		}
+		var formatChunk [16]byte
+		if _, err := io.ReadFull(reader, formatChunk[:]); err != nil {
+			return 0, 0, fmt.Errorf("read WAV format: %w", err)
+		}
+		return binary.LittleEndian.Uint16(formatChunk[0:2]), binary.LittleEndian.Uint16(formatChunk[14:16]), nil
+	}
+	return 0, 0, errors.New("WAV fmt chunk not found")
 }
 
 func inspect(reader io.ReadSeeker) (ports.FLACInfo, error) {
