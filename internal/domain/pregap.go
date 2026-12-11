@@ -34,8 +34,8 @@ func (s CueSheet) WithPregap(mode string) CueSheet {
 }
 
 // NeedsTranscode reports images shntool cannot cut directly.
-// WAV is decided from the header: classic PCM (8, 16, or 24-bit) is cut as-is,
-// and WAVE_FORMAT_EXTENSIBLE is decoded to FLAC first.
+// Extensible WAV is rewritten to format-1 PCM rather than decoded to FLAC:
+// this shntool rejects a 24-bit FLAC.
 func NeedsTranscode(name string) bool {
 	switch strings.ToLower(extension(name)) {
 	case ".ape", ".wv", ".wavpack":

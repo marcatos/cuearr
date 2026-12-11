@@ -37,6 +37,52 @@ func TestInspect_PCMDuration(t *testing.T) {
 	}
 }
 
+func TestRewriteForShntool_ExtensiblePCM(t *testing.T) {
+	src := writeWAV(t, extensiblePCM(8000, 1, 24, 2))
+	dest := filepath.Join(t.TempDir(), "decoded.wav")
+	if err := wavduration.New(nil).RewriteForShntool(context.Background(), src, dest); err != nil {
+		t.Fatal(err)
+	}
+	ready, err := wavduration.New(nil).ShntoolReady(context.Background(), dest)
+	if err != nil || !ready {
+		t.Fatalf("ready=%v err=%v", ready, err)
+	}
+	info, err := wavduration.New(nil).Inspect(context.Background(), dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.SampleRate != 8000 || info.Duration != 2*time.Second {
+		t.Fatalf("info=%+v", info)
+	}
+}
+
+func extensiblePCM(sampleRate, channels, bits, seconds int) []byte {
+	block := channels * bits / 8
+	dataSize := sampleRate * block * seconds
+	fmtChunk := make([]byte, 40)
+	binary.LittleEndian.PutUint16(fmtChunk[0:2], 0xFFFE)
+	binary.LittleEndian.PutUint16(fmtChunk[2:4], uint16(channels))
+	binary.LittleEndian.PutUint32(fmtChunk[4:8], uint32(sampleRate))
+	binary.LittleEndian.PutUint32(fmtChunk[8:12], uint32(sampleRate*block))
+	binary.LittleEndian.PutUint16(fmtChunk[12:14], uint16(block))
+	binary.LittleEndian.PutUint16(fmtChunk[14:16], uint16(bits))
+	binary.LittleEndian.PutUint16(fmtChunk[16:18], 22)
+	binary.LittleEndian.PutUint16(fmtChunk[18:20], uint16(bits))
+	copy(fmtChunk[24:], []byte{0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71})
+	bodyLen := 4 + 8 + len(fmtChunk) + 8 + dataSize
+	buf := make([]byte, 8+bodyLen)
+	copy(buf[0:4], "RIFF")
+	binary.LittleEndian.PutUint32(buf[4:8], uint32(bodyLen))
+	copy(buf[8:12], "WAVE")
+	copy(buf[12:16], "fmt ")
+	binary.LittleEndian.PutUint32(buf[16:20], uint32(len(fmtChunk)))
+	copy(buf[20:], fmtChunk)
+	dataAt := 20 + len(fmtChunk)
+	copy(buf[dataAt:dataAt+4], "data")
+	binary.LittleEndian.PutUint32(buf[dataAt+4:dataAt+8], uint32(dataSize))
+	return buf
+}
+
 func TestShntoolReady_ExtensibleWAV(t *testing.T) {
 	classic := pcmWAV(44100, 2, 16, 1)
 	extensible := append([]byte(nil), classic...)
