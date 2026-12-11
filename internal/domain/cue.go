@@ -8,10 +8,16 @@ import (
 	"strings"
 )
 
+type CueFile struct {
+	Name   string
+	Tracks []CueTrack
+}
+
 type CueSheet struct {
 	Genre, Date, Performer, Title string
 	File                          string
 	Tracks                        []CueTrack
+	Files                         []CueFile
 }
 
 type CueTrack struct {
@@ -25,7 +31,6 @@ func ParseCue(data []byte) (CueSheet, error) {
 	var sheet CueSheet
 	var cur *CueTrack
 	var pendingDisc int
-	fileSeen := false
 
 	sc := bufio.NewScanner(bytes.NewReader(data))
 	for sc.Scan() {
@@ -61,19 +66,20 @@ func ParseCue(data []byte) (CueSheet, error) {
 				sheet.Title = unquoteRest(line, "TITLE")
 			}
 		case "FILE":
-			if fileSeen {
-				return CueSheet{}, ErrMultiFileCue
-			}
-			fileSeen = true
-			sheet.File = parseCueFile(line)
+			sheet.Files = append(sheet.Files, CueFile{Name: parseCueFile(line)})
+			cur = nil
 		case "TRACK":
 			if len(fields) >= 2 {
 				n, err := strconv.Atoi(fields[1])
 				if err != nil {
 					return CueSheet{}, fmt.Errorf("invalid track number %q", fields[1])
 				}
-				sheet.Tracks = append(sheet.Tracks, CueTrack{Number: n, Disc: pendingDisc})
-				cur = &sheet.Tracks[len(sheet.Tracks)-1]
+				if len(sheet.Files) == 0 {
+					sheet.Files = append(sheet.Files, CueFile{})
+				}
+				file := &sheet.Files[len(sheet.Files)-1]
+				file.Tracks = append(file.Tracks, CueTrack{Number: n, Disc: pendingDisc})
+				cur = &file.Tracks[len(file.Tracks)-1]
 			}
 		case "INDEX":
 			if cur != nil && len(fields) >= 3 {
@@ -91,7 +97,93 @@ func ParseCue(data []byte) (CueSheet, error) {
 	if err := sc.Err(); err != nil {
 		return CueSheet{}, err
 	}
-	return sheet, nil
+	return finishCueSheet(sheet), nil
+}
+
+func finishCueSheet(sheet CueSheet) CueSheet {
+	if len(sheet.Files) > 1 {
+		for i := range sheet.Files {
+			for j := range sheet.Files[i].Tracks {
+				if sheet.Files[i].Tracks[j].Disc == 0 {
+					sheet.Files[i].Tracks[j].Disc = i + 1
+				}
+			}
+		}
+	}
+	if len(sheet.Files) == 0 {
+		return sheet
+	}
+	sheet.File = sheet.Files[0].Name
+	tracks := make([]CueTrack, 0)
+	for _, file := range sheet.Files {
+		tracks = append(tracks, file.Tracks...)
+	}
+	sheet.Tracks = tracks
+	return sheet
+}
+
+// FileGroups returns one single-file sheet per FILE entry. Album metadata is copied.
+func (s CueSheet) FileGroups() []CueSheet {
+	if len(s.Files) == 0 {
+		return []CueSheet{s}
+	}
+	groups := make([]CueSheet, 0, len(s.Files))
+	for _, file := range s.Files {
+		group := s
+		group.Files = nil
+		group.File = file.Name
+		group.Tracks = append([]CueTrack(nil), file.Tracks...)
+		groups = append(groups, group)
+	}
+	return groups
+}
+
+// ImageNames lists FILE names in sheet order.
+func (s CueSheet) ImageNames() []string {
+	if len(s.Files) == 0 {
+		if s.File == "" {
+			return nil
+		}
+		return []string{s.File}
+	}
+	names := make([]string, 0, len(s.Files))
+	for _, file := range s.Files {
+		if file.Name != "" {
+			names = append(names, file.Name)
+		}
+	}
+	return names
+}
+
+// FormatCue writes a single-file sheet that shntool can split.
+func FormatCue(sheet CueSheet) []byte {
+	var b strings.Builder
+	if sheet.Genre != "" {
+		fmt.Fprintf(&b, "REM GENRE %q\n", sheet.Genre)
+	}
+	if sheet.Date != "" {
+		fmt.Fprintf(&b, "REM DATE %s\n", sheet.Date)
+	}
+	if sheet.Performer != "" {
+		fmt.Fprintf(&b, "PERFORMER %q\n", sheet.Performer)
+	}
+	if sheet.Title != "" {
+		fmt.Fprintf(&b, "TITLE %q\n", sheet.Title)
+	}
+	fmt.Fprintf(&b, "FILE %q WAVE\n", sheet.File)
+	for _, track := range sheet.Tracks {
+		fmt.Fprintf(&b, "  TRACK %02d AUDIO\n", track.Number)
+		if track.Title != "" {
+			fmt.Fprintf(&b, "    TITLE %q\n", track.Title)
+		}
+		if track.Performer != "" {
+			fmt.Fprintf(&b, "    PERFORMER %q\n", track.Performer)
+		}
+		if track.Index01 != "" {
+			fmt.Fprintf(&b, "    INDEX 01 %s\n", track.Index01)
+		}
+	}
+	return []byte(b.String())
 }
 
 func parseCueFile(line string) string {

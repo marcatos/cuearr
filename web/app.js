@@ -54,6 +54,9 @@
     if (/multiple cue|ambiguous cue/.test(message)) {
       return "Keep one CUE sheet for this album, move the others elsewhere, then retry.";
     }
+    if (/image file not found/.test(message)) {
+      return "Put every audio file named by the CUE sheet in this album folder, then retry.";
+    }
     if (/verif|mismatch|duration|track count/.test(message)) {
       return "Confirm the source image and CUE sheet belong to the same album and have matching track boundaries.";
     }

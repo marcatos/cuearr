@@ -18,7 +18,7 @@
 
 ## Status
 
-**v0.6.1** is current: [binaries + notes](https://github.com/marcatos/cuearr/releases/tag/v0.6.1), container [`ghcr.io/marcatos/cuearr:v0.6.1`](https://github.com/marcatos/cuearr/pkgs/container/cuearr) (`:latest` tracks the newest tag). See [releasing](docs/releasing.md) and the [changelog](CHANGELOG.md).
+**v0.7.0** is current: [binaries + notes](https://github.com/marcatos/cuearr/releases/tag/v0.7.0), container [`ghcr.io/marcatos/cuearr:v0.7.0`](https://github.com/marcatos/cuearr/pkgs/container/cuearr) (`:latest` tracks the newest tag). See [releasing](docs/releasing.md) and the [changelog](CHANGELOG.md).
 
 **Shipped:** **B1**–**B3** (verified splits, [file reliability](docs/file-reliability.md), [assisted beta](docs/beta.md)) · **B4** Lidarr import state/connector + WAV+CUE · **B6** [competitive comparison](docs/competitive-comparison.md) · **B5** [corpus policies](docs/corpus-policies.md) and [SQLite backup](docs/sqlite-backup.md)
 
@@ -47,11 +47,11 @@ fingerprinting, and actionable diagnostics matter. See the
 Splittarr, or Flacon is a better fit. Flow: watch (or hook) → split with
 **shntool** → verify → publish ready tracks where Lidarr looks.
 
-## What it does (v0.6.1)
+## What it does (v0.7.0)
 
 - **Watch folders** — detects one image + one `.cue`, queues a job, and writes tracks under a collision-safe album subdirectory of `out_dir` (or in-place)
 - **Verified completion** — a job becomes `completed` only after track count, FLAC decode, duration, and CUE tags (TITLE, ARTIST, ALBUM, TRACKNUMBER) match. Output is staged, then published. Originals stay in place
-- **Inputs** — single-file FLAC+CUE and PCM WAV+CUE (WAV is split to FLAC). A second `.cue`, a second `FILE`, and APE are rejected or unsupported. Accepted and rejected cases, including multi-disc names and various artists, are listed in [corpus policies](docs/corpus-policies.md)
+- **Inputs** — FLAC+CUE and PCM WAV+CUE, including a CUE sheet with several `FILE` images in the same folder (WAV is split to FLAC). A second `.cue`, a path-like `FILE` name, and APE are rejected. Accepted and rejected cases are listed in [corpus policies](docs/corpus-policies.md)
 - **Lidarr Connect** — `POST /api/v1/hooks/lidarr` (+ [custom script](scripts/lidarr-custom-script.sh)); understands real Connect payloads (`trackFiles[].path`, Lidarr env vars). Webhook test payloads are accepted
 - **Lidarr import** — optional. After a verified split, Cuearr requests `DownloadedAlbumsScan` and waits until Lidarr finishes the command. The published folder is `Artist - Album` or `Artist - Album (Year)`. Split status and import status stay separate; a failed or skipped import can be requested again. CI uses a fake Lidarr. One live import is in the [Path C proof](docs/lidarr-pathc-proof-2026-12-10.md)
 - **Embedded UI** — queue (`queued`, `running`, `publishing`), history/logs, settings, manual retry, and Lidarr import status (`Not requested`, `Waiting on Lidarr`, `Imported`, `Import failed`, `Skipped`) on port **8787**

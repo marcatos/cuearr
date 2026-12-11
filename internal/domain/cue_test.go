@@ -59,11 +59,43 @@ func TestParseCue_AssignsDiscNumbers(t *testing.T) {
 	}
 }
 
-func TestParseCue_RejectsMultipleFileDirectives(t *testing.T) {
-	data := []byte("FILE \"disc-1.flac\" WAVE\nFILE \"disc-2.flac\" WAVE\n")
-	_, err := ParseCue(data)
-	if !errors.Is(err, ErrMultiFileCue) {
-		t.Fatalf("got %v, want ErrMultiFileCue", err)
+func TestParseCue_MultipleFilesAssignDiscAndStayOneAlbum(t *testing.T) {
+	data := []byte(strings.Join([]string{
+		`PERFORMER "Ada Lovelace"`,
+		`TITLE "Notes"`,
+		`FILE "disc1.flac" WAVE`,
+		`TRACK 01 AUDIO`,
+		`TITLE "One"`,
+		`INDEX 01 00:00:00`,
+		`FILE "disc2.flac" WAVE`,
+		`TRACK 01 AUDIO`,
+		`TITLE "Two"`,
+		`INDEX 01 00:00:00`,
+	}, "\n"))
+	sheet, err := ParseCue(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sheet.Files) != 2 || sheet.File != "disc1.flac" || len(sheet.Tracks) != 2 {
+		t.Fatalf("sheet files=%d file=%q tracks=%d", len(sheet.Files), sheet.File, len(sheet.Tracks))
+	}
+	if sheet.Tracks[0].Disc != 1 || sheet.Tracks[1].Disc != 2 {
+		t.Fatalf("discs=%d,%d", sheet.Tracks[0].Disc, sheet.Tracks[1].Disc)
+	}
+	dir, ok := AlbumDir(sheet)
+	if !ok || dir != "Ada Lovelace - Notes" {
+		t.Fatalf("dir=%q ok=%v", dir, ok)
+	}
+	groups := sheet.FileGroups()
+	if len(groups) != 2 || len(groups[1].Tracks) != 1 || groups[1].File != "disc2.flac" {
+		t.Fatalf("groups=%+v", groups)
+	}
+	again, err := ParseCue(FormatCue(groups[0]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.File != "disc1.flac" || len(again.Tracks) != 1 || again.Tracks[0].Title != "One" {
+		t.Fatalf("formatted=%+v", again)
 	}
 }
 

@@ -92,6 +92,7 @@ test("remediationHint maps common operational failures", function () {
   assert.match(remediationHint("no space left on device"), /disk space/i);
   assert.match(remediationHint("insufficient free space"), /disk space/i);
   assert.match(remediationHint("multiple CUE sheets found"), /one CUE/i);
+  assert.match(remediationHint("image file not found: disc2.flac"), /every audio file/i);
   assert.match(remediationHint("verification duration mismatch"), /source image and CUE/i);
 });
 

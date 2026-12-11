@@ -115,6 +115,17 @@ func TestBuildSplitPlan_AutoDetectSingleFlac(t *testing.T) {
 	}
 }
 
+func TestBuildSplitPlan_RequiresEveryFileImage(t *testing.T) {
+	sheet := CueSheet{
+		Files: []CueFile{{Name: "disc1.flac"}, {Name: "disc2.flac"}},
+		File:  "disc1.flac",
+	}
+	_, err := BuildSplitPlan("/album", sheet, []DirEntry{{Name: "disc1.flac"}, {Name: "album.cue"}})
+	if !errors.Is(err, ErrImageNotFound) || !strings.Contains(err.Error(), "disc2.flac") {
+		t.Fatalf("err=%v", err)
+	}
+}
+
 func TestBuildSplitPlan_FindsCuePath(t *testing.T) {
 	sheet := CueSheet{File: "album.flac", Tracks: []CueTrack{{Number: 1}}}
 	entries := []DirEntry{{Name: "album.flac"}, {Name: "album.cue"}}

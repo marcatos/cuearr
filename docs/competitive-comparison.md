@@ -1,6 +1,6 @@
 # Competitive comparison
 
-This comparison covers Cuearr v0.6.0, Unpackerr v0.15.0 or newer with
+This comparison covers Cuearr v0.7.0, Unpackerr v0.15.0 or newer with
 `split_flac`, gnarr/splittarr, and Flacon. It describes different product
 shapes; it does **not** claim Cuearr is the only CUE splitter or that a
 documentation comparison proves it is better.
@@ -27,7 +27,7 @@ are automated.[C1]
 
 ## Products
 
-### Cuearr v0.6.0
+### Cuearr v0.7.0
 
 A dedicated Go service for image+CUE preparation, distributed as a binary and
 Docker image. Its current engine uses `shntool`. Core CI requires a synthetic
@@ -68,10 +68,10 @@ conversion.[F1]
 
 ## Capability matrix
 
-| Axis | Cuearr v0.6.0 | Unpackerr v0.15.0+ | Splittarr | Flacon |
+| Axis | Cuearr v0.7.0 | Unpackerr v0.15.0+ | Splittarr | Flacon |
 |---|---|---|---|---|
 | Setup time (homelab Lidarr path) | Documented Docker/watch setup and 10-minute guided smoke, but not independently timed. **`docs`**[C5] | Adds an opt-in Lidarr setting to an Unpackerr deployment; no time measured. **`docs`**[U3] | Requires a running service, Lidarr URL/API key, shared download paths, `shnsplit`, and `flac`; no time measured. **`docs`**[S1] | Desktop install and interactive use; no Lidarr path or comparative timing. **`docs`**[F1] |
-| Formats | Single-image FLAC+CUE and PCM WAV+CUE are CI-proven (the WAV image is split to FLAC and passes the same count, decode, duration, and tag gate). APE and multi-FILE are not claimed. **`cuearr-ci`**[C1] | FLAC/CUE splitting is documented. Other extraction formats are outside this audio-split claim. **`docs`**[U2][U3] | Single-file albums referenced by CUE; generated tracks are FLAC. Broader input support is not stated. **`docs`**[S1] | Inputs WAV, FLAC, APE, WavPack, TTA; outputs FLAC, WAV, WavPack, AAC, OGG, MP3. **`docs`**[F1] |
+| Formats | Single-image FLAC+CUE and PCM WAV+CUE are CI-proven (the WAV image is split to FLAC and passes the same count, decode, duration, and tag gate). APE is not claimed. Multi-FILE sheets are split per image into one album folder. **`cuearr-ci`**[C1] | FLAC/CUE splitting is documented. Other extraction formats are outside this audio-split claim. **`docs`**[U2][U3] | Single-file albums referenced by CUE; generated tracks are FLAC. Broader input support is not stated. **`docs`**[S1] | Inputs WAV, FLAC, APE, WavPack, TTA; outputs FLAC, WAV, WavPack, AAC, OGG, MP3. **`docs`**[F1] |
 | Metadata / tags | TITLE, ARTIST, ALBUM, and TRACKNUMBER verified against the CUE fixture. **`cuearr-ci`**[C1][C2] | FLAC splitting is documented; tag guarantees were not established here. **`not-run`**[U2] | Repository describes CUE parsing and generated files, but not a tag-verification contract. **`not-run`**[S1] | GUI supports album-wide and per-track tag editing. **`docs`**[F1] |
 | Verify / no false success | Completion gate checks count, decode integrity, durations, and tags. **`cuearr-ci`**[C1][C2] | No equivalent output-integrity completion gate was established from the cited docs. **`not-run`**[U2][U3] | Records split status and errors; count/decode/duration/tag gates are not documented. **`not-run`**[S1] | Interactive extraction is documented; an automated no-false-success gate is not. **`not-run`**[F1] |
 | Error recovery | Limited retries, manual retry, interrupted-job recovery (including `publishing`), and attempt history are covered by in-repo tests; not cross-product-run. **`cuearr-ci`**[C3][C6] | General Starr processing is continuous, but FLAC-specific recovery was not evaluated. **`not-run`**[U1][U2] | Persists lifecycle and errors and continues monitoring eligible queue items; recovery behavior was not run. **`docs`**[S1] | User corrects/retries interactively; no service recovery model. **`docs`**[F1] |
@@ -86,12 +86,12 @@ These cases apply the evidence grades above to concrete operator situations.
 They are not a four-product execution benchmark: only the Cuearr behaviors
 marked `cuearr-ci` were exercised by this repository's automation.
 
-| Case and setup / manual steps | Cuearr v0.6.0 | Unpackerr v0.15.0+ | Splittarr | Flacon |
+| Case and setup / manual steps | Cuearr v0.7.0 | Unpackerr v0.15.0+ | Splittarr | Flacon |
 |---|---|---|---|---|
 | 1. **Happy-path FLAC+CUE split (fixture).** Put the repository's two-track `album.flac` + `album.cue` fixture in the input path. The same gate covers the PCM WAV fixture (`album.wav` + `album.cue`). | Produces two decodable, duration-checked, tagged FLAC tracks and completes only after verification. The WAV source is split with `shntool -o flac` and passes that same gate. **`cuearr-ci`**[C1][C2] | Opt in to `split_flac`; FLAC+CUE split and the manual-import path are documented, but this fixture was not run. **`docs`**[U2][U3] | Configure Lidarr/path mapping and dependencies; splitting a failed single-file CUE album is documented, but this fixture was not run. **`docs`**[S1] | Open the album in the GUI and start extraction; FLAC+CUE extraction is documented, but this fixture was not run. **`docs`**[F1] |
 | 2. **Verify fail → no completed.** Return the wrong track count during a two-track job. | Marks the job failed, exposes no final album, and does not report completion. **`cuearr-ci`**[C6] | An equivalent wrong-count completion gate was not established. **`not-run`**[U2][U3] | Status/errors are recorded, but a wrong-count completion gate was not established. **`not-run`**[S1] | An automated wrong-count completion gate was not established. **`not-run`**[F1] |
 | 3. **Multi-CUE fail-closed.** Place two CUE sheets beside one image. | Rejects the directory as ambiguous before reading or enqueueing either sheet. **`cuearr-ci`**[C6] | Multi-CUE selection behavior was not established. **`not-run`**[U2][U3] | Multi-CUE selection behavior was not established. **`not-run`**[S1] | Multi-CUE selection behavior was not established. **`not-run`**[F1] |
-| 4. **Multi-FILE fail-closed.** Use one CUE containing two `FILE` directives. | Rejects the CUE as unsupported instead of choosing an image silently. **`cuearr-ci`**[C6] | Multi-FILE CUE behavior was not established. **`not-run`**[U2][U3] | Multi-FILE CUE behavior was not established. **`not-run`**[S1] | Multi-FILE CUE behavior was not established. **`not-run`**[F1] |
+| 4. **Multi-FILE album.** Use one CUE containing two `FILE` directives whose audio files sit beside it. | Splits each image and publishes one album folder, with disc prefixes. A missing image or a path-like `FILE` name is rejected. **`cuearr-ci`**[C6] | Multi-FILE CUE behavior was not established. **`not-run`**[U2][U3] | Multi-FILE CUE behavior was not established. **`not-run`**[S1] | Multi-FILE CUE behavior was not established. **`not-run`**[F1] |
 | 5. **Staging restart / no half-publish.** Interrupt a running job or fail an album-directory promotion, then restart. | Requeues persisted `running` jobs; staging/publish tests keep partial tracks out of the final path and restore an interrupted prior album. **`cuearr-ci`**[C6] | Cleanup is configurable, but restart-safe atomic split publication was not established. **`not-run`**[U3] | Persists lifecycle and generated-file records, but restart-safe atomic publication was not established. **`not-run`**[S1] | Restart-safe service staging does not match the documented interactive workflow. **`not-run`**[F1] |
 | 6. **Retry after failure.** Exhaust automatic attempts, then request a manual retry. | Manual retry resets the attempt budget, preserves history, and runs work again. **`cuearr-ci`**[C6] | FLAC-split retry-after-exhaustion behavior was not established. **`not-run`**[U1][U2] | Continued queue monitoring is documented; the equivalent manual retry contract was not established. **`not-run`**[S1] | The operator can start another interactive extraction, but no persisted retry contract was established. **`docs`**[F1] |
 | 7. **Fingerprint skip reprocess.** Enqueue unchanged inputs again, then replace FLAC bytes at the same path and enqueue. | Identical content returns the existing job; changed bytes produce a different fingerprint and therefore a new job. **`cuearr-ci`**[C4][C6] | Content-aware same-path deduplication was not established. **`not-run`**[U1][U3] | Snapshot/history behavior is documented; content-aware same-path deduplication was not established. **`not-run`**[S1] | Job fingerprinting is outside the documented desktop workflow. **`not-run`**[F1] |
