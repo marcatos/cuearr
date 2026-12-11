@@ -7,8 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- The Lidarr command wait defaults to 10 minutes and is the **Lidarr command timeout** setting. It also blocks a second scan of the same job until that wait has passed. A claim that loses a race is not reported as a poll failure.
-- A decoded APE/WavPack FLAC stays in the job staging directory and is removed when the job finishes, including when the split fails.
+## [0.10.0] - 2026-12-11
+
+### Added
+
 - Audio that is not 16-bit 44.1 kHz stereo is split with `flac --skip/--until` at exact sample offsets. A CUE frame is 1/75 second, so 44.1, 48, 88.2, 96, and 192 kHz land on whole samples, including 24-bit, mono, and multichannel. The last track runs to the end of the image. With pregap kept, the audio before the first `INDEX 01` is track 0; dropped, it is not published. Each output's sample count is checked against that span. A 16-bit 44.1 kHz stereo FLAC still uses shntool. Extensible PCM WAV is read directly.
 - A failed attempt waits **Retry backoff** seconds (default 15) and is not claimed while that time remains. Other queued jobs run first. The worker is still one job at a time.
 - Stale login-failure entries are dropped after 10 minutes, and the map stops growing past 1024 addresses.
@@ -17,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An optional Plex library refresh runs after a successful import. It is off unless enabled, and the token stays off the wire log.
 - `GET /api/v1/metrics` is Prometheus text for job counts, import outcomes, and split durations. It is off until enabled and still requires auth.
 - Settings and the login form label their fields, and failed actions use an alert so a screen reader hears them. Keyboard focus is visible.
+
+### Changed
+
+- The Lidarr command wait defaults to 10 minutes and is the **Lidarr command timeout** setting. It also blocks a second scan of the same job until that wait has passed. A claim that loses a race is not reported as a poll failure.
+- A decoded APE/WavPack FLAC stays in the job staging directory and is removed when the job finishes, including when the split fails.
 
 ## [0.9.0] - 2026-12-11
 
@@ -33,6 +40,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Upgrade notes
 
 These are the behavior changes an existing install must notice.
+
+### From 0.9.0 to 0.10.0
+
+- 16-bit 44.1 kHz stereo is still split with shntool. Every other layout uses `flac --skip/--until`. One CUE frame is 1/75 second. 44.1, 48, 88.2, 96, and 192 kHz are exact; other rates truncate to a whole sample. A WAV with more than two channels must be WAVE_FORMAT_EXTENSIBLE.
+- **Retry backoff** defaults to 15 seconds. The worker still runs one job at a time, so a retry no longer blocks the queue for the whole backoff.
+- **Min free space** defaults to 256 MB. A job whose output volume is below that stops before the split, with an error that names the minimum.
+- **Lidarr command timeout** defaults to 600 seconds. That wait is also the cooldown before the same job can be scanned again.
+- Webhook, Plex refresh, and `/metrics` stay off until Settings turns them on. Saving Settings with a blank Plex token or Lidarr API key keeps the stored secret.
+- Login failures are still counted per TCP address. Entries older than 10 minutes are dropped, and the map holds at most 1024 addresses.
+- Cookie writes still need `X-Cuearr-Request: 1`. API-key clients do not.
 
 ### From 0.8.0 to 0.8.1
 
@@ -117,7 +134,8 @@ These are the behavior changes an existing install must notice.
 
 - README, onboarding, and the competitive comparison describe this release, including PCM WAV+CUE and the separate Lidarr import state.
 
-[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/marcatos/cuearr/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/marcatos/cuearr/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/marcatos/cuearr/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/marcatos/cuearr/compare/v0.7.0...v0.8.0
