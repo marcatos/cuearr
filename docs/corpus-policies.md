@@ -1,13 +1,13 @@
 # Corpus policies
 
-These are the albums Cuearr v0.8.1 accepts or rejects. The splitter is shntool. The native Go engine stays unimplemented ([#10](https://github.com/marcatos/cuearr/issues/10)).
+These are the albums Cuearr v0.9.0 accepts or rejects. The splitter is shntool. The native Go engine stays unimplemented ([#10](https://github.com/marcatos/cuearr/issues/10)).
 
 ## Accepted
 
 | Case | Behavior |
 |---|---|
 | One `FILE`, FLAC image, one `.cue` | Split, verify, publish |
-| One `FILE`, PCM WAV image, one `.cue` | Split to FLAC, then the same verify and publish path |
+| One `FILE`, PCM WAV, APE, or WavPack image, one `.cue` | WAV is split by shntool. APE and WavPack are decoded to FLAC with ffmpeg first, then split the same way |
 | UTF-8 titles, performers, and album names, including a UTF-8 BOM | Kept in tags and filenames. `/ \ : * ? " < > \|` and control characters become spaces. A sheet that is not UTF-8 is read as Shift-JIS when the bytes are Shift-JIS pairs, and as Windows-1252 otherwise |
 | One track in a `FILE`, with only `INDEX 01 00:00:00` | The whole image is encoded to one FLAC. shntool is not asked to cut it |
 | `INDEX 00` before the first `INDEX 01` (pregap / HTOA) | Not published as its own track. Track length starts at `INDEX 01` |
@@ -29,7 +29,7 @@ The published directory is one leaf, `Artist - Album` or `Artist - Album (Year)`
 | A `FILE` name that is a path (`disc1/album.flac` or `../other.flac`) | Rejected. The audio file must sit next to the CUE sheet |
 | A named `FILE` that is not in the album folder | Rejected before the job is queued |
 | A second `.cue` beside the image | Rejected at detection |
-| APE, WavPack, and other non-FLAC/PCM-WAV images | Rejected with `unsupported image` before a split is attempted |
+| APE and WavPack | Decoded to FLAC with ffmpeg, then split. The image must be installed with ffmpeg |
 | Non-PCM WAV | Unsupported |
 | No album title, or no artist on the album and no track performer | No `Artist - Album` folder; the job keeps the collision-safe fallback name |
 | Native engine selected | HTTP 400, not implemented |

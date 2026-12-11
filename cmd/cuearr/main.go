@@ -18,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/marcatos/cuearr/internal/adapters/audio/ffmpeg"
 	"github.com/marcatos/cuearr/internal/adapters/audio/metaflac"
 	"github.com/marcatos/cuearr/internal/adapters/audio/wavduration"
 	"github.com/marcatos/cuearr/internal/adapters/auth"
@@ -172,6 +173,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, scanAll fun
 	worker := &app.Worker{
 		Store:        store,
 		Encoder:      audioMetadata,
+		Transcoder:   ffmpeg.New(&execRunner{}, "ffmpeg"),
 		Inspector:    audioMetadata,
 		WAVInspector: wavMetadata,
 		Tagger:       audioMetadata,
@@ -254,6 +256,14 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, scanAll fun
 		},
 		CheckShntool: func(c context.Context) error {
 			return shntool.New(&execRunner{}, "shntool").Available(c)
+		},
+		TestLidarr: func(c context.Context, rawURL, apiKey string) error {
+			client := lidarr.Client{
+				BaseURL:    rawURL,
+				APIKey:     apiKey,
+				HTTPClient: &http.Client{Timeout: 10 * time.Second},
+			}
+			return client.Ping(c)
 		},
 		CheckMetaflac: func(c context.Context) error {
 			if err := exec.CommandContext(c, "metaflac", "--version").Run(); err != nil {

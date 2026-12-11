@@ -78,6 +78,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("PUT /api/v1/settings", s.handlePutSettings)
 	s.mux.HandleFunc("GET /api/v1/diagnostics", s.handleDiagnostics)
 	s.mux.HandleFunc("POST /api/v1/hooks/lidarr", s.handleLidarrHook)
+	s.mux.HandleFunc("POST /api/v1/lidarr/test", s.handleLidarrTest)
 
 	static := newStaticHandler()
 	s.mux.Handle("GET /{$}", static)

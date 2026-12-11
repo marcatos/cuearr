@@ -64,6 +64,7 @@ type settingsJSON struct {
 	LidarrImportEnabled   bool                 `json:"lidarr_import_enabled"`
 	LidarrPathMap         []domain.PathMapRule `json:"lidarr_path_map"`
 	LidarrPollIntervalSec int                  `json:"lidarr_poll_interval_sec"`
+	Pregap                string               `json:"pregap,omitempty"`
 	Auth                  authSettingsJSON     `json:"auth"`
 }
 
@@ -79,6 +80,7 @@ type settingsPutJSON struct {
 	LidarrImportEnabled   bool                 `json:"lidarr_import_enabled"`
 	LidarrPathMap         []domain.PathMapRule `json:"lidarr_path_map"`
 	LidarrPollIntervalSec int                  `json:"lidarr_poll_interval_sec"`
+	Pregap                string               `json:"pregap,omitempty"`
 	Auth                  *authSettingsJSON    `json:"auth"`
 }
 
@@ -134,6 +136,7 @@ func settingsToJSON(s domain.Settings) settingsJSON {
 		LidarrImportEnabled:   s.LidarrImportEnabled,
 		LidarrPathMap:         append([]domain.PathMapRule(nil), s.LidarrPathMap...),
 		LidarrPollIntervalSec: s.LidarrPollIntervalSec,
+		Pregap:                s.PregapMode(),
 		Auth: authSettingsJSON{
 			PasswordConfigured:      s.Auth.PasswordHash != "",
 			APIKeySet:               s.Auth.APIKey != "",
@@ -457,6 +460,7 @@ func (s *Server) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 		LidarrImportEnabled:   body.LidarrImportEnabled,
 		LidarrPathMap:         append([]domain.PathMapRule(nil), body.LidarrPathMap...),
 		LidarrPollIntervalSec: body.LidarrPollIntervalSec,
+		Pregap:                body.Pregap,
 	}
 	settings.MaxRetries = settings.MaxAttempts()
 	existing, err := s.deps.Settings.Get(r.Context())
@@ -537,6 +541,31 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	http.SetCookie(w, cookie)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleLidarrTest(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	if s.deps.TestLidarr == nil {
+		writeError(w, http.StatusNotImplemented, "Lidarr test is not configured")
+		return
+	}
+	settings, err := s.deps.Settings.Get(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if settings.LidarrURL == "" || settings.LidarrAPIKey == "" {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "Set the Lidarr URL and API key, save, then test again."})
+		return
+	}
+	if err := s.deps.TestLidarr(r.Context(), settings.LidarrURL, settings.LidarrAPIKey); err != nil {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Lidarr accepted the API key."})
 }
 
 func loginClientKey(r *http.Request) string {

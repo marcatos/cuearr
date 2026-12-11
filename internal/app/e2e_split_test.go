@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/marcatos/cuearr/internal/adapters/audio/ffmpeg"
 	"github.com/marcatos/cuearr/internal/adapters/audio/metaflac"
 	"github.com/marcatos/cuearr/internal/adapters/audio/wavduration"
 	"github.com/marcatos/cuearr/internal/adapters/splitter/shntool"
@@ -314,6 +315,75 @@ FILE "disc2.wav" WAVE
 	}
 	sort.Strings(names)
 	if strings.Join(names, ",") != "1-01 - Only One.flac,2-01 - Only Two.flac" {
+		t.Fatalf("files=%v log=%q", names, finished.Log)
+	}
+}
+
+func TestE2E_RunJobDecodesWavPackBeforeSplit(t *testing.T) {
+	requireE2EExecutable(t, "ffmpeg")
+	requireE2EExecutable(t, "wavpack")
+	requireE2EExecutable(t, "shntool")
+	requireE2EExecutable(t, "metaflac")
+	requireE2EExecutable(t, "flac")
+	album := t.TempDir()
+	wav := filepath.Join(album, "album.wav")
+	if err := writeSilenceWAV(wav, 6); err != nil {
+		t.Fatal(err)
+	}
+	encode := exec.Command("wavpack", "-q", wav)
+	if out, err := encode.CombinedOutput(); err != nil {
+		e2eUnavailable(t, "wavpack encode: %v %s", err, out)
+	}
+	if err := os.Remove(wav); err != nil {
+		t.Fatal(err)
+	}
+	cue := `PERFORMER "Cuearr Test"
+TITLE "WavPack Album"
+FILE "album.wv" WAVE
+  TRACK 01 AUDIO
+    TITLE "Pack A"
+    INDEX 01 00:00:00
+  TRACK 02 AUDIO
+    TITLE "Pack B"
+    INDEX 01 00:03:00
+`
+	if err := os.WriteFile(filepath.Join(album, "album.cue"), []byte(cue), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	commandRunner := e2eExecRunner{}
+	audio := metaflac.New(commandRunner, "metaflac")
+	store := &fakeJobStore{}
+	job := domain.Job{
+		ID: "e2e-wv", Fingerprint: "e2e-wv",
+		CuePath: filepath.Join(album, "album.cue"), ImagePath: filepath.Join(album, "album.wv"),
+		Status: domain.JobQueued, Engine: "shntool",
+	}
+	if _, err := store.Create(ctx, job); err != nil {
+		t.Fatal(err)
+	}
+	runner := app.JobRunner{
+		Store: store, Splitter: shntool.New(commandRunner, "shntool"),
+		Transcoder: ffmpeg.New(commandRunner, "ffmpeg"),
+		Inspector:  audio, Tagger: audio, Preflight: &fakePreflight{},
+	}
+	finished, err := runner.RunJob(ctx, job, t.TempDir(), false)
+	if err != nil {
+		t.Fatalf("run job: %v (log=%q)", err, finished.Log)
+	}
+	entries, err := os.ReadDir(finished.OutDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, entry := range entries {
+		if strings.HasSuffix(entry.Name(), ".flac") {
+			names = append(names, entry.Name())
+		}
+	}
+	sort.Strings(names)
+	if strings.Join(names, ",") != "01 - Pack A.flac,02 - Pack B.flac" {
 		t.Fatalf("files=%v log=%q", names, finished.Log)
 	}
 }
