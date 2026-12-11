@@ -203,7 +203,7 @@ test("settings submission preserves zero polling and sends connector values", as
   const browser = browserAt("#/settings");
   browser.respond(0, { engine: "shntool", lidarr_poll_interval_sec: 0 });
   await settle();
-  assert.match(browser.element("view").innerHTML, /min="0" name="lidarr_poll_interval_sec" value="0"/);
+  assert.match(browser.element("view").innerHTML, /id="lidarr_poll_interval_sec" name="lidarr_poll_interval_sec" value="0"/);
   const form = {};
   for (const name of ["watch_dirs", "out_dir", "in_place", "max_retries", "retry_backoff_sec", "min_free_mb",
     "metrics_enabled", "webhook_url", "plex_refresh_enabled", "plex_url", "plex_token", "plex_section", "plex_path_from", "plex_path_to", "lidarr_url",
@@ -257,6 +257,23 @@ test("dashboard counts completed Lidarr imports outside the active queue", async
   assert.match(html, /<div class="n">1<\/div><div class="l">Import failed<\/div>/);
   assert.match(html, /still-running/);
   assert.doesNotMatch(html, /import-failed-job/);
+});
+
+test("settings and login expose labelled controls", async function () {
+  const settings = browserAt("#/settings");
+  settings.respond(0, { engine: "shntool" });
+  await settle();
+  const html = settings.element("view").innerHTML;
+  for (const id of ["watch_dirs", "out_dir", "engine", "max_retries", "lidarr_url", "lidarr_command_timeout_sec", "lidarr_poll_interval_sec"]) {
+    assert.match(html, new RegExp('<label for="' + id + '">'));
+    assert.match(html, new RegExp('id="' + id + '"'));
+  }
+  const login = browserAt("#/login");
+  await settle();
+  const loginHTML = login.element("view").innerHTML;
+  assert.match(loginHTML, /<label for="login-password">/);
+  assert.match(loginHTML, /id="login-password"/);
+  assert.match(loginHTML, /type="submit"/);
 });
 
 test("publishing jobs remain visible in the active queue", async function () {
