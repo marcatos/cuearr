@@ -26,6 +26,13 @@ type WAVShntoolProbe interface {
 	ShntoolReady(ctx context.Context, path string) (bool, error)
 }
 
+// WAVRewriter copies an extensible PCM WAV to a format-1 WAV shntool can cut.
+// Bit depth and sample rate stay the same. 24-bit FLAC is not used: this
+// shntool rejects a 24-bit FLAC even though the bytes are a FLAC file.
+type WAVRewriter interface {
+	RewriteForShntool(ctx context.Context, sourcePath, destPath string) error
+}
+
 // FLACEncoder writes one FLAC file for an image that has a single track.
 // shntool split discards a lone index at 00:00:00 and then has nothing to cut.
 type FLACEncoder interface {

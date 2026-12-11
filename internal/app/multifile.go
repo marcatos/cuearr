@@ -130,39 +130,47 @@ func (r JobRunner) splitFileGroups(ctx context.Context, job domain.Job, staging 
 }
 
 func (r JobRunner) prepareImage(ctx context.Context, imagePath, staging string) (string, error) {
-	needs, err := r.imageNeedsTranscode(ctx, imagePath)
-	if err != nil {
-		return "", err
+	if strings.EqualFold(filepath.Ext(imagePath), ".wav") {
+		return r.prepareWAV(ctx, imagePath, staging)
 	}
-	if !needs {
+	if !domain.NeedsTranscode(imagePath) {
 		return imagePath, nil
 	}
 	if r.Transcoder == nil {
 		return "", fmt.Errorf("ffmpeg is required to decode %s", filepath.Base(imagePath))
 	}
-	dest := filepath.Join(staging, "decoded-"+strings.TrimSuffix(filepath.Base(imagePath), filepath.Ext(imagePath))+".flac")
+	dest := filepath.Join(staging, decodedName(imagePath, ".flac"))
 	if err := r.Transcoder.ToFLAC(ctx, imagePath, dest); err != nil {
 		return "", err
 	}
 	return dest, nil
 }
 
-func (r JobRunner) imageNeedsTranscode(ctx context.Context, imagePath string) (bool, error) {
-	if domain.NeedsTranscode(imagePath) {
-		return true, nil
-	}
-	if !strings.EqualFold(filepath.Ext(imagePath), ".wav") {
-		return false, nil
-	}
+func (r JobRunner) prepareWAV(ctx context.Context, imagePath, staging string) (string, error) {
 	probe, ok := r.WAVInspector.(ports.WAVShntoolProbe)
 	if !ok {
-		return false, nil
+		return imagePath, nil
 	}
 	ready, err := probe.ShntoolReady(ctx, imagePath)
 	if err != nil {
-		return false, fmt.Errorf("inspect WAV %s: %w", filepath.Base(imagePath), err)
+		return "", fmt.Errorf("inspect WAV %s: %w", filepath.Base(imagePath), err)
 	}
-	return !ready, nil
+	if ready {
+		return imagePath, nil
+	}
+	rewriter, ok := r.WAVInspector.(ports.WAVRewriter)
+	if !ok {
+		return "", fmt.Errorf("WAV %s needs a PCM rewrite before shntool", filepath.Base(imagePath))
+	}
+	dest := filepath.Join(staging, decodedName(imagePath, ".wav"))
+	if err := rewriter.RewriteForShntool(ctx, imagePath, dest); err != nil {
+		return "", err
+	}
+	return dest, nil
+}
+
+func decodedName(imagePath, ext string) string {
+	return "decoded-" + strings.TrimSuffix(filepath.Base(imagePath), filepath.Ext(imagePath)) + ext
 }
 
 func (r JobRunner) encodeWholeTrack(ctx context.Context, imagePath, outDir string) (ports.SplitResult, error) {

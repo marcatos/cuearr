@@ -619,14 +619,14 @@ FILE "disc2.flac" WAVE
 	}
 }
 
-func TestRunJob_TranscodesExtensibleWAV(t *testing.T) {
+func TestRunJob_RewritesExtensibleWAV(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()
 	album := filepath.Join(root, "album")
 	if err := os.MkdirAll(album, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	wav := extensibleWAV(44100, 2, 24, 0)
+	wav := extensiblePCM(8000, 1, 24, 2)
 	if err := os.WriteFile(filepath.Join(album, "album.wav"), wav, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -638,7 +638,7 @@ FILE "album.wav" WAVE
     INDEX 01 00:00:00
   TRACK 02 AUDIO
     TITLE "Two"
-    INDEX 01 00:03:00
+    INDEX 01 00:01:00
 `
 	job := domain.Job{
 		ID: "job-wav", Fingerprint: "fp-wav",
@@ -651,9 +651,8 @@ FILE "album.wav" WAVE
 	}
 	splitter := &fakeSplitter{result: ports.SplitResult{OutputFiles: []string{"01.flac", "02.flac"}}}
 	inspector := &fakeFLACInspector{info: map[string]ports.FLACInfo{
-		"decoded-album.flac": {Duration: 6 * time.Second},
-		"01.flac":            {Duration: 3 * time.Second},
-		"02.flac":            {Duration: 3 * time.Second},
+		"01.flac": {Duration: time.Second},
+		"02.flac": {Duration: time.Second},
 	}}
 	runner := app.JobRunner{
 		Store: store, Splitter: splitter, Transcoder: writeEncoder{},
@@ -664,7 +663,7 @@ FILE "album.wav" WAVE
 	if _, err := runner.RunJob(ctx, job, filepath.Join(root, "out"), false); err != nil {
 		t.Fatal(err)
 	}
-	if len(splitter.images) != 1 || !strings.HasSuffix(splitter.images[0], "decoded-album.flac") {
+	if len(splitter.images) != 1 || !strings.HasSuffix(splitter.images[0], "decoded-album.wav") {
 		t.Fatalf("image=%v", splitter.images)
 	}
 	if _, statErr := os.Stat(app.StagingDir(filepath.Join(root, "out"), job.ID)); !os.IsNotExist(statErr) {
@@ -740,9 +739,30 @@ func classicWAV(sampleRate, channels, bits, seconds int) []byte {
 	return buf
 }
 
-func extensibleWAV(sampleRate, channels, bits, seconds int) []byte {
-	buf := classicWAV(sampleRate, channels, bits, seconds)
-	binary.LittleEndian.PutUint16(buf[20:22], 0xFFFE)
+func extensiblePCM(sampleRate, channels, bits, seconds int) []byte {
+	block := channels * bits / 8
+	dataSize := sampleRate * block * seconds
+	fmtChunk := make([]byte, 40)
+	binary.LittleEndian.PutUint16(fmtChunk[0:2], 0xFFFE)
+	binary.LittleEndian.PutUint16(fmtChunk[2:4], uint16(channels))
+	binary.LittleEndian.PutUint32(fmtChunk[4:8], uint32(sampleRate))
+	binary.LittleEndian.PutUint32(fmtChunk[8:12], uint32(sampleRate*block))
+	binary.LittleEndian.PutUint16(fmtChunk[12:14], uint16(block))
+	binary.LittleEndian.PutUint16(fmtChunk[14:16], uint16(bits))
+	binary.LittleEndian.PutUint16(fmtChunk[16:18], 22)
+	binary.LittleEndian.PutUint16(fmtChunk[18:20], uint16(bits))
+	copy(fmtChunk[24:], []byte{0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71})
+	bodyLen := 4 + 8 + len(fmtChunk) + 8 + dataSize
+	buf := make([]byte, 8+bodyLen)
+	copy(buf[0:4], "RIFF")
+	binary.LittleEndian.PutUint32(buf[4:8], uint32(bodyLen))
+	copy(buf[8:12], "WAVE")
+	copy(buf[12:16], "fmt ")
+	binary.LittleEndian.PutUint32(buf[16:20], uint32(len(fmtChunk)))
+	copy(buf[20:], fmtChunk)
+	dataAt := 20 + len(fmtChunk)
+	copy(buf[dataAt:dataAt+4], "data")
+	binary.LittleEndian.PutUint32(buf[dataAt+4:dataAt+8], uint32(dataSize))
 	return buf
 }
 
