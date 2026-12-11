@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- CI runs a real shntool split of a two-`FILE` CUE (two tracks on each image). A live run of that shape is recorded in [the 2026-12-11 note](docs/multifile-live-2026-12-11.md).
 - [Troubleshooting](docs/troubleshooting.md), the [Plex-after-import](docs/plex-after-import.md) flow, and a [beta announcement draft](docs/beta-announcement.md) for the maintainer to post.
 - Onboarding names the fixture folder `Cuearr Test - Fixture Album`.
 
