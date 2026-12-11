@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-11
+
+### Added
+
+- A CUE sheet with several `FILE` images in the same folder is split into one `Artist - Album (Year)` directory. Each image is verified on its own. Disc numbers come from `REM DISCNUMBER`, or from the order of the `FILE` lines when that tag is absent.
+- A missing image, or a `FILE` name that is a path, fails the job with a message that names the file. The job page tells the operator to put every named audio file next to the CUE sheet.
+
 ## [0.6.1] - 2026-12-11
 
 ### Added
@@ -41,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - README, onboarding, and the competitive comparison describe this release, including PCM WAV+CUE and the separate Lidarr import state.
 
-[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/marcatos/cuearr/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/marcatos/cuearr/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/marcatos/cuearr/compare/v0.5.1...v0.6.0
