@@ -4,7 +4,11 @@ import (
 	"database/sql"
 	"fmt"
 	"strings"
+	"time"
 )
+
+// SchemaVersion is the newest schema this binary opens and migrates to.
+const SchemaVersion = 1
 
 const schema = `
 CREATE TABLE IF NOT EXISTS jobs (
@@ -52,8 +56,28 @@ func migrate(db *sql.DB) error {
 			return fmt.Errorf("apply migration %q: %w", migration, err)
 		}
 	}
-	_, err := db.Exec(`CREATE INDEX IF NOT EXISTS idx_jobs_pending_import ON jobs(status, import_status, id)`)
-	return err
+	if _, err := db.Exec(`CREATE INDEX IF NOT EXISTS idx_jobs_pending_import ON jobs(status, import_status, id)`); err != nil {
+		return err
+	}
+	return recordSchemaVersion(db)
+}
+
+func recordSchemaVersion(db *sql.DB) error {
+	if _, err := db.Exec(`
+CREATE TABLE IF NOT EXISTS schema_migrations (
+	version INTEGER PRIMARY KEY,
+	applied_at TEXT NOT NULL
+)`); err != nil {
+		return fmt.Errorf("create schema_migrations: %w", err)
+	}
+	_, err := db.Exec(
+		`INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?) ON CONFLICT(version) DO NOTHING`,
+		SchemaVersion, time.Now().UTC().Format(time.RFC3339),
+	)
+	if err != nil {
+		return fmt.Errorf("record schema version: %w", err)
+	}
+	return nil
 }
 
 func isDuplicateColumn(err error) bool {
