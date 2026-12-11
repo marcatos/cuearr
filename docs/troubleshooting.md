@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Start with the job page. **Split status** and **Import status** are separate. A failed import does not undo a verified split.
+Start with the job page. **Split status** and **Import status** are separate. A failed import does not undo a verified split. The saved options are listed in [settings](settings.md).
 
 ## Login
 

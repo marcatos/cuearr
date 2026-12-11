@@ -753,8 +753,8 @@ FILE "album.wav" WAVE
 	runner := app.JobRunner{
 		Store: store, Splitter: shn, SampleSplitter: samples,
 		Inspector: &fakeFLACInspector{info: map[string]ports.FLACInfo{
-			"01.flac": {Duration: time.Second},
-			"02.flac": {Duration: time.Second},
+			"01.flac": {Duration: time.Second, TotalSamples: 96000},
+			"02.flac": {Duration: time.Second, TotalSamples: 96000},
 		}},
 		WAVInspector: wavduration.New(nil),
 		Tagger:       &fakeFLACTagger{},
@@ -829,6 +829,9 @@ func extensiblePCM(sampleRate, channels, bits, seconds int) []byte {
 	binary.LittleEndian.PutUint16(fmtChunk[14:16], uint16(bits))
 	binary.LittleEndian.PutUint16(fmtChunk[16:18], 22)
 	binary.LittleEndian.PutUint16(fmtChunk[18:20], uint16(bits))
+	if channels > 0 && channels < 32 {
+		binary.LittleEndian.PutUint32(fmtChunk[20:24], uint32((1<<uint(channels))-1))
+	}
 	copy(fmtChunk[24:], []byte{0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71})
 	bodyLen := 4 + 8 + len(fmtChunk) + 8 + dataSize
 	buf := make([]byte, 8+bodyLen)
