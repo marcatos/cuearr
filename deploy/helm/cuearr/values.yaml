@@ -7,6 +7,7 @@ image:
   # Empty tag uses Chart appVersion. The image runs as uid 1000 and includes ffmpeg.
   # Lidarr command timeout (default 600s) and pregap (default drop) are Settings
   # stored in the SQLite volume, not chart values. The worker runs one job at a time.
+  # A failed attempt waits retry backoff (default 15s) and yields to other queued jobs.
   repository: ghcr.io/marcatos/cuearr
   tag: ""
   pullPolicy: IfNotPresent

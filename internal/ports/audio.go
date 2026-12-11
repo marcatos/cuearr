@@ -6,9 +6,17 @@ import (
 )
 
 type FLACInfo struct {
-	SampleRate   int
-	TotalSamples int64
-	Duration     time.Duration // TotalSamples / SampleRate
+	SampleRate    int
+	BitsPerSample int
+	Channels      int
+	TotalSamples  int64
+	Duration      time.Duration // TotalSamples / SampleRate
+}
+
+// AudioLayout reads the PCM geometry needed to choose a splitter.
+// WAVE_FORMAT_EXTENSIBLE PCM is included. A failed shntool-ready check is not an error here.
+type AudioLayout interface {
+	Layout(ctx context.Context, path string) (FLACInfo, error)
 }
 
 type FLACInspector interface {

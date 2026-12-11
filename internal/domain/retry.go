@@ -23,7 +23,7 @@ func BeginAttempt(job Job, at time.Time) Job {
 // started. maxAttempts is the maximum total attempts (including the first).
 // When AttemptCount < maxAttempts the job is set back to queued with running
 // timestamps cleared while attempt history is preserved.
-func ApplyAttemptFailure(job Job, errMsg string, at time.Time, maxAttempts int) Job {
+func ApplyAttemptFailure(job Job, errMsg string, at time.Time, maxAttempts int, backoff time.Duration) Job {
 	if maxAttempts < 1 {
 		maxAttempts = DefaultMaxRetries
 	}
@@ -45,6 +45,10 @@ func ApplyAttemptFailure(job Job, errMsg string, at time.Time, maxAttempts int) 
 		job.Status = JobQueued
 		job.StartedAt = time.Time{}
 		job.FinishedAt = time.Time{}
+		if backoff < 0 {
+			backoff = 0
+		}
+		job.AvailableAt = at.UTC().Add(backoff)
 		return job
 	}
 
@@ -66,5 +70,6 @@ func RequeueFailedJob(job Job) (Job, error) {
 	job.Log = ""
 	job.StartedAt = time.Time{}
 	job.FinishedAt = time.Time{}
+	job.AvailableAt = time.Time{}
 	return job, nil
 }

@@ -58,13 +58,14 @@ func (s *Store) Create(ctx context.Context, job domain.Job) (domain.Job, error) 
 INSERT INTO jobs (
 	id, fingerprint, cue_path, image_path, out_dir, status, engine, log_text, error_text,
 	import_status, import_error, import_requested_at, import_finished_at,
-	attempt_count, attempt_log, created_at, started_at, finished_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	attempt_count, attempt_log, created_at, started_at, finished_at, available_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		job.ID, job.Fingerprint, job.CuePath, job.ImagePath, job.OutDir, job.Status, job.Engine,
 		job.Log, job.Error, job.ImportStatus, job.ImportError,
 		nullableTime(job.ImportRequestedAt), nullableTime(job.ImportFinishedAt),
 		job.AttemptCount, attemptLog,
 		formatTime(job.CreatedAt), nullableTime(job.StartedAt), nullableTime(job.FinishedAt),
+		nullableTime(firstTime(job.AvailableAt, job.CreatedAt)),
 	)
 	if err != nil {
 		if isFingerprintUniqueViolation(err) {
@@ -119,13 +120,14 @@ UPDATE jobs SET
 	fingerprint = ?, cue_path = ?, image_path = ?, out_dir = ?, status = ?, engine = ?,
 	log_text = ?, error_text = ?, import_status = ?, import_error = ?,
 	import_requested_at = ?, import_finished_at = ?, attempt_count = ?, attempt_log = ?,
-	created_at = ?, started_at = ?, finished_at = ?
+	created_at = ?, started_at = ?, finished_at = ?, available_at = ?
 WHERE id = ?`,
 		job.Fingerprint, job.CuePath, job.ImagePath, job.OutDir, job.Status, job.Engine,
 		job.Log, job.Error, job.ImportStatus, job.ImportError,
 		nullableTime(job.ImportRequestedAt), nullableTime(job.ImportFinishedAt),
 		job.AttemptCount, attemptLog,
 		formatTime(job.CreatedAt), nullableTime(job.StartedAt), nullableTime(job.FinishedAt),
+		nullableTime(job.AvailableAt),
 		job.ID,
 	)
 	if err != nil {
@@ -149,12 +151,15 @@ func (s *Store) ClaimNextQueued(ctx context.Context, startedAt time.Time) (domai
 UPDATE jobs
 SET status = ?, started_at = ?, finished_at = NULL, error_text = ''
 WHERE id = (
-	SELECT id FROM jobs WHERE status = ? ORDER BY created_at ASC LIMIT 1
+	SELECT id FROM jobs
+	WHERE status = ? AND (available_at IS NULL OR available_at <= ?)
+	ORDER BY COALESCE(available_at, created_at) ASC, id ASC
+	LIMIT 1
 )
 RETURNING id, fingerprint, cue_path, image_path, out_dir, status, engine, log_text, error_text,
 	import_status, import_error, import_requested_at, import_finished_at,
-	attempt_count, attempt_log, created_at, started_at, finished_at`,
-		domain.JobRunning, formatTime(startedAt), domain.JobQueued,
+	attempt_count, attempt_log, created_at, started_at, finished_at, available_at`,
+		domain.JobRunning, formatTime(startedAt), domain.JobQueued, formatTime(startedAt),
 	)
 	job, err := scanJobRow(row)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -305,13 +310,14 @@ ON CONFLICT(id) DO UPDATE SET payload = excluded.payload`, string(payload))
 
 func defaultSettings(settings domain.Settings) domain.Settings {
 	settings.MaxRetries = settings.MaxAttempts()
+	settings.RetryBackoffSec = int(settings.RetryBackoff() / time.Second)
 	return settings
 }
 
 const jobSelect = `
 SELECT id, fingerprint, cue_path, image_path, out_dir, status, engine, log_text, error_text,
 	import_status, import_error, import_requested_at, import_finished_at,
-	attempt_count, attempt_log, created_at, started_at, finished_at FROM jobs`
+	attempt_count, attempt_log, created_at, started_at, finished_at, available_at FROM jobs`
 
 func (s *Store) scanJob(row *sql.Row) (domain.Job, error) {
 	job, err := scanJobRow(row)
@@ -327,15 +333,15 @@ type rowScanner interface {
 
 func scanJobRow(row rowScanner) (domain.Job, error) {
 	var (
-		job                             domain.Job
-		created, started, finished      sql.NullString
-		importRequested, importFinished sql.NullString
-		attemptLog                      string
+		job                                   domain.Job
+		created, started, finished, available sql.NullString
+		importRequested, importFinished       sql.NullString
+		attemptLog                            string
 	)
 	err := row.Scan(
 		&job.ID, &job.Fingerprint, &job.CuePath, &job.ImagePath, &job.OutDir, &job.Status, &job.Engine,
 		&job.Log, &job.Error, &job.ImportStatus, &job.ImportError, &importRequested, &importFinished,
-		&job.AttemptCount, &attemptLog, &created, &started, &finished,
+		&job.AttemptCount, &attemptLog, &created, &started, &finished, &available,
 	)
 	if err != nil {
 		return domain.Job{}, err
@@ -355,6 +361,12 @@ func scanJobRow(row rowScanner) (domain.Job, error) {
 		job.FinishedAt, parseErr = parseTime(finished.String)
 		if parseErr != nil {
 			return domain.Job{}, fmt.Errorf("parse finished_at: %w", parseErr)
+		}
+	}
+	if available.Valid {
+		job.AvailableAt, parseErr = parseTime(available.String)
+		if parseErr != nil {
+			return domain.Job{}, fmt.Errorf("parse available_at: %w", parseErr)
 		}
 	}
 	if importRequested.Valid {
@@ -400,6 +412,15 @@ func parseTime(s string) (time.Time, error) {
 		return time.Time{}, nil
 	}
 	return time.Parse(time.RFC3339Nano, s)
+}
+
+func firstTime(times ...time.Time) time.Time {
+	for _, candidate := range times {
+		if !candidate.IsZero() {
+			return candidate
+		}
+	}
+	return time.Time{}
 }
 
 func nullableTime(t time.Time) any {

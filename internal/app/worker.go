@@ -11,21 +11,22 @@ import (
 )
 
 type Worker struct {
-	Store        ports.JobStore
-	Splitter     ports.Splitter
-	Encoder      ports.FLACEncoder
-	Transcoder   ports.AudioTranscoder
-	Inspector    ports.FLACInspector
-	WAVInspector ports.FLACInspector
-	Tagger       ports.FLACTagger
-	Preflight    ports.JobPreflight
-	ReadFile     func(string) ([]byte, error)
-	Runtime      *RuntimeConfig
-	Importer     *ImportService
-	OutDir       string
-	InPlace      bool
-	Log          *slog.Logger
-	Interval     time.Duration
+	Store          ports.JobStore
+	Splitter       ports.Splitter
+	SampleSplitter ports.SampleSplitter
+	Encoder        ports.FLACEncoder
+	Transcoder     ports.AudioTranscoder
+	Inspector      ports.FLACInspector
+	WAVInspector   ports.FLACInspector
+	Tagger         ports.FLACTagger
+	Preflight      ports.JobPreflight
+	ReadFile       func(string) ([]byte, error)
+	Runtime        *RuntimeConfig
+	Importer       *ImportService
+	OutDir         string
+	InPlace        bool
+	Log            *slog.Logger
+	Interval       time.Duration
 }
 
 func (w *Worker) logger() *slog.Logger {
@@ -89,12 +90,13 @@ func (w *Worker) runOnce(ctx context.Context) (err error) {
 	log := w.logger()
 
 	splitter, outDir, inPlace := w.Splitter, w.OutDir, w.InPlace
-	maxAttempts := (domain.Settings{}).MaxAttempts()
+	settings := domain.Settings{}
 	if w.Runtime != nil {
-		settings, currentSplitter := w.Runtime.Snapshot()
+		var currentSplitter ports.Splitter
+		settings, currentSplitter = w.Runtime.Snapshot()
 		splitter, outDir, inPlace = currentSplitter, settings.OutDir, settings.InPlace
-		maxAttempts = settings.MaxAttempts()
 	}
+	maxAttempts := settings.MaxAttempts()
 	if job.AttemptCount >= maxAttempts {
 		job.Status = domain.JobFailed
 		job.FinishedAt = time.Now().UTC()
@@ -116,7 +118,7 @@ func (w *Worker) runOnce(ctx context.Context) (err error) {
 		"max_attempts", maxAttempts,
 	)
 	runner := JobRunner{
-		Store: w.Store, Splitter: splitter, Encoder: w.Encoder, Transcoder: w.Transcoder, Inspector: w.Inspector,
+		Store: w.Store, Splitter: splitter, SampleSplitter: w.SampleSplitter, Encoder: w.Encoder, Transcoder: w.Transcoder, Inspector: w.Inspector,
 		WAVInspector: w.WAVInspector, Tagger: w.Tagger,
 		Preflight: w.Preflight, ReadFile: w.ReadFile, Log: log,
 		Importer: w.Importer,
@@ -133,7 +135,7 @@ func (w *Worker) runOnce(ctx context.Context) (err error) {
 		if errors.Is(runErr, ErrPublicationPending) {
 			return runErr
 		}
-		finished = domain.ApplyAttemptFailure(finished, runErr.Error(), time.Now().UTC(), maxAttempts)
+		finished = domain.ApplyAttemptFailure(finished, runErr.Error(), time.Now().UTC(), maxAttempts, settings.RetryBackoff())
 		if err := w.Store.Update(ctx, finished); err != nil {
 			return err
 		}

@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The Lidarr command wait defaults to 10 minutes and is the **Lidarr command timeout** setting. It also blocks a second scan of the same job until that wait has passed. A claim that loses a race is not reported as a poll failure.
 - A decoded APE/WavPack FLAC stays in the job staging directory and is removed when the job finishes, including when the split fails.
-- A WAV whose header is WAVE_FORMAT_EXTENSIBLE is rewritten to a format-1 PCM WAV before the split. A 24-bit FLAC is not given to shntool; this shntool rejects it. shntool still seeks as 16-bit 44.1 kHz CD audio, so 24-bit and other sample rates fail the duration check instead of being published short.
+- Audio that is not 16-bit 44.1 kHz stereo is split with `flac --skip/--until` at exact sample offsets. A CUE frame is 1/75 second, so 48, 96, and 192 kHz land on whole samples. 16-bit 44.1 kHz stereo still uses shntool. Extensible PCM is read directly; it is rewritten to a format-1 WAV only for that CD path.
+- A failed attempt waits **Retry backoff** seconds (default 15) and is not claimed while that time remains. Other queued jobs run first. The worker is still one job at a time.
 
 ## [0.9.0] - 2026-12-11
 

@@ -32,10 +32,6 @@ func (r JobRunner) pregapMode() string {
 }
 
 func (r JobRunner) splitSingle(ctx context.Context, job domain.Job, staging string, group domain.CueSheet) (ports.SplitResult, error) {
-	imagePath, err := r.prepareImage(ctx, job.ImagePath, staging)
-	if err != nil {
-		return ports.SplitResult{}, err
-	}
 	cuePath := job.CuePath
 	if group.File != "" && len(group.Tracks) != 0 {
 		rewritten := filepath.Join(staging, "split.cue")
@@ -44,36 +40,7 @@ func (r JobRunner) splitSingle(ctx context.Context, job domain.Job, staging stri
 		}
 		cuePath = rewritten
 	}
-	plan := domain.SplitPlan{
-		CuePath:   cuePath,
-		ImagePath: imagePath,
-		WorkDir:   filepath.Dir(job.ImagePath),
-	}
-	result, err := r.Splitter.Split(ctx, plan, staging)
-	if err != nil {
-		return result, err
-	}
-	imageInfo, err := r.inspectSource(ctx, imagePath)
-	if err != nil {
-		return result, fmt.Errorf("inspect source image %q: %w", imagePath, err)
-	}
-	if err := r.VerifySplit(ctx, cuePath, result.OutputFiles, imageInfo.Duration); err != nil {
-		return result, err
-	}
-	renameSheet := group
-	if len(renameSheet.Tracks) == 0 {
-		loaded, loadErr := r.cueSheet(cuePath)
-		if loadErr != nil {
-			return result, loadErr
-		}
-		renameSheet = loaded
-	}
-	renamed, err := RenameSplitTracks(result.OutputFiles, renameSheet)
-	if err != nil {
-		return result, err
-	}
-	result.OutputFiles = renamed
-	return result, nil
+	return r.cutImage(ctx, job.ImagePath, cuePath, group, staging, filepath.Dir(job.ImagePath))
 }
 
 func (r JobRunner) splitFileGroups(ctx context.Context, job domain.Job, staging string, sheet domain.CueSheet) (ports.SplitResult, error) {
@@ -86,44 +53,28 @@ func (r JobRunner) splitFileGroups(ctx context.Context, job domain.Job, staging 
 			return combined, err
 		}
 		imageName := group.File
-		imagePath, err := r.prepareImage(ctx, filepath.Join(dir, imageName), staging)
-		if err != nil {
-			return combined, err
-		}
-		if r.Preflight != nil {
-			if err := r.Preflight.Check(ctx, imagePath, staging); err != nil {
-				return combined, err
-			}
-		}
 		cuePath := filepath.Join(staging, fmt.Sprintf("file-%d.cue", i+1))
 		if err := os.WriteFile(cuePath, domain.FormatCue(group), 0o644); err != nil {
 			return combined, fmt.Errorf("write split cue for %s: %w", imageName, err)
 		}
 		outDir := filepath.Join(staging, fmt.Sprintf("file-%d", i+1))
 		var result ports.SplitResult
+		var err error
 		if len(group.Tracks) < 2 && r.Encoder != nil {
-			result, err = r.encodeWholeTrack(ctx, imagePath, outDir)
+			imagePath, prepErr := r.prepareImage(ctx, filepath.Join(dir, imageName), staging)
+			if prepErr != nil {
+				return combined, prepErr
+			}
+			result, err = r.finishEncoded(ctx, imagePath, cuePath, group, outDir)
 		} else {
-			plan := domain.SplitPlan{CuePath: cuePath, ImagePath: imagePath, WorkDir: dir}
-			result, err = r.Splitter.Split(ctx, plan, outDir)
+			result, err = r.cutImage(ctx, filepath.Join(dir, imageName), cuePath, group, outDir, dir)
 		}
 		combined.Log = joinLogs(combined.Log, result.Log)
 		combined.Duration += result.Duration
 		if err != nil {
 			return combined, fmt.Errorf("split %s: %w", imageName, err)
 		}
-		imageInfo, err := r.inspectSource(ctx, imagePath)
-		if err != nil {
-			return combined, fmt.Errorf("inspect source image %q: %w", imagePath, err)
-		}
-		if err := r.VerifySplit(ctx, cuePath, result.OutputFiles, imageInfo.Duration); err != nil {
-			return combined, fmt.Errorf("verify %s: %w", imageName, err)
-		}
-		renamed, err := RenameSplitTracks(result.OutputFiles, group)
-		if err != nil {
-			return combined, err
-		}
-		files = append(files, renamed...)
+		files = append(files, result.OutputFiles...)
 	}
 	combined.OutputFiles = files
 	return combined, nil

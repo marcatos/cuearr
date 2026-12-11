@@ -27,6 +27,50 @@ func New(runner ports.CommandRunner, binPath string) *Client {
 	return &Client{runner: runner, binPath: binPath, flacBinPath: flacBinPath}
 }
 
+func (c *Client) Layout(ctx context.Context, path string) (ports.FLACInfo, error) {
+	rate, err := c.showInt(ctx, path, "--show-sample-rate")
+	if err != nil {
+		return ports.FLACInfo{}, err
+	}
+	bits, err := c.showInt(ctx, path, "--show-bps")
+	if err != nil {
+		return ports.FLACInfo{}, err
+	}
+	channels, err := c.showInt(ctx, path, "--show-channels")
+	if err != nil {
+		return ports.FLACInfo{}, err
+	}
+	samples, err := c.showInt(ctx, path, "--show-total-samples")
+	if err != nil {
+		return ports.FLACInfo{}, err
+	}
+	if rate <= 0 {
+		return ports.FLACInfo{}, fmt.Errorf("metaflac sample rate: invalid rate %d", rate)
+	}
+	return ports.FLACInfo{
+		SampleRate:    int(rate),
+		BitsPerSample: int(bits),
+		Channels:      int(channels),
+		TotalSamples:  samples,
+		Duration:      time.Duration(samples) * time.Second / time.Duration(rate),
+	}, nil
+}
+
+func (c *Client) showInt(ctx context.Context, path, flag string) (int64, error) {
+	stdout, stderr, code, err := c.runner.Run(ctx, c.binPath, flag, path)
+	if err != nil {
+		return 0, fmt.Errorf("metaflac %s: %w", flag, err)
+	}
+	if code != 0 {
+		return 0, fmt.Errorf("metaflac %s: exit %d: %s", flag, code, strings.TrimSpace(stderr))
+	}
+	value, err := strconv.ParseInt(strings.TrimSpace(stdout), 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("metaflac %s: parse %q: %w", flag, strings.TrimSpace(stdout), err)
+	}
+	return value, nil
+}
+
 func (c *Client) Inspect(ctx context.Context, path string) (ports.FLACInfo, error) {
 	rateOut, rateErr, rateCode, err := c.runner.Run(ctx, c.binPath, "--show-sample-rate", path)
 	if err != nil {

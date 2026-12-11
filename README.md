@@ -32,7 +32,7 @@
 
 ## Why choose Cuearr
 
-Many music downloads still ship as **one big FLAC, WAV, APE, or WavPack image plus a `.cue` sheet**. That layout is fine for archival players. It is a poor fit for the *arr + Plex stack. APE and WavPack are decoded to FLAC with ffmpeg. An extensible WAV is rewritten to a format-1 header. Split points are accurate for 16-bit 44.1 kHz audio.
+Many music downloads still ship as **one big FLAC, WAV, APE, or WavPack image plus a `.cue` sheet**. That layout is fine for archival players. It is a poor fit for the *arr + Plex stack. APE and WavPack are decoded to FLAC with ffmpeg. 16-bit 44.1 kHz stereo is split with shntool. Every other rate and bit depth is split at exact CUE sample offsets.
 
 | Without an automated companion | With Cuearr (goal) |
 |--------------------------------|---------------------|
@@ -51,7 +51,7 @@ Splittarr, or Flacon is a better fit. Flow: watch (or hook) → split with
 
 - **Watch folders** — detects one image + one `.cue`, queues a job, and writes tracks under a collision-safe album subdirectory of `out_dir` (or in-place)
 - **Verified completion** — a job becomes `completed` only after track count, FLAC decode, duration, and CUE tags (TITLE, ARTIST, ALBUM, TRACKNUMBER) match. Output is staged, then published. Originals stay in place
-- **Inputs** — FLAC, WAV, APE, and WavPack plus one `.cue`, including several `FILE` images in the same folder. 16-bit 44.1 kHz WAV is split directly. Extensible PCM WAV is rewritten to a format-1 header first. APE and WavPack are decoded with ffmpeg. This shntool seeks as CD audio, so 24-bit and other sample rates fail the duration check instead of being published short. A second `.cue` or a path-like `FILE` name is rejected. See [corpus policies](docs/corpus-policies.md).
+- **Inputs** — FLAC, WAV, APE, and WavPack plus one `.cue`, including several `FILE` images in the same folder. 16-bit 44.1 kHz stereo is split with shntool. 24-bit, 48 kHz, 96 kHz, and 192 kHz audio is split with `flac` at sample offsets from the CUE clock (75 frames per second). Extensible PCM is read directly. APE and WavPack are decoded with ffmpeg first. A second `.cue` or a path-like `FILE` name is rejected. See [corpus policies](docs/corpus-policies.md).
 - **Lidarr Connect** — `POST /api/v1/hooks/lidarr` (+ [custom script](scripts/lidarr-custom-script.sh)); understands real Connect payloads (`trackFiles[].path`, Lidarr env vars). Webhook test payloads are accepted
 - **Lidarr import** — optional. After a verified split, Cuearr requests `DownloadedAlbumsScan` and waits until Lidarr finishes the command. **Lidarr command timeout** defaults to 10 minutes and is also how long Cuearr waits before starting a second scan of the same job. The published folder is `Artist - Album` or `Artist - Album (Year)`. Split status and import status stay separate; a failed or skipped import can be requested again. CI uses a fake Lidarr. One live import is in the [Path C proof](docs/lidarr-pathc-proof-2026-12-10.md)
 - **Embedded UI** — queue (`queued`, `running`, `publishing`), history/logs, settings, manual retry, and Lidarr import status (`Not requested`, `Waiting on Lidarr`, `Imported`, `Import failed`, `Skipped`) on port **8787**
