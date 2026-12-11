@@ -49,7 +49,7 @@ func assertSampleSplit(t *testing.T, rate, bits, channels int) {
 	t.Helper()
 	album := t.TempDir()
 	var wav []byte
-	if bits == 24 {
+	if bits == 24 || channels > 2 {
 		wav = extensiblePCM(rate, channels, bits, 2)
 	} else {
 		wav = classicWAV(rate, channels, bits, 2)
