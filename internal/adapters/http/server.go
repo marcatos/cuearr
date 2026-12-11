@@ -63,6 +63,7 @@ func (s *Server) oidcHandler() *auth.OIDCHandler {
 func (s *Server) routes() {
 	oidc := s.oidcHandler()
 	s.mux.HandleFunc("GET /api/v1/health", s.handleHealth)
+	s.mux.HandleFunc("GET /api/v1/metrics", s.handleMetrics)
 	s.mux.HandleFunc("POST /api/v1/login", s.handleLogin)
 	s.mux.HandleFunc("POST /api/v1/logout", s.handleLogout)
 	s.mux.HandleFunc("GET /api/v1/auth/oidc/login", oidc.HandleLogin)

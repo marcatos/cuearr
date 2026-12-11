@@ -560,6 +560,9 @@
       '<div class="form-row"><label for="min_free_mb">Min free space (MB; refuse a split when the output volume has less)</label><input type="number" min="1" id="min_free_mb" name="min_free_mb" value="' +
       esc(String(s.min_free_mb != null ? s.min_free_mb : 256)) +
       '" /></div>' +
+      '<div class="checkbox-row"><input type="checkbox" name="metrics_enabled" id="metrics_enabled"' +
+      (s.metrics_enabled ? " checked" : "") +
+      ' /><label for="metrics_enabled">Expose Prometheus metrics at /api/v1/metrics (still requires a login or API key)</label></div>' +
       "<h2>Notifications</h2>" +
       '<div class="form-row"><label for="webhook_url">Webhook URL (empty disables it)</label><input type="url" id="webhook_url" name="webhook_url" value="' +
       esc(s.webhook_url || "") +
@@ -720,6 +723,7 @@
         max_retries: parseInt(f.max_retries.value, 10) || 3,
         retry_backoff_sec: parseInt(f.retry_backoff_sec.value, 10) || 15,
         min_free_mb: parseInt(f.min_free_mb.value, 10) || 256,
+        metrics_enabled: f.metrics_enabled.checked,
         webhook_url: f.webhook_url.value.trim(),
         plex_refresh_enabled: f.plex_refresh_enabled.checked,
         plex_url: f.plex_url.value.trim(),

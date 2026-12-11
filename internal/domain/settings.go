@@ -57,6 +57,8 @@ type Settings struct {
 	// MinFreeMB is the free-space floor on the output volume before a split.
 	// Values below 1 use DefaultMinFreeMB.
 	MinFreeMB int
+	// MetricsEnabled exposes GET /api/v1/metrics. The route still requires auth.
+	MetricsEnabled bool
 	// WebhookURL receives JSON when a job completes, fails, or imports.
 	// Empty disables outbound webhooks.
 	WebhookURL string
