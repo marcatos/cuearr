@@ -386,6 +386,7 @@ func TestLogout_ClearsSessionCookie(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	req.Header.Set("X-Cuearr-Request", "1")
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)

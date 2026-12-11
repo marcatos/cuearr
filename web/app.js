@@ -10,7 +10,7 @@
 
   async function api(path, options) {
     const opts = Object.assign({ credentials: "include" }, options || {});
-    opts.headers = Object.assign({ Accept: "application/json" }, opts.headers || {});
+    opts.headers = Object.assign({ Accept: "application/json", "X-Cuearr-Request": "1" }, opts.headers || {});
     const key = apiKey();
     if (key) {
       opts.headers["X-Api-Key"] = key;

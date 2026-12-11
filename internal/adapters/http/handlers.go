@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"strconv"
 	"time"
@@ -514,9 +515,20 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "password not configured")
 		return
 	}
+	client := loginClientKey(r)
+	if s.loginLimit != nil && !s.loginLimit.Allowed(client) {
+		writeError(w, http.StatusTooManyRequests, "too many login attempts")
+		return
+	}
 	if !auth.CheckPassword(settings.Auth.PasswordHash, req.Password) {
+		if s.loginLimit != nil {
+			s.loginLimit.Fail(client)
+		}
 		writeError(w, http.StatusUnauthorized, "invalid credentials")
 		return
+	}
+	if s.loginLimit != nil {
+		s.loginLimit.Success(client)
 	}
 	cookie, err := auth.NewSessionCookie(s.deps.SessionSecret, 7*24*time.Hour, s.deps.CookieSecure)
 	if err != nil {
@@ -527,9 +539,21 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
+func loginClientKey(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	if r.Header.Get("X-Cuearr-Request") != "1" {
+		writeError(w, http.StatusForbidden, "missing X-Cuearr-Request header")
 		return
 	}
 	http.SetCookie(w, auth.ClearSessionCookie(s.deps.CookieSecure))

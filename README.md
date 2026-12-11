@@ -65,7 +65,7 @@ Splittarr, or Flacon is a better fit. Flow: watch (or hook) → split with
 1. **Ten minutes, no Lidarr.** Follow [onboarding](docs/onboarding.md): Docker, the synthetic two-track album, UI login, job `completed`, FLACs under `out/`.
 2. **Then Lidarr.** Follow [the demo path](docs/lidarr-plex-demo.md) (webhook or script, then optional import request). Confirm that path on your own Lidarr and Plex; CI does not.
 3. **Another installer** only if you are not using Docker. Use the table below. The [compatibility matrix](docs/compatibility-matrix.md) lists what is already proven.
-4. **When a job fails,** use [troubleshooting](docs/troubleshooting.md). A short beta note for maintainers to post is in [the announcement draft](docs/beta-announcement.md).
+4. **When a job fails,** use [troubleshooting](docs/troubleshooting.md). A short beta note for maintainers to post is in [the announcement draft](docs/beta-announcement.md). Proxy and cookie notes are in [reverse proxy](docs/reverse-proxy.md).
 
 ## Not in scope
 
