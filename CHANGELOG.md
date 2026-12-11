@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-11
+
+### Fixed
+
+- A `FILE` basename may contain `..`, as in `Live... at X.flac`. A path separator, a NUL, or a name that is only `.` or `..` is still rejected.
+
+### Added
+
+- **Trusted proxies** is an optional CIDR list for the login lock. It is empty by default, so `X-Forwarded-For` and `X-Real-IP` are ignored. When the TCP peer is inside the list, the lock uses the rightmost untrusted address in `X-Forwarded-For`, or `X-Real-IP` when that chain is empty.
+
 ## [0.10.0] - 2026-12-11
 
 ### Added
@@ -40,6 +50,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Upgrade notes
 
 These are the behavior changes an existing install must notice.
+
+### From 0.10.0 to 0.10.1
+
+- Image names such as `Live... at X.flac` are accepted. `../secret.flac`, `disc/album.flac`, and a name that is only `..` are still rejected.
+- **Trusted proxies** stays empty. The login lock keeps using the TCP address until that list contains the proxy CIDR. Set it only for a proxy you run that overwrites `X-Forwarded-For`.
 
 ### From 0.9.0 to 0.10.0
 
@@ -134,7 +149,8 @@ These are the behavior changes an existing install must notice.
 
 - README, onboarding, and the competitive comparison describe this release, including PCM WAV+CUE and the separate Lidarr import state.
 
-[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/marcatos/cuearr/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/marcatos/cuearr/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/marcatos/cuearr/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/marcatos/cuearr/compare/v0.8.0...v0.8.1

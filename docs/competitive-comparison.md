@@ -34,7 +34,9 @@ A dedicated Go service for image+CUE preparation, distributed as a binary and
 Docker image. 16-bit 44.1 kHz stereo is split with `shntool`. Every other
 layout is split with `flac --skip/--until` at sample offsets (one CUE frame
 is 1/75 second), including 24-bit, 48/96/192 kHz, mono, and extensible
-multichannel. Core CI requires a synthetic FLAC+CUE split and a PCM WAV+CUE
+multichannel. v0.10.1, the current patch, also accepts a basename that contains
+`..` and adds an optional trusted-proxy list for the login lock. Core CI
+requires a synthetic FLAC+CUE split and a PCM WAV+CUE
 split (WAV is written out as FLAC) and checks
 exact track count, FLAC decoding, duration, and TITLE/ARTIST/ALBUM/TRACKNUMBER
 tags before completion.[C1][C2] Jobs split into staging and publish only after
