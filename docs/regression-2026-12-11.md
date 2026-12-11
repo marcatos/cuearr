@@ -46,3 +46,19 @@ A 16-bit 44.1 kHz album queued during the hour job was claimed at 02:09:43, imme
 | `e4537a2` | [48690334646](https://github.com/marcatos/cuearr/actions/runs/48690334646) test and web success |
 | `0cb59a0` | [48693023823](https://github.com/marcatos/cuearr/actions/runs/48693023823) test and web success |
 | `62ae18c` | [48693971704](https://github.com/marcatos/cuearr/actions/runs/48693971704) test and web success |
+| `ec125e4` | [48695800163](https://github.com/marcatos/cuearr/actions/runs/48695800163) test and web success |
+| `5a8c6ed` | [48697487424](https://github.com/marcatos/cuearr/actions/runs/48697487424) test and web success |
+| `45d6bce` (`v0.10.0`) | [48698132593](https://github.com/marcatos/cuearr/actions/runs/48698132593) release, image, test, and web success |
+| `5b6e2f9` | [48699477504](https://github.com/marcatos/cuearr/actions/runs/48699477504) test and web success |
+
+## v0.10.0 on CT184
+
+Image `cuearr:main5a8c6ed`, version `5a8c6ed`, on the existing container. The stored password was not changed. Plex was not called. No Lidarr artist was added.
+
+A listener on the CT (port 18787, reached from the container through the Docker bridge) received a webhook whose JSON had event `completed` and a job id. `GET /api/v1/metrics` with the API key returned 200 and included the job, import, and duration series. The same URL without a key returned 401. Settings were then restored: metrics off, webhook empty, Plex refresh off, min free space 256 MB.
+
+The download volume has terabytes free, and the setting caps at 1 TiB, so that floor cannot fail a job there. A loop mount is not available in this LXC. A one-off container with a 40 MB tmpfs as `/out` and the default 256 MB floor logged `configured minimum`. That container was removed. It did not use the library.
+
+Eight wrong passwords from the container loopback returned 401. The ninth returned 429. A wrong password through the published port stayed 401, and the real password returned 200. A restart cleared the in-memory map. Login returned 200 again.
+
+CT184 was then moved to `ghcr.io/marcatos/cuearr:v0.10.0` (digest `sha256:330d715a9ac794b13cc86a8c2de776eebcdc711d540fd00fc8bc41eb2ef45553`), same volume, binds, user, and restart policy. Health was ok, `cuearr version` printed `v0.10.0`, the process uid was 1000, login returned 200, and the LAN health check returned 200. A four-second 16-bit 44.1 kHz stereo album completed as `01 - One.flac` and `02 - Two.flac`, 88200 samples each. Both unknown-artist imports failed. No artist name containing Cuearr remained. The count stayed **7725**. The watch folder and the published folder were removed.
