@@ -91,6 +91,7 @@ test("remediationHint maps common operational failures", function () {
   assert.match(remediationHint("permission denied writing tracks"), /permissions/i);
   assert.match(remediationHint("no space left on device"), /disk space/i);
   assert.match(remediationHint("insufficient free space"), /disk space/i);
+  assert.match(remediationHint("insufficient free space: configured minimum 100 bytes, available 1 bytes"), /Min free space/i);
   assert.match(remediationHint("multiple CUE sheets found"), /one CUE/i);
   assert.match(remediationHint("image file not found: disc2.flac"), /every audio file/i);
   assert.match(remediationHint("ffmpeg is required to decode album.ape"), /Install ffmpeg/i);
@@ -204,7 +205,7 @@ test("settings submission preserves zero polling and sends connector values", as
   await settle();
   assert.match(browser.element("view").innerHTML, /min="0" name="lidarr_poll_interval_sec" value="0"/);
   const form = {};
-  for (const name of ["watch_dirs", "out_dir", "in_place", "max_retries", "retry_backoff_sec", "lidarr_url",
+  for (const name of ["watch_dirs", "out_dir", "in_place", "max_retries", "retry_backoff_sec", "min_free_mb", "lidarr_url",
     "lidarr_import_enabled", "lidarr_poll_interval_sec", "lidarr_command_timeout_sec", "lidarr_path_map", "keep_pregap", "oidc_domains",
     "browser_api_key", "oidc_enabled", "oidc_issuer", "oidc_client_id", "oidc_redirect_url",
     "password", "api_key", "oidc_client_secret", "lidarr_api_key"]) {

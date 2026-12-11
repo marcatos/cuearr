@@ -170,7 +170,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, scanAll fun
 
 	audioMetadata := metaflac.New(&execRunner{}, "metaflac")
 	wavMetadata := wavduration.New(log)
-	preflight := app.Preflight{Probe: fsadapter.NewFileSafetyProbe(), Log: log}
+	preflight := &app.Preflight{Probe: fsadapter.NewFileSafetyProbe(), Log: log}
 	worker := &app.Worker{
 		Store:          store,
 		SampleSplitter: flacsplit.New(&execRunner{}, "flac"),

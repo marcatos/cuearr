@@ -11,6 +11,9 @@ const DefaultMaxRetries = 3
 // before other queued jobs.
 const DefaultRetryBackoffSec = 15
 
+// DefaultMinFreeMB is the free-space floor before a decode or split.
+const DefaultMinFreeMB = 256
+
 // DefaultCommandTimeoutSec waits long enough for a large album import.
 const DefaultCommandTimeoutSec = 600
 
@@ -51,7 +54,10 @@ type Settings struct {
 	RetryBackoffSec int
 	// Pregap is "keep" or "drop". Empty means drop.
 	Pregap string
-	Auth   AuthSettings
+	// MinFreeMB is the free-space floor on the output volume before a split.
+	// Values below 1 use DefaultMinFreeMB.
+	MinFreeMB int
+	Auth      AuthSettings
 }
 
 func (s Settings) CommandTimeoutSeconds() int {
@@ -81,6 +87,17 @@ func (s Settings) MaxAttempts() int {
 		return DefaultMaxRetries
 	}
 	return s.MaxRetries
+}
+
+func (s Settings) MinFreeBytes() uint64 {
+	mb := s.MinFreeMB
+	if mb < 1 {
+		mb = DefaultMinFreeMB
+	}
+	if mb > 1024*1024 {
+		mb = 1024 * 1024
+	}
+	return uint64(mb) << 20
 }
 
 func (s Settings) RetryBackoff() time.Duration {

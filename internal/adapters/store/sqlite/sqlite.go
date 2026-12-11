@@ -311,6 +311,7 @@ ON CONFLICT(id) DO UPDATE SET payload = excluded.payload`, string(payload))
 func defaultSettings(settings domain.Settings) domain.Settings {
 	settings.MaxRetries = settings.MaxAttempts()
 	settings.RetryBackoffSec = int(settings.RetryBackoff() / time.Second)
+	settings.MinFreeMB = int(settings.MinFreeBytes() >> 20)
 	return settings
 }
 

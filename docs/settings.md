@@ -6,6 +6,7 @@ These values are stored in the SQLite database and edited in the web UI. They ar
 |---|---|---|---|
 | Max attempts | `max_retries` | 3 | Total attempts for one job, including the first. |
 | Retry backoff | `retry_backoff_sec` | 15 | After a failed attempt the job cannot be claimed again until this many seconds have passed. Other jobs that are already eligible run first. The worker still runs one job at a time. |
+| Min free space | `min_free_mb` | 256 | Refuse a split when the output volume has less than this many megabytes free. The job error names the configured minimum. |
 | Keep pregap | `pregap` | `drop` | `keep` publishes the audio before the first `INDEX 01` as track 0, titled Pregap. `drop` leaves that audio out of the album. `INDEX 00` marks the gap; the split point is `INDEX 01`. |
 | Lidarr command timeout | `lidarr_command_timeout_sec` | 600 | How long Cuearr waits for one `DownloadedAlbumsScan`, and how long it waits before a second scan of the same job. |
 | Lidarr poll interval | `lidarr_poll_interval_sec` | 0 in a fresh database; the UI shows 300 when the field has never been saved | Safety-net poller. `0` turns it off. When it is on, it retries completed jobs whose import state is `none` or `failed`. |
