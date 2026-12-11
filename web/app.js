@@ -550,6 +550,9 @@
       "</select></div>" +
       '<div class="form-row"><label>Max attempts (total, including first; default 3)</label><input type="number" min="1" name="max_retries" value="' +
       esc(String(s.max_retries != null ? s.max_retries : 3)) +
+      '"></div>' +
+      '<div class="form-row"><label>Retry backoff (seconds; a failed attempt waits, then goes behind other queued jobs)</label><input type="number" min="1" name="retry_backoff_sec" value="' +
+      esc(String(s.retry_backoff_sec != null ? s.retry_backoff_sec : 15)) +
       '" /></div>' +
       "<h2>Lidarr connector</h2>" +
       '<p class="muted">After a verified split, Cuearr can ask Lidarr to scan the album folder. Save the URL and API key before testing the connection.</p>' +
@@ -689,6 +692,7 @@
         in_place: f.in_place.checked,
         engine: "shntool",
         max_retries: parseInt(f.max_retries.value, 10) || 3,
+        retry_backoff_sec: parseInt(f.retry_backoff_sec.value, 10) || 15,
         lidarr_url: f.lidarr_url.value.trim(),
         lidarr_import_enabled: f.lidarr_import_enabled.checked,
         lidarr_poll_interval_sec: lidarrPollInterval,

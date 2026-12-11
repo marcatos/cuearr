@@ -26,6 +26,9 @@ type Job struct {
 	ID, Fingerprint, CuePath, ImagePath, OutDir, Status, Engine, Log, Error string
 	ImportStatus, ImportError                                               string
 	CreatedAt, StartedAt, FinishedAt, ImportRequestedAt, ImportFinishedAt   time.Time
-	AttemptCount                                                            int
-	AttemptLog                                                              []JobAttempt
+	// AvailableAt is the earliest time an automatic retry may be claimed.
+	// Zero means the job is eligible immediately.
+	AvailableAt  time.Time
+	AttemptCount int
+	AttemptLog   []JobAttempt
 }

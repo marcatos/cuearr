@@ -355,3 +355,39 @@ func TestJobStore_ClaimNextQueued_AtomicOldest(t *testing.T) {
 		t.Fatalf("empty queue err=%v", err)
 	}
 }
+
+func TestJobStore_ClaimNextQueued_LeavesRetryUntilAvailable(t *testing.T) {
+	ctx := context.Background()
+	store := openTestStore(t)
+	now := time.Date(2026, 12, 11, 3, 0, 0, 0, time.UTC)
+	failed := domain.ApplyAttemptFailure(
+		domain.BeginAttempt(domain.Job{
+			ID: "slow", Fingerprint: "fp-slow", CuePath: "/a.cue", ImagePath: "/a.flac",
+			Status: domain.JobQueued, CreatedAt: now,
+		}, now),
+		"split failed", now, 3, time.Minute,
+	)
+	if _, err := store.Create(ctx, failed); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Create(ctx, domain.Job{
+		ID: "next", Fingerprint: "fp-next", CuePath: "/b.cue", ImagePath: "/b.flac",
+		Status: domain.JobQueued, CreatedAt: now.Add(time.Second),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	claimed, err := store.ClaimNextQueued(ctx, now.Add(2*time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if claimed.ID != "next" {
+		t.Fatalf("claimed %s while the retry was still waiting", claimed.ID)
+	}
+	retried, err := store.ClaimNextQueued(ctx, now.Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if retried.ID != "slow" {
+		t.Fatalf("claimed %s after the backoff", retried.ID)
+	}
+}

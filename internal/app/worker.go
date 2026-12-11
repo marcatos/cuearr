@@ -90,12 +90,13 @@ func (w *Worker) runOnce(ctx context.Context) (err error) {
 	log := w.logger()
 
 	splitter, outDir, inPlace := w.Splitter, w.OutDir, w.InPlace
-	maxAttempts := (domain.Settings{}).MaxAttempts()
+	settings := domain.Settings{}
 	if w.Runtime != nil {
-		settings, currentSplitter := w.Runtime.Snapshot()
+		var currentSplitter ports.Splitter
+		settings, currentSplitter = w.Runtime.Snapshot()
 		splitter, outDir, inPlace = currentSplitter, settings.OutDir, settings.InPlace
-		maxAttempts = settings.MaxAttempts()
 	}
+	maxAttempts := settings.MaxAttempts()
 	if job.AttemptCount >= maxAttempts {
 		job.Status = domain.JobFailed
 		job.FinishedAt = time.Now().UTC()
@@ -134,7 +135,7 @@ func (w *Worker) runOnce(ctx context.Context) (err error) {
 		if errors.Is(runErr, ErrPublicationPending) {
 			return runErr
 		}
-		finished = domain.ApplyAttemptFailure(finished, runErr.Error(), time.Now().UTC(), maxAttempts)
+		finished = domain.ApplyAttemptFailure(finished, runErr.Error(), time.Now().UTC(), maxAttempts, settings.RetryBackoff())
 		if err := w.Store.Update(ctx, finished); err != nil {
 			return err
 		}

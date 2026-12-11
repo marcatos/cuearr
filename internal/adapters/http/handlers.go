@@ -58,6 +58,7 @@ type settingsJSON struct {
 	Engine    string   `json:"engine"`
 	// MaxRetries is the maximum total attempt count, including the first attempt.
 	MaxRetries              int                  `json:"max_retries"`
+	RetryBackoffSec         int                  `json:"retry_backoff_sec"`
 	LidarrURL               string               `json:"lidarr_url"`
 	LidarrAPIKey            string               `json:"lidarr_api_key"`
 	LidarrAPIKeySet         bool                 `json:"lidarr_api_key_set"`
@@ -76,6 +77,7 @@ type settingsPutJSON struct {
 	Engine    string   `json:"engine"`
 	// MaxRetries is the maximum total attempt count, including the first attempt.
 	MaxRetries              int                  `json:"max_retries"`
+	RetryBackoffSec         int                  `json:"retry_backoff_sec"`
 	LidarrURL               string               `json:"lidarr_url"`
 	LidarrAPIKey            string               `json:"lidarr_api_key"`
 	LidarrImportEnabled     bool                 `json:"lidarr_import_enabled"`
@@ -132,6 +134,7 @@ func settingsToJSON(s domain.Settings) settingsJSON {
 		InPlace:                 s.InPlace,
 		Engine:                  s.Engine,
 		MaxRetries:              s.MaxAttempts(),
+		RetryBackoffSec:         int(s.RetryBackoff() / time.Second),
 		LidarrURL:               s.LidarrURL,
 		LidarrAPIKey:            "",
 		LidarrAPIKeySet:         s.LidarrAPIKey != "",
@@ -459,6 +462,7 @@ func (s *Server) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 		InPlace:                 body.InPlace,
 		Engine:                  body.Engine,
 		MaxRetries:              body.MaxRetries,
+		RetryBackoffSec:         body.RetryBackoffSec,
 		LidarrURL:               body.LidarrURL,
 		LidarrImportEnabled:     body.LidarrImportEnabled,
 		LidarrPathMap:           append([]domain.PathMapRule(nil), body.LidarrPathMap...),

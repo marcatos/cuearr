@@ -8,7 +8,7 @@ import (
 )
 
 // SchemaVersion is the newest schema this binary opens and migrates to.
-const SchemaVersion = 1
+const SchemaVersion = 2
 
 const schema = `
 CREATE TABLE IF NOT EXISTS jobs (
@@ -29,7 +29,8 @@ CREATE TABLE IF NOT EXISTS jobs (
 	attempt_log TEXT NOT NULL DEFAULT '[]',
 	created_at TEXT NOT NULL,
 	started_at TEXT,
-	finished_at TEXT
+	finished_at TEXT,
+	available_at TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_jobs_created_at ON jobs(created_at DESC);
@@ -51,6 +52,7 @@ func migrate(db *sql.DB) error {
 		`ALTER TABLE jobs ADD COLUMN import_error TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE jobs ADD COLUMN import_requested_at TEXT`,
 		`ALTER TABLE jobs ADD COLUMN import_finished_at TEXT`,
+		`ALTER TABLE jobs ADD COLUMN available_at TEXT`,
 	} {
 		if _, err := db.Exec(migration); err != nil && !isDuplicateColumn(err) {
 			return fmt.Errorf("apply migration %q: %w", migration, err)

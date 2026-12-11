@@ -7,6 +7,10 @@ import (
 
 const DefaultMaxRetries = 3
 
+// DefaultRetryBackoffSec keeps a failed attempt from being claimed again
+// before other queued jobs.
+const DefaultRetryBackoffSec = 15
+
 // DefaultCommandTimeoutSec waits long enough for a large album import.
 const DefaultCommandTimeoutSec = 600
 
@@ -42,6 +46,9 @@ type Settings struct {
 	// MaxRetries is the maximum total number of attempts, including the first.
 	// Values less than one use DefaultMaxRetries.
 	MaxRetries int
+	// RetryBackoffSec is how long a failed attempt waits before it can be
+	// claimed again. Values below 1 use DefaultRetryBackoffSec.
+	RetryBackoffSec int
 	// Pregap is "keep" or "drop". Empty means drop.
 	Pregap string
 	Auth   AuthSettings
@@ -74,6 +81,17 @@ func (s Settings) MaxAttempts() int {
 		return DefaultMaxRetries
 	}
 	return s.MaxRetries
+}
+
+func (s Settings) RetryBackoff() time.Duration {
+	seconds := s.RetryBackoffSec
+	if seconds < 1 {
+		seconds = DefaultRetryBackoffSec
+	}
+	if seconds > 60*60 {
+		seconds = 60 * 60
+	}
+	return time.Duration(seconds) * time.Second
 }
 
 func MapLidarrPath(path string, rules []PathMapRule) string {
