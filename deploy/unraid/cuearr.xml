@@ -9,7 +9,7 @@
   <Privileged>false</Privileged>
   <Support>https://github.com/marcatos/cuearr/issues</Support>
   <Project>https://github.com/marcatos/cuearr</Project>
-  <Overview>Cuearr watches image+CUE albums (or Lidarr webhooks), splits them with shntool into per-track files, and drops them where Lidarr/Plex can import. Homelab *arr companion — password/API key/OIDC, SQLite queue, port 8787. The image tag latest follows the newest release (v0.8.1 at the time of this template).</Overview>
+  <Overview>Cuearr watches image+CUE albums (or Lidarr webhooks), splits them with shntool into per-track files, and drops them where Lidarr/Plex can import. Homelab *arr companion — password/API key/OIDC, SQLite queue, port 8787. The image tag latest follows the newest release (v0.9.0 at the time of this template).</Overview>
   <Category>MediaApp:Music Tools:</Category>
   <WebUI>http://[IP]:[PORT:8787]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/marcatos/cuearr/main/deploy/unraid/cuearr.xml</TemplateURL>
