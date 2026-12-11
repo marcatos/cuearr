@@ -18,6 +18,7 @@ These are the albums the current tree accepts or rejects. The published release 
 | Album `PERFORMER` empty, track performers differ | Artist component is `Various Artists` |
 | `REM DISCNUMBER` on a single image | One album folder. Track files are `D-NN - Title.flac` |
 | Several `FILE` lines, each a basename in the album folder | Each image is split. Tracks land in the same `Artist - Album (Year)` folder. Disc numbers come from `REM DISCNUMBER`, or from the file order when that tag is absent |
+| A `FILE` basename that contains `..` but no separator (`Live... at X.flac`) | Accepted. The name is one path segment |
 | Windows reserved names (`CON`, `AUX`, `COM1`, …) | A trailing `_` is added so the file can be created |
 
 The published directory is one leaf, `Artist - Album` or `Artist - Album (Year)`, because Lidarr's download scanner reads the leaf that way.
@@ -26,7 +27,7 @@ The published directory is one leaf, `Artist - Album` or `Artist - Album (Year)`
 
 | Case | Result |
 |---|---|
-| A `FILE` name that is a path (`disc1/album.flac` or `../other.flac`) | Rejected. The audio file must sit next to the CUE sheet |
+| A `FILE` name that is a path (`disc1/album.flac`, `../other.flac`, or a name that is only `..`) | Rejected. The audio file must sit next to the CUE sheet. Dots inside a basename are kept |
 | A named `FILE` that is not in the album folder | Rejected before the job is queued |
 | A second `.cue` beside the image | Rejected at detection |
 | WAV, APE, or WavPack that ffmpeg cannot decode | The job fails. The Docker image and the LXC script install ffmpeg |

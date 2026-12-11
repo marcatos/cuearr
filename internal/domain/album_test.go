@@ -126,6 +126,29 @@ func TestBuildSplitPlan_AcceptsAPEAndWavPackNames(t *testing.T) {
 	}
 }
 
+func TestSafeImageName_AllowsEllipsisAndRejectsTraversal(t *testing.T) {
+	if err := SafeImageName("Live... at X.flac"); err != nil {
+		t.Fatal(err)
+	}
+	if err := SafeImageName("foo..bar.flac"); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"", ".", "..", "../secret.flac", `..\secret.flac`, "disc/album.flac", `a\b.flac`, "/abs.flac"} {
+		err := SafeImageName(name)
+		if !errors.Is(err, ErrImageNotFound) {
+			t.Fatalf("%q: %v", name, err)
+		}
+	}
+	sheet := CueSheet{File: "Live... at X.flac", Tracks: []CueTrack{{Number: 1}}}
+	plan, err := BuildSplitPlan("/album", sheet, []DirEntry{{Name: "Live... at X.flac"}, {Name: "album.cue"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix(plan.ImagePath, "Live... at X.flac") {
+		t.Fatalf("image=%q", plan.ImagePath)
+	}
+}
+
 func TestBuildSplitPlan_RequiresEveryFileImage(t *testing.T) {
 	sheet := CueSheet{
 		Files: []CueFile{{Name: "disc1.flac"}, {Name: "disc2.flac"}},
