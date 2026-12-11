@@ -57,15 +57,16 @@ type settingsJSON struct {
 	InPlace   bool     `json:"in_place"`
 	Engine    string   `json:"engine"`
 	// MaxRetries is the maximum total attempt count, including the first attempt.
-	MaxRetries            int                  `json:"max_retries"`
-	LidarrURL             string               `json:"lidarr_url"`
-	LidarrAPIKey          string               `json:"lidarr_api_key"`
-	LidarrAPIKeySet       bool                 `json:"lidarr_api_key_set"`
-	LidarrImportEnabled   bool                 `json:"lidarr_import_enabled"`
-	LidarrPathMap         []domain.PathMapRule `json:"lidarr_path_map"`
-	LidarrPollIntervalSec int                  `json:"lidarr_poll_interval_sec"`
-	Pregap                string               `json:"pregap,omitempty"`
-	Auth                  authSettingsJSON     `json:"auth"`
+	MaxRetries              int                  `json:"max_retries"`
+	LidarrURL               string               `json:"lidarr_url"`
+	LidarrAPIKey            string               `json:"lidarr_api_key"`
+	LidarrAPIKeySet         bool                 `json:"lidarr_api_key_set"`
+	LidarrImportEnabled     bool                 `json:"lidarr_import_enabled"`
+	LidarrPathMap           []domain.PathMapRule `json:"lidarr_path_map"`
+	LidarrPollIntervalSec   int                  `json:"lidarr_poll_interval_sec"`
+	LidarrCommandTimeoutSec int                  `json:"lidarr_command_timeout_sec"`
+	Pregap                  string               `json:"pregap,omitempty"`
+	Auth                    authSettingsJSON     `json:"auth"`
 }
 
 type settingsPutJSON struct {
@@ -74,14 +75,15 @@ type settingsPutJSON struct {
 	InPlace   bool     `json:"in_place"`
 	Engine    string   `json:"engine"`
 	// MaxRetries is the maximum total attempt count, including the first attempt.
-	MaxRetries            int                  `json:"max_retries"`
-	LidarrURL             string               `json:"lidarr_url"`
-	LidarrAPIKey          string               `json:"lidarr_api_key"`
-	LidarrImportEnabled   bool                 `json:"lidarr_import_enabled"`
-	LidarrPathMap         []domain.PathMapRule `json:"lidarr_path_map"`
-	LidarrPollIntervalSec int                  `json:"lidarr_poll_interval_sec"`
-	Pregap                string               `json:"pregap,omitempty"`
-	Auth                  *authSettingsJSON    `json:"auth"`
+	MaxRetries              int                  `json:"max_retries"`
+	LidarrURL               string               `json:"lidarr_url"`
+	LidarrAPIKey            string               `json:"lidarr_api_key"`
+	LidarrImportEnabled     bool                 `json:"lidarr_import_enabled"`
+	LidarrPathMap           []domain.PathMapRule `json:"lidarr_path_map"`
+	LidarrPollIntervalSec   int                  `json:"lidarr_poll_interval_sec"`
+	LidarrCommandTimeoutSec int                  `json:"lidarr_command_timeout_sec"`
+	Pregap                  string               `json:"pregap,omitempty"`
+	Auth                    *authSettingsJSON    `json:"auth"`
 }
 
 func jobToJSON(j domain.Job) jobJSON {
@@ -125,18 +127,19 @@ func jobToJSON(j domain.Job) jobJSON {
 
 func settingsToJSON(s domain.Settings) settingsJSON {
 	return settingsJSON{
-		WatchDirs:             s.WatchDirs,
-		OutDir:                s.OutDir,
-		InPlace:               s.InPlace,
-		Engine:                s.Engine,
-		MaxRetries:            s.MaxAttempts(),
-		LidarrURL:             s.LidarrURL,
-		LidarrAPIKey:          "",
-		LidarrAPIKeySet:       s.LidarrAPIKey != "",
-		LidarrImportEnabled:   s.LidarrImportEnabled,
-		LidarrPathMap:         append([]domain.PathMapRule(nil), s.LidarrPathMap...),
-		LidarrPollIntervalSec: s.LidarrPollIntervalSec,
-		Pregap:                s.PregapMode(),
+		WatchDirs:               s.WatchDirs,
+		OutDir:                  s.OutDir,
+		InPlace:                 s.InPlace,
+		Engine:                  s.Engine,
+		MaxRetries:              s.MaxAttempts(),
+		LidarrURL:               s.LidarrURL,
+		LidarrAPIKey:            "",
+		LidarrAPIKeySet:         s.LidarrAPIKey != "",
+		LidarrImportEnabled:     s.LidarrImportEnabled,
+		LidarrPathMap:           append([]domain.PathMapRule(nil), s.LidarrPathMap...),
+		LidarrPollIntervalSec:   s.LidarrPollIntervalSec,
+		LidarrCommandTimeoutSec: s.CommandTimeoutSeconds(),
+		Pregap:                  s.PregapMode(),
 		Auth: authSettingsJSON{
 			PasswordConfigured:      s.Auth.PasswordHash != "",
 			APIKeySet:               s.Auth.APIKey != "",
@@ -451,16 +454,17 @@ func (s *Server) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	settings := domain.Settings{
-		WatchDirs:             body.WatchDirs,
-		OutDir:                body.OutDir,
-		InPlace:               body.InPlace,
-		Engine:                body.Engine,
-		MaxRetries:            body.MaxRetries,
-		LidarrURL:             body.LidarrURL,
-		LidarrImportEnabled:   body.LidarrImportEnabled,
-		LidarrPathMap:         append([]domain.PathMapRule(nil), body.LidarrPathMap...),
-		LidarrPollIntervalSec: body.LidarrPollIntervalSec,
-		Pregap:                body.Pregap,
+		WatchDirs:               body.WatchDirs,
+		OutDir:                  body.OutDir,
+		InPlace:                 body.InPlace,
+		Engine:                  body.Engine,
+		MaxRetries:              body.MaxRetries,
+		LidarrURL:               body.LidarrURL,
+		LidarrImportEnabled:     body.LidarrImportEnabled,
+		LidarrPathMap:           append([]domain.PathMapRule(nil), body.LidarrPathMap...),
+		LidarrPollIntervalSec:   body.LidarrPollIntervalSec,
+		LidarrCommandTimeoutSec: body.LidarrCommandTimeoutSec,
+		Pregap:                  body.Pregap,
 	}
 	settings.MaxRetries = settings.MaxAttempts()
 	existing, err := s.deps.Settings.Get(r.Context())

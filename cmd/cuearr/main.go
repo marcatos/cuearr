@@ -484,10 +484,11 @@ func (c *runtimeLidarrClient) RequestImport(ctx context.Context, albumPath strin
 func (c *runtimeLidarrClient) client() lidarr.Client {
 	settings := c.settings()
 	return lidarr.Client{
-		BaseURL:    settings.LidarrURL,
-		APIKey:     settings.LidarrAPIKey,
-		HTTPClient: c.httpClient,
-		PathMap:    settings.LidarrPathMap,
+		BaseURL:     settings.LidarrURL,
+		APIKey:      settings.LidarrAPIKey,
+		HTTPClient:  c.httpClient,
+		PathMap:     settings.LidarrPathMap,
+		PollTimeout: settings.CommandTimeout(),
 	}
 }
 

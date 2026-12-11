@@ -182,7 +182,7 @@ WHERE status = ?`, domain.JobQueued, domain.JobRunning)
 	return count, nil
 }
 
-func (s *Store) ClaimImport(ctx context.Context, id string, at time.Time) (domain.Job, error) {
+func (s *Store) ClaimImport(ctx context.Context, id string, at time.Time, cooldown time.Duration) (domain.Job, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.Job{}, err
@@ -198,7 +198,7 @@ func (s *Store) ClaimImport(ctx context.Context, id string, at time.Time) (domai
 	if job.Status != domain.JobCompleted {
 		return job, domain.ErrConflict
 	}
-	requested, err := domain.BeginImportRequest(job, at)
+	requested, err := domain.BeginImportRequestWithin(job, at, cooldown)
 	if err != nil {
 		return job, fmt.Errorf("%w: %v", domain.ErrConflict, err)
 	}

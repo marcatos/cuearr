@@ -57,7 +57,7 @@ func (s ImportService) AfterSplitComplete(
 	if !ok {
 		return job, errors.New("store does not support atomic imports")
 	}
-	requested, err := imports.ClaimImport(ctx, job.ID, now)
+	requested, err := imports.ClaimImport(ctx, job.ID, now, settings.CommandTimeout())
 	if err != nil {
 		return job, err
 	}
@@ -134,7 +134,7 @@ func (s ImportService) PollPendingImports(
 	if !ok {
 		return 0, errors.New("store does not support pending import queries")
 	}
-	staleBefore := s.now().Add(-domain.ImportRequestCooldown)
+	staleBefore := s.now().Add(-settings.CommandTimeout())
 	var requestErrors []error
 	afterID := ""
 	for {
@@ -144,12 +144,12 @@ func (s ImportService) PollPendingImports(
 		}
 		for _, job := range jobs {
 			staleRequest := job.ImportStatus == domain.ImportRequested &&
-				!s.now().Before(job.ImportRequestedAt.Add(domain.ImportRequestCooldown))
+				!s.now().Before(job.ImportRequestedAt.Add(settings.CommandTimeout()))
 			if job.Status != domain.JobCompleted || (!importPending(job.ImportStatus) && !staleRequest) {
 				continue
 			}
 			n++
-			if _, err := s.RequestImportForJob(ctx, job.ID, settings); err != nil {
+			if _, err := s.RequestImportForJob(ctx, job.ID, settings); err != nil && !errors.Is(err, domain.ErrConflict) {
 				requestErrors = append(requestErrors, fmt.Errorf("job %s: %w", job.ID, err))
 			}
 		}

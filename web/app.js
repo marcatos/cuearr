@@ -565,6 +565,9 @@
       '<div class="form-row"><label>Poll interval (seconds, 0 disables polling)</label><input type="number" min="0" name="lidarr_poll_interval_sec" value="' +
       esc(String(s.lidarr_poll_interval_sec != null ? s.lidarr_poll_interval_sec : 300)) +
       '" /></div>' +
+      '<div class="form-row"><label>Lidarr command timeout (seconds)</label><input type="number" min="30" name="lidarr_command_timeout_sec" value="' +
+      esc(String(s.lidarr_command_timeout_sec || 600)) +
+      '" /><p class="muted">How long to wait for one import scan. A long album can take more than two minutes. The same wait blocks a second scan of that job.</p></div>' +
       '<div class="form-row"><label>Path map (one from=&gt;to rule per line)</label><textarea name="lidarr_path_map" rows="4" placeholder="/downloads=&gt;/data">' +
       esc(lidarrPathMap) +
       "</textarea></div>" +
@@ -689,6 +692,7 @@
         lidarr_url: f.lidarr_url.value.trim(),
         lidarr_import_enabled: f.lidarr_import_enabled.checked,
         lidarr_poll_interval_sec: lidarrPollInterval,
+        lidarr_command_timeout_sec: parseInt(f.lidarr_command_timeout_sec.value, 10) || 600,
         lidarr_path_map: lidarrPathMap,
         pregap: f.keep_pregap.checked ? "keep" : "drop",
         auth: {

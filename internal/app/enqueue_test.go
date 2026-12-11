@@ -96,7 +96,7 @@ func (f *fakeJobStore) ClaimNextQueued(_ context.Context, startedAt time.Time) (
 
 var _ ports.JobStore = (*fakeJobStore)(nil)
 
-func (f *fakeJobStore) ClaimImport(_ context.Context, id string, at time.Time) (domain.Job, error) {
+func (f *fakeJobStore) ClaimImport(_ context.Context, id string, at time.Time, cooldown time.Duration) (domain.Job, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for fp, job := range f.byFP {
@@ -106,7 +106,7 @@ func (f *fakeJobStore) ClaimImport(_ context.Context, id string, at time.Time) (
 		if job.Status != domain.JobCompleted {
 			return job, domain.ErrConflict
 		}
-		requested, err := domain.BeginImportRequest(job, at)
+		requested, err := domain.BeginImportRequestWithin(job, at, cooldown)
 		if err != nil {
 			return job, err
 		}

@@ -28,7 +28,7 @@ type PublishingJobLister interface {
 
 // ImportStore claims import requests atomically and only updates import fields.
 type ImportStore interface {
-	ClaimImport(context.Context, string, time.Time) (domain.Job, error)
+	ClaimImport(context.Context, string, time.Time, time.Duration) (domain.Job, error)
 	FinishImport(context.Context, domain.Job) error
 }
 
