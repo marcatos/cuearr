@@ -391,7 +391,7 @@
     if (route().name !== "job" || route().id !== id) {
       return;
     }
-    const err = j.error ? '<p class="msg err">' + esc(j.error) + "</p>" : "";
+    const err = j.error ? '<p class="msg err" role="alert">' + esc(j.error) + "</p>" : "";
     const importState = importStatus(j);
     const importHintText = importHint(j);
     const importNote = importHintText
@@ -539,19 +539,19 @@
       "<h1>Settings</h1>" +
       '<form id="settings-form" class="card">' +
       nativeWarning +
-      '<div class="form-row"><label>Watch directories (one per line)</label><textarea name="watch_dirs" rows="4">' +
+      '<div class="form-row"><label for="watch_dirs">Watch directories (one per line)</label><textarea id="watch_dirs" name="watch_dirs" rows="4">' +
       esc(watch) +
       "</textarea></div>" +
-      '<div class="form-row"><label>Output directory</label><input type="text" name="out_dir" value="' +
+      '<div class="form-row"><label for="out_dir">Output directory</label><input type="text" id="out_dir" name="out_dir" value="' +
       esc(s.out_dir || "") +
       '" /></div>' +
       '<div class="checkbox-row"><input type="checkbox" name="in_place" id="in_place"' +
       (s.in_place ? " checked" : "") +
       ' /><label for="in_place">In-place split</label></div>' +
-      '<div class="form-row"><label>Engine</label><select name="engine">' +
+      '<div class="form-row"><label for="engine">Engine</label><select id="engine" name="engine">' +
       engineOpt("shntool", s.engine) +
       "</select></div>" +
-      '<div class="form-row"><label>Max attempts (total, including first; default 3)</label><input type="number" min="1" name="max_retries" value="' +
+      '<div class="form-row"><label for="max_retries">Max attempts (total, including first; default 3)</label><input type="number" min="1" id="max_retries" name="max_retries" value="' +
       esc(String(s.max_retries != null ? s.max_retries : 3)) +
       '"></div>' +
       '<div class="form-row"><label for="retry_backoff_sec">Retry backoff (seconds; a failed attempt waits, then goes behind other queued jobs)</label><input type="number" min="1" id="retry_backoff_sec" name="retry_backoff_sec" value="' +
@@ -588,19 +588,19 @@
       '<div class="checkbox-row"><input type="checkbox" name="lidarr_import_enabled" id="lidarr_import_enabled"' +
       (s.lidarr_import_enabled ? " checked" : "") +
       ' /><label for="lidarr_import_enabled">Enable Lidarr import</label></div>' +
-      '<div class="form-row"><label>Lidarr URL</label><input type="text" name="lidarr_url" value="' +
+      '<div class="form-row"><label for="lidarr_url">Lidarr URL</label><input type="text" id="lidarr_url" name="lidarr_url" value="' +
       esc(s.lidarr_url || "") +
       '" /></div>' +
-      '<div class="form-row"><label>Lidarr API key (leave blank to keep)</label><input type="password" name="lidarr_api_key" autocomplete="new-password" placeholder="' +
+      '<div class="form-row"><label for="lidarr_api_key">Lidarr API key (leave blank to keep)</label><input type="password" id="lidarr_api_key" name="lidarr_api_key" autocomplete="new-password" placeholder="' +
       (s.lidarr_api_key_set ? "••••••••" : "") +
       '" /></div>' +
-      '<div class="form-row"><label>Poll interval (seconds, 0 disables polling)</label><input type="number" min="0" name="lidarr_poll_interval_sec" value="' +
+      '<div class="form-row"><label for="lidarr_poll_interval_sec">Poll interval (seconds, 0 disables polling)</label><input type="number" min="0" id="lidarr_poll_interval_sec" name="lidarr_poll_interval_sec" value="' +
       esc(String(s.lidarr_poll_interval_sec != null ? s.lidarr_poll_interval_sec : 300)) +
       '" /></div>' +
-      '<div class="form-row"><label>Lidarr command timeout (seconds)</label><input type="number" min="30" name="lidarr_command_timeout_sec" value="' +
+      '<div class="form-row"><label for="lidarr_command_timeout_sec">Lidarr command timeout (seconds)</label><input type="number" min="30" id="lidarr_command_timeout_sec" name="lidarr_command_timeout_sec" value="' +
       esc(String(s.lidarr_command_timeout_sec || 600)) +
       '" /><p class="muted">How long to wait for one import scan. A long album can take more than two minutes. The same wait blocks a second scan of that job.</p></div>' +
-      '<div class="form-row"><label>Path map (one from=&gt;to rule per line)</label><textarea name="lidarr_path_map" rows="4" placeholder="/downloads=&gt;/data">' +
+      '<div class="form-row"><label for="lidarr_path_map">Path map (one from=&gt;to rule per line)</label><textarea id="lidarr_path_map" name="lidarr_path_map" rows="4" placeholder="/downloads=&gt;/data">' +
       esc(lidarrPathMap) +
       "</textarea></div>" +
       '<p><button type="button" class="secondary" id="btn-lidarr-test">Test Lidarr connection</button></p>' +
@@ -657,10 +657,10 @@
         if (result.ok) {
           msg.innerHTML = '<p class="msg ok">' + esc(result.message || "Lidarr accepted the API key.") + "</p>";
         } else {
-          msg.innerHTML = '<p class="msg err">' + esc(result.error || "Lidarr did not accept the connection.") + "</p>";
+          msg.innerHTML = '<p class="msg err" role="alert">' + esc(result.error || "Lidarr did not accept the connection.") + "</p>";
         }
       } catch (e) {
-        msg.innerHTML = '<p class="msg err">' + esc(e.message) + "</p>";
+        msg.innerHTML = '<p class="msg err" role="alert">' + esc(e.message) + "</p>";
       } finally {
         btn.disabled = false;
       }
@@ -712,7 +712,7 @@
         lidarrPathMap = parsePathMap(f.lidarr_path_map.value);
         lidarrPollInterval = parsePollInterval(f.lidarr_poll_interval_sec.value);
       } catch (e) {
-        msg.innerHTML = '<p class="msg err">' + esc(e.message) + "</p>";
+        msg.innerHTML = '<p class="msg err" role="alert">' + esc(e.message) + "</p>";
         return;
       }
       const body = {
@@ -770,7 +770,7 @@
           f.lidarr_api_key.placeholder = "••••••••";
         }
       } catch (e) {
-        msg.innerHTML = '<p class="msg err">' + esc(e.message) + "</p>";
+        msg.innerHTML = '<p class="msg err" role="alert">' + esc(e.message) + "</p>";
       }
     };
   }
@@ -820,7 +820,7 @@
       '<div class="login-wrap card">' +
       "<h1>Log in</h1>" +
       '<form id="login-form">' +
-      '<div class="form-row"><label>Password</label><input type="password" name="password" autocomplete="current-password" required /></div>' +
+      '<div class="form-row"><label for="login-password">Password</label><input type="password" id="login-password" name="password" autocomplete="current-password" required /></div>' +
       '<div id="login-msg"></div>' +
       '<button type="submit">Sign in</button>' +
       "</form>" +
@@ -835,7 +835,7 @@
         await api("/api/v1/login", { method: "POST", body: { password: password } });
         location.hash = "#/";
       } catch (e) {
-        msg.innerHTML = '<p class="msg err">' + esc(e.message) + "</p>";
+        msg.innerHTML = '<p class="msg err" role="alert">' + esc(e.message) + "</p>";
       }
     };
   }
@@ -873,7 +873,7 @@
       }
     } catch (e) {
       if (r.name !== "login") {
-        el.view.innerHTML = '<p class="msg err">' + esc(e.message) + "</p>";
+        el.view.innerHTML = '<p class="msg err" role="alert">' + esc(e.message) + "</p>";
       }
     }
   }
