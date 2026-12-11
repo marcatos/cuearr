@@ -46,6 +46,9 @@ func (r JobRunner) cutImage(
 		if err != nil {
 			return result, err
 		}
+		if err := r.verifySampleCounts(ctx, result.OutputFiles, group, info); err != nil {
+			return result, err
+		}
 	}
 	if err := r.VerifySplit(ctx, cuePath, result.OutputFiles, info.Duration); err != nil {
 		return result, err
@@ -84,6 +87,33 @@ func (r JobRunner) finishEncoded(ctx context.Context, imagePath, cuePath string,
 	}
 	result.OutputFiles = renamed
 	return result, nil
+}
+
+func (r JobRunner) verifySampleCounts(ctx context.Context, files []string, group domain.CueSheet, info ports.FLACInfo) error {
+	if r.Inspector == nil {
+		return nil
+	}
+	spans, err := domain.TrackSampleSpans(group, info.SampleRate, info.TotalSamples)
+	if err != nil {
+		return err
+	}
+	if len(files) != len(spans) {
+		return fmt.Errorf("sample count: %d files for %d spans", len(files), len(spans))
+	}
+	for i, span := range spans {
+		got, err := r.Inspector.Inspect(ctx, files[i])
+		if err != nil {
+			return fmt.Errorf("count samples track %d: %w", group.Tracks[i].Number, err)
+		}
+		if got.TotalSamples == 0 {
+			continue
+		}
+		want := span.End - span.Start
+		if got.TotalSamples != want {
+			return fmt.Errorf("track %d has %d samples, CUE span is %d", group.Tracks[i].Number, got.TotalSamples, want)
+		}
+	}
+	return nil
 }
 
 func (r JobRunner) splitBySamples(ctx context.Context, source string, group domain.CueSheet, info ports.FLACInfo, outDir string) (ports.SplitResult, error) {

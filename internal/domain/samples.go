@@ -17,7 +17,7 @@ func CDAudio(sampleRate, bitsPerSample, channels int) bool {
 
 // CueIndexSamples converts MM:SS:FF to a sample offset at sampleRate.
 // One CUE frame is 1/75 second. The result is exact when the rate is a
-// multiple of 75, which covers 44.1, 48, 96, and 192 kHz.
+// multiple of 75, which covers 44.1, 48, 88.2, 96, and 192 kHz.
 func CueIndexSamples(index string, sampleRate int) (int64, error) {
 	if sampleRate <= 0 {
 		return 0, fmt.Errorf("sample rate must be positive")
@@ -62,5 +62,10 @@ func TrackSampleSpans(sheet CueSheet, sampleRate int, totalSamples int64) ([]Sam
 		spans[i] = SampleSpan{Start: starts[i], End: starts[i+1]}
 	}
 	spans[len(spans)-1] = SampleSpan{Start: starts[len(starts)-1], End: totalSamples}
+	for i, span := range spans {
+		if span.End <= span.Start {
+			return nil, fmt.Errorf("track %d has no samples", sheet.Tracks[i].Number)
+		}
+	}
 	return spans, nil
 }

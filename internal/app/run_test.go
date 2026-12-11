@@ -753,8 +753,8 @@ FILE "album.wav" WAVE
 	runner := app.JobRunner{
 		Store: store, Splitter: shn, SampleSplitter: samples,
 		Inspector: &fakeFLACInspector{info: map[string]ports.FLACInfo{
-			"01.flac": {Duration: time.Second},
-			"02.flac": {Duration: time.Second},
+			"01.flac": {Duration: time.Second, TotalSamples: 96000},
+			"02.flac": {Duration: time.Second, TotalSamples: 96000},
 		}},
 		WAVInspector: wavduration.New(nil),
 		Tagger:       &fakeFLACTagger{},
