@@ -27,6 +27,19 @@ body:
     validations:
       required: true
 
+  - type: dropdown
+    id: file_layout
+    attributes:
+      label: CUE FILE layout
+      description: How many audio images the CUE sheet names
+      options:
+        - one FILE
+        - several FILE images in the album folder
+        - FILE name is a path
+        - not sure
+    validations:
+      required: true
+
   - type: textarea
     id: extensions
     attributes:

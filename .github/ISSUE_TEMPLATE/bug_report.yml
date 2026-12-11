@@ -14,7 +14,7 @@ body:
     attributes:
       label: Cuearr version
       description: Output of `cuearr version` or the Docker/image tag you are running
-      placeholder: e.g. 0.1.0 or dev
+      placeholder: e.g. v0.7.0 or ghcr.io/marcatos/cuearr:v0.7.0
     validations:
       required: true
 

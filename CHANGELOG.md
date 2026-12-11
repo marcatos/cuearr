@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- [Troubleshooting](docs/troubleshooting.md), the [Plex-after-import](docs/plex-after-import.md) flow, and a [beta announcement draft](docs/beta-announcement.md) for the maintainer to post.
+- Onboarding names the fixture folder `Cuearr Test - Fixture Album`.
+
 ## [0.7.0] - 2026-12-11
 
 ### Added

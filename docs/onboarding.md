@@ -59,8 +59,8 @@ On Windows, use `pwsh scripts/generate_fixture.ps1` and copy the folder into `de
 ## 4. What to expect
 
 1. UI **Queue** — the job moves `queued` → `running` → `publishing` → **`completed`**. `completed` means the split was verified (two tracks for this fixture), not merely that shntool exited 0.
-2. Host **`deploy/docker/out/`** — an album subdirectory with two `.flac` files.
-3. **History / logs** — empty error text. If the job is `failed`, the log names a missing tool or a bad CUE/image pair.
+2. Host **`deploy/docker/out/Cuearr Test - Fixture Album/`** — two `.flac` files, `01 - Track One.flac` and `02 - Track Two.flac`. The fixture has no date, so the folder has no year.
+3. **History / logs** — empty error text. If the job is `failed`, the log names a missing tool or a bad CUE/image pair. See [troubleshooting](troubleshooting.md).
 
 This is the same FLAC fixture CI splits ([compatibility matrix](compatibility-matrix.md)). A PCM WAV fixture exists for CI (`scripts/generate_fixture.sh testdata/e2e_album_wav wav`); the Docker steps above use FLAC.
 
@@ -68,6 +68,6 @@ This is the same FLAC fixture CI splits ([compatibility matrix](compatibility-ma
 
 When that job is `completed` and the two FLACs are in `out/`, wire Lidarr:
 
-**[Lidarr / Plex demo path](lidarr-plex-demo.md)** — folder layout, webhook URL, API key, custom script, and the optional “Enable Lidarr import” setting (Path C). CI checks the webhook and the import-request payload. It does not run your Lidarr or Plex.
+**[Lidarr / Plex demo path](lidarr-plex-demo.md)** — folder layout, webhook URL, API key, custom script, and the optional Lidarr import (Path C). CI checks the webhook and the import-request payload. It does not run your Lidarr or Plex. The Plex step is [documented](plex-after-import.md), not automated.
 
 For other installers (Unraid, Helm, binary), see the [README](../README.md#homelab-install-paths). Unraid has a template; it is not a verified install path yet.
