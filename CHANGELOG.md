@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `cuearr restore` and the backup tests failed on Windows with `out of memory`: the read-only check built `file://C:/...`, so SQLite took the drive letter as the URI authority and rejected it. The same bug hit relative `--from` paths on every OS. Backup paths are now made absolute and passed as `file:///...` with spaces, `#`, `?` and `%` escaped.
+
 ## [0.11.0] - 2026-12-12
 
 First B7 (v1.0 readiness) release: [#41](https://github.com/marcatos/cuearr/issues/41) supported toolchain and verifiable images, [#40](https://github.com/marcatos/cuearr/issues/40) declared corpus.
