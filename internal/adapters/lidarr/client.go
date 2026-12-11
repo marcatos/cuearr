@@ -31,6 +31,14 @@ func (c Client) Ping(ctx context.Context) error {
 }
 
 func (c Client) RequestImport(ctx context.Context, albumPath string) error {
+	id, err := c.StartImport(ctx, albumPath)
+	if err != nil {
+		return err
+	}
+	return c.AwaitImport(ctx, id, c.pollTimeout())
+}
+
+func (c Client) StartImport(ctx context.Context, albumPath string) (int, error) {
 	payload := struct {
 		Name string `json:"name"`
 		Path string `json:"path"`
@@ -40,17 +48,20 @@ func (c Client) RequestImport(ctx context.Context, albumPath string) error {
 	}
 	encoded, err := json.Marshal(payload)
 	if err != nil {
-		return fmt.Errorf("encode Lidarr import request: %w", err)
+		return 0, fmt.Errorf("encode Lidarr import request: %w", err)
 	}
 	body, err := c.do(ctx, http.MethodPost, "/api/v1/command", encoded, "lidarr_request_import")
 	if err != nil {
-		return err
+		return 0, err
 	}
-	id, err := commandID(body)
-	if err != nil {
-		return err
+	return commandID(body)
+}
+
+func (c Client) AwaitImport(ctx context.Context, id int, timeout time.Duration) error {
+	if timeout <= 0 {
+		timeout = c.pollTimeout()
 	}
-	return c.waitForCommand(ctx, id)
+	return c.waitForCommand(ctx, id, timeout)
 }
 
 func (c Client) do(
@@ -109,11 +120,7 @@ func (c Client) do(
 			"duration_ms", time.Since(started).Milliseconds(),
 			"status", response.StatusCode,
 		)
-		return nil, fmt.Errorf(
-			"Lidarr returned HTTP %d: %s",
-			response.StatusCode,
-			c.sanitize(strings.TrimSpace(string(body))),
-		)
+		return nil, statusError{code: response.StatusCode, body: c.sanitize(strings.TrimSpace(string(body)))}
 	}
 
 	slog.Info("Lidarr request completed",
@@ -129,6 +136,15 @@ func (c Client) httpClient() *http.Client {
 		return c.HTTPClient
 	}
 	return http.DefaultClient
+}
+
+type statusError struct {
+	code int
+	body string
+}
+
+func (e statusError) Error() string {
+	return fmt.Sprintf("Lidarr returned HTTP %d: %s", e.code, e.body)
 }
 
 func (c Client) sanitize(value string) string {

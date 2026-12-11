@@ -34,6 +34,7 @@ type jobJSON struct {
 	ImportError       string              `json:"import_error,omitempty"`
 	ImportRequestedAt string              `json:"import_requested_at,omitempty"`
 	ImportFinishedAt  string              `json:"import_finished_at,omitempty"`
+	LidarrCommandID   int                 `json:"lidarr_command_id,omitempty"`
 }
 
 type authSettingsJSON struct {
@@ -143,6 +144,7 @@ func jobToJSON(j domain.Job) jobJSON {
 	if !j.ImportFinishedAt.IsZero() {
 		out.ImportFinishedAt = formatTime(j.ImportFinishedAt)
 	}
+	out.LidarrCommandID = j.LidarrCommandID
 	return out
 }
 

@@ -62,7 +62,7 @@ func (s ImportService) AfterSplitComplete(
 		return job, err
 	}
 
-	requestErr := s.Client.RequestImport(ctx, requested.OutDir)
+	requestErr := s.requestAndWait(ctx, imports, &requested, settings)
 	if requestErr != nil {
 		result = domain.CompleteImportFail(requested, now, requestErr.Error())
 	} else {

@@ -3,6 +3,7 @@ package lidarr_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/marcatos/cuearr/internal/adapters/lidarr"
 	"github.com/marcatos/cuearr/internal/domain"
+	"github.com/marcatos/cuearr/internal/ports"
 )
 
 func TestClientPing(t *testing.T) {
@@ -113,6 +115,21 @@ func TestClientRequestImportFailsWhenCommandIsUnsuccessful(t *testing.T) {
 	err := client.RequestImport(context.Background(), "/out/album")
 	if err == nil || !strings.Contains(err.Error(), "Failed to import") {
 		t.Fatalf("error=%v, want Failed to import", err)
+	}
+}
+
+func TestAwaitImportReportsMissingCommand(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(server.Close)
+	client := lidarr.Client{
+		BaseURL: server.URL, APIKey: "k", HTTPClient: server.Client(),
+		PollInterval: time.Millisecond, PollTimeout: time.Second,
+	}
+	err := client.AwaitImport(context.Background(), 77, time.Second)
+	if !errors.Is(err, ports.ErrLidarrCommandGone) {
+		t.Fatalf("error=%v", err)
 	}
 }
 

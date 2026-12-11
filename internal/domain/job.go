@@ -28,7 +28,10 @@ type Job struct {
 	CreatedAt, StartedAt, FinishedAt, ImportRequestedAt, ImportFinishedAt   time.Time
 	// AvailableAt is the earliest time an automatic retry may be claimed.
 	// Zero means the job is eligible immediately.
-	AvailableAt  time.Time
-	AttemptCount int
-	AttemptLog   []JobAttempt
+	AvailableAt time.Time
+	// LidarrCommandID is the DownloadedAlbumsScan command for an in-flight import.
+	// Zero means the id was not saved.
+	LidarrCommandID int
+	AttemptCount    int
+	AttemptLog      []JobAttempt
 }

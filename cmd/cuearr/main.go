@@ -202,6 +202,12 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, scanAll fun
 		defer wg.Done()
 		runImportPoller(ctx, runtimeCfg, importService, log)
 	}()
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		settings, _ := runtimeCfg.Snapshot()
+		_, _ = importService.ResumeRequestedImports(ctx, settings)
+	}()
 
 	watchers := newWatcherController(ctx, func(dir string) { scanCtx(ctx, dir) }, log)
 	if err := watchers.Restart(runtimeSettings.WatchDirs); err != nil {
@@ -487,6 +493,14 @@ func (c *runtimeLidarrClient) Ping(ctx context.Context) error {
 
 func (c *runtimeLidarrClient) RequestImport(ctx context.Context, albumPath string) error {
 	return c.client().RequestImport(ctx, albumPath)
+}
+
+func (c *runtimeLidarrClient) StartImport(ctx context.Context, albumPath string) (int, error) {
+	return c.client().StartImport(ctx, albumPath)
+}
+
+func (c *runtimeLidarrClient) AwaitImport(ctx context.Context, commandID int, timeout time.Duration) error {
+	return c.client().AwaitImport(ctx, commandID, timeout)
 }
 
 func (c *runtimeLidarrClient) client() lidarr.Client {

@@ -25,4 +25,4 @@ Start Cuearr again after the command finishes. Opening the database runs migrati
 
 ## Migrations
 
-On every open, Cuearr applies idempotent `ALTER TABLE` steps and records the result in `schema_migrations`. The current version is `2`. Version 2 adds `jobs.available_at`, the time a failed attempt may be claimed again. Earlier steps added attempt history and import status. A database written by an older binary opens on a newer one. A newer database is not rewritten down to an older binary. Take a backup before upgrading the binary or image.
+On every open, Cuearr applies idempotent `ALTER TABLE` steps and records the result in `schema_migrations`. The current version is `3`. Version 3 adds `jobs.lidarr_command_id`, the Lidarr command Cuearr is waiting on. Version 2 added `jobs.available_at`. Earlier steps added attempt history and import status. A database written by an older binary opens on a newer one. A newer database is not rewritten down to an older binary. Take a backup before upgrading the binary or image.

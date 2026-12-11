@@ -40,6 +40,7 @@ func BeginImportRequestWithin(job Job, now time.Time, cooldown time.Duration) (J
 	job.ImportError = ""
 	job.ImportRequestedAt = now
 	job.ImportFinishedAt = time.Time{}
+	job.LidarrCommandID = 0
 	return job, nil
 }
 
