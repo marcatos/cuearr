@@ -10,7 +10,7 @@ Cuearr listens on `http_addr` (Docker: `:8787`). Put TLS on the proxy. The proce
 
 The session cookie `cuearr_session` is `HttpOnly` and `SameSite=Lax`. Set `CUEARR_COOKIE_SECURE=true` when the browser reaches Cuearr over HTTPS so the cookie is not sent on plain HTTP. The UI sends `X-Cuearr-Request: 1` on API calls. A session cookie alone cannot POST, PUT, or DELETE. An `X-Api-Key` client does not need that header.
 
-Eight failed passwords from the same TCP address lock login for ten minutes. Behind a reverse proxy every browser shares the proxy's address, so the lock is per proxy connection, not per person.
+Eight failed passwords from the same client address lock login for ten minutes. With **Trusted proxies** empty, that address is the TCP peer, so every browser behind one proxy shares one lock. Set **Trusted proxies** to the proxy's CIDR (for example `10.0.0.0/8`) and Cuearr reads `X-Forwarded-For` or `X-Real-IP` only from those peers. The forwarded list is taken from the right, skipping other trusted hops, so a client-supplied address to the left is not the lock key. Leave the list empty unless the proxy is yours and it overwrites those headers.
 
 ## Example
 

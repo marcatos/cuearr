@@ -560,6 +560,9 @@
       '<div class="form-row"><label for="min_free_mb">Min free space (MB; refuse a split when the output volume has less)</label><input type="number" min="1" id="min_free_mb" name="min_free_mb" value="' +
       esc(String(s.min_free_mb != null ? s.min_free_mb : 256)) +
       '" /></div>' +
+      '<div class="form-row"><label for="trusted_proxies">Trusted proxies (CIDR, one per line; empty ignores X-Forwarded-For and X-Real-IP)</label><textarea id="trusted_proxies" name="trusted_proxies" rows="3">' +
+      esc(Array.isArray(s.trusted_proxies) ? s.trusted_proxies.join("\n") : "") +
+      "</textarea></div>" +
       '<div class="checkbox-row"><input type="checkbox" name="metrics_enabled" id="metrics_enabled"' +
       (s.metrics_enabled ? " checked" : "") +
       ' /><label for="metrics_enabled">Expose Prometheus metrics at /api/v1/metrics (still requires a login or API key)</label></div>' +
@@ -724,6 +727,9 @@
         retry_backoff_sec: parseInt(f.retry_backoff_sec.value, 10) || 15,
         min_free_mb: parseInt(f.min_free_mb.value, 10) || 256,
         metrics_enabled: f.metrics_enabled.checked,
+        trusted_proxies: f.trusted_proxies.value.split("\n").map(function (line) {
+          return line.trim();
+        }).filter(Boolean),
         webhook_url: f.webhook_url.value.trim(),
         plex_refresh_enabled: f.plex_refresh_enabled.checked,
         plex_url: f.plex_url.value.trim(),

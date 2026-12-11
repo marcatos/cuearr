@@ -59,6 +59,9 @@ type Settings struct {
 	MinFreeMB int
 	// MetricsEnabled exposes GET /api/v1/metrics. The route still requires auth.
 	MetricsEnabled bool
+	// TrustedProxies are CIDRs whose TCP connection may supply X-Forwarded-For
+	// or X-Real-IP for the login lock. Empty ignores those headers.
+	TrustedProxies []string
 	// WebhookURL receives JSON when a job completes, fails, or imports.
 	// Empty disables outbound webhooks.
 	WebhookURL string

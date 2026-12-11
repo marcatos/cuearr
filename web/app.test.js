@@ -206,12 +206,13 @@ test("settings submission preserves zero polling and sends connector values", as
   assert.match(browser.element("view").innerHTML, /id="lidarr_poll_interval_sec" name="lidarr_poll_interval_sec" value="0"/);
   const form = {};
   for (const name of ["watch_dirs", "out_dir", "in_place", "max_retries", "retry_backoff_sec", "min_free_mb",
-    "metrics_enabled", "webhook_url", "plex_refresh_enabled", "plex_url", "plex_token", "plex_section", "plex_path_from", "plex_path_to", "lidarr_url",
+    "metrics_enabled", "trusted_proxies", "webhook_url", "plex_refresh_enabled", "plex_url", "plex_token", "plex_section", "plex_path_from", "plex_path_to", "lidarr_url",
     "lidarr_import_enabled", "lidarr_poll_interval_sec", "lidarr_command_timeout_sec", "lidarr_path_map", "keep_pregap", "oidc_domains",
     "browser_api_key", "oidc_enabled", "oidc_issuer", "oidc_client_id", "oidc_redirect_url",
     "password", "api_key", "oidc_client_secret", "lidarr_api_key"]) {
     form[name] = { value: "", checked: false };
   }
+  form.trusted_proxies.value = "10.0.0.0/8\n";
   form.watch_dirs.value = "/watch\n /other ";
   form.out_dir.value = "/out";
   form.lidarr_url.value = "http://lidarr:8686";
@@ -227,6 +228,7 @@ test("settings submission preserves zero polling and sends connector values", as
   assert.equal(body.pregap, "drop");
   assert.equal(body.lidarr_url, "http://lidarr:8686");
   assert.deepEqual(body.watch_dirs, ["/watch", "/other"]);
+  assert.deepEqual(body.trusted_proxies, ["10.0.0.0/8"]);
   assert.deepEqual(body.lidarr_path_map, [{ from: "/out", to: "/imports" }]);
   assert.equal(Object.hasOwn(body, "lidarr_api_key"), false);
   browser.respond(1, {});
@@ -264,7 +266,7 @@ test("settings and login expose labelled controls", async function () {
   settings.respond(0, { engine: "shntool" });
   await settle();
   const html = settings.element("view").innerHTML;
-  for (const id of ["watch_dirs", "out_dir", "engine", "max_retries", "lidarr_url", "lidarr_command_timeout_sec", "lidarr_poll_interval_sec"]) {
+  for (const id of ["watch_dirs", "out_dir", "engine", "max_retries", "trusted_proxies", "lidarr_url", "lidarr_command_timeout_sec", "lidarr_poll_interval_sec"]) {
     assert.match(html, new RegExp('<label for="' + id + '">'));
     assert.match(html, new RegExp('id="' + id + '"'));
   }
