@@ -44,8 +44,9 @@ Cuearr is one of several FLAC/CUE tools. Choose it as a dedicated Lidarr
 companion when verified completion, staging-before-publish, content
 fingerprinting, and actionable diagnostics matter. See the
 [competitive comparison](docs/competitive-comparison.md) for when Unpackerr,
-Splittarr, or Flacon is a better fit. Flow: watch (or hook) → split with
-**shntool** → verify → publish ready tracks where Lidarr looks.
+Splittarr, or Flacon is a better fit. Flow: watch (or hook) → split
+(shntool for 16-bit 44.1 kHz stereo, `flac` sample offsets otherwise) →
+verify → publish ready tracks where Lidarr looks.
 
 ## What it does
 
