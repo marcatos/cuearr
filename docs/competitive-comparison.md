@@ -1,9 +1,11 @@
 # Competitive comparison
 
 This comparison covers Cuearr v0.9.0, Unpackerr v0.15.0 or newer with
-`split_flac`, gnarr/splittarr, and Flacon. It describes different product
-shapes; it does **not** claim Cuearr is the only CUE splitter or that a
-documentation comparison proves it is better.
+`split_flac`, gnarr/splittarr, and Flacon. The current release is v0.10.0;
+the table below was not redrawn for it. See the changelog for the
+sample-accurate split, the disk floor, the webhook, and `/metrics`. It
+describes different product shapes; it does **not** claim Cuearr is the
+only CUE splitter or that a documentation comparison proves it is better.
 
 ## Method and evidence grades
 
