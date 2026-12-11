@@ -166,6 +166,54 @@
     return job.import_status || "none";
   }
 
+  function importLabel(status) {
+    switch (status) {
+      case "none":
+        return "Not requested";
+      case "requested":
+        return "Waiting on Lidarr";
+      case "imported":
+        return "Imported";
+      case "failed":
+        return "Import failed";
+      case "skipped":
+        return "Skipped";
+      default:
+        return status || "Not requested";
+    }
+  }
+
+  function importHint(job) {
+    const status = importStatus(job);
+    if (job.import_error && (status === "failed" || status === "skipped")) {
+      return job.import_error;
+    }
+    switch (status) {
+      case "none":
+        return "The split is done. Lidarr has not been asked to import this folder.";
+      case "requested":
+        return "Waiting for Lidarr to finish DownloadedAlbumsScan.";
+      case "imported":
+        return "Lidarr completed the import.";
+      case "failed":
+        return "Lidarr did not import this folder.";
+      case "skipped":
+        return "Import was skipped.";
+      default:
+        return "";
+    }
+  }
+
+  function importButtonLabel(status) {
+    if (status === "imported") {
+      return "Imported";
+    }
+    if (status === "failed" || status === "skipped") {
+      return "Retry Lidarr import";
+    }
+    return "Request Lidarr import";
+  }
+
   async function loadJobs() {
     const data = await api("/api/v1/jobs?limit=500");
     return data.jobs || [];
@@ -208,7 +256,7 @@
           '<span class="' +
           statusClass(importStatus(j)) +
           '">' +
-          esc(importStatus(j)) +
+          esc(importLabel(importStatus(j))) +
           "</span></td><td>" +
           esc(j.cue_path) +
           "</td><td>" +
@@ -308,17 +356,24 @@
       return;
     }
     const err = j.error ? '<p class="msg err">' + esc(j.error) + "</p>" : "";
-    const importError = j.import_error
-      ? '<p class="msg err"><strong>Import:</strong> ' + esc(j.import_error) + "</p>"
-      : "";
     const importState = importStatus(j);
+    const importHintText = importHint(j);
+    const importNote = importHintText
+      ? '<p class="' +
+        (importState === "failed" || importState === "skipped" ? "msg err" : "muted") +
+        '">' +
+        esc(importHintText) +
+        "</p>"
+      : "";
     const requestImportAction =
       j.status === "completed" && settings.lidarr_import_enabled
         ? '<button type="button" id="btn-import"' +
           (importState === "imported"
-            ? ' disabled title="This import already completed"'
+            ? ' disabled title="Lidarr already imported this folder"'
             : "") +
-          ">Request import</button>"
+          ">" +
+          importButtonLabel(importState) +
+          "</button>"
         : "";
     const failedActions =
       j.status === "failed"
@@ -332,7 +387,7 @@
       "</h1>" +
       '<p><a href="#/">&larr; Back to queue</a></p>' +
       err +
-      importError +
+      importNote +
       '<div class="card">' +
       "<p><strong>Split status:</strong> <span class=\"" +
       statusClass(j.status) +
@@ -341,7 +396,7 @@
       "</span> · <strong>Import status:</strong> <span class=\"" +
       statusClass(importState) +
       "\">" +
-      esc(importState) +
+      esc(importLabel(importState)) +
       "</span> · " +
       esc(j.engine) +
       "</p>" +
