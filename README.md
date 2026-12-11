@@ -18,7 +18,7 @@
 
 ## Status
 
-**v0.9.0** is current: [binaries + notes](https://github.com/marcatos/cuearr/releases/tag/v0.9.0), container [`ghcr.io/marcatos/cuearr:v0.9.0`](https://github.com/marcatos/cuearr/pkgs/container/cuearr) (`:latest` tracks the newest tag). See [releasing](docs/releasing.md) and the [changelog](CHANGELOG.md).
+**v0.9.0** is the current release: [binaries + notes](https://github.com/marcatos/cuearr/releases/tag/v0.9.0), container [`ghcr.io/marcatos/cuearr:v0.9.0`](https://github.com/marcatos/cuearr/pkgs/container/cuearr) (`:latest` tracks the newest tag). Changes on `main` that are not in that image are under **Unreleased** in the [changelog](CHANGELOG.md). See [releasing](docs/releasing.md).
 
 **Shipped:** **B1**–**B3** (verified splits, [file reliability](docs/file-reliability.md), [assisted beta](docs/beta.md)) · **B4** Lidarr import state/connector + WAV+CUE · **B6** [competitive comparison](docs/competitive-comparison.md) · **B5** [corpus policies](docs/corpus-policies.md) and [SQLite backup](docs/sqlite-backup.md)
 
@@ -32,7 +32,7 @@
 
 ## Why choose Cuearr
 
-Many music downloads still ship as **one big FLAC or PCM WAV + a `.cue` sheet**. That layout is fine for archival players. It is a poor fit for the *arr + Plex stack. APE+CUE is not supported.
+Many music downloads still ship as **one big FLAC, WAV, APE, or WavPack image plus a `.cue` sheet**. That layout is fine for archival players. It is a poor fit for the *arr + Plex stack. APE, WavPack, and WAVE_FORMAT_EXTENSIBLE WAV are decoded to FLAC with ffmpeg before the split.
 
 | Without an automated companion | With Cuearr (goal) |
 |--------------------------------|---------------------|
@@ -47,13 +47,13 @@ fingerprinting, and actionable diagnostics matter. See the
 Splittarr, or Flacon is a better fit. Flow: watch (or hook) → split with
 **shntool** → verify → publish ready tracks where Lidarr looks.
 
-## What it does (v0.9.0)
+## What it does
 
 - **Watch folders** — detects one image + one `.cue`, queues a job, and writes tracks under a collision-safe album subdirectory of `out_dir` (or in-place)
 - **Verified completion** — a job becomes `completed` only after track count, FLAC decode, duration, and CUE tags (TITLE, ARTIST, ALBUM, TRACKNUMBER) match. Output is staged, then published. Originals stay in place
-- **Inputs** — FLAC, PCM WAV, APE, and WavPack plus one `.cue`, including several `FILE` images in the same folder. WAV is split directly. APE and WavPack are decoded with ffmpeg first. A second `.cue` or a path-like `FILE` name is rejected. See [corpus policies](docs/corpus-policies.md).
+- **Inputs** — FLAC, WAV, APE, and WavPack plus one `.cue`, including several `FILE` images in the same folder. Classic 8, 16, and 24-bit PCM WAV is split directly. Extensible WAV (the 24-bit file ffmpeg writes), APE, and WavPack are decoded with ffmpeg first. A second `.cue` or a path-like `FILE` name is rejected. See [corpus policies](docs/corpus-policies.md).
 - **Lidarr Connect** — `POST /api/v1/hooks/lidarr` (+ [custom script](scripts/lidarr-custom-script.sh)); understands real Connect payloads (`trackFiles[].path`, Lidarr env vars). Webhook test payloads are accepted
-- **Lidarr import** — optional. After a verified split, Cuearr requests `DownloadedAlbumsScan` and waits until Lidarr finishes the command. The published folder is `Artist - Album` or `Artist - Album (Year)`. Split status and import status stay separate; a failed or skipped import can be requested again. CI uses a fake Lidarr. One live import is in the [Path C proof](docs/lidarr-pathc-proof-2026-12-10.md)
+- **Lidarr import** — optional. After a verified split, Cuearr requests `DownloadedAlbumsScan` and waits until Lidarr finishes the command. **Lidarr command timeout** defaults to 10 minutes and is also how long Cuearr waits before starting a second scan of the same job. The published folder is `Artist - Album` or `Artist - Album (Year)`. Split status and import status stay separate; a failed or skipped import can be requested again. CI uses a fake Lidarr. One live import is in the [Path C proof](docs/lidarr-pathc-proof-2026-12-10.md)
 - **Embedded UI** — queue (`queued`, `running`, `publishing`), history/logs, settings, manual retry, and Lidarr import status (`Not requested`, `Waiting on Lidarr`, `Imported`, `Import failed`, `Skipped`) on port **8787**
 - **Auth** — local password, API key (`X-Api-Key`), optional **OIDC** (e.g. Authentik) with email-domain allow-list + `email_verified`. Redacted diagnostics export
 - **Engine** — **shntool** (+ cuetools/flac in the container). The native Go splitter is deferred; selecting it returns `400` ([#10](https://github.com/marcatos/cuearr/issues/10))

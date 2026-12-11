@@ -51,6 +51,7 @@ install_packages() {
   msg_info "Installing dependencies…"
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq
+  # ffmpeg decodes APE, WavPack, and WAVE_FORMAT_EXTENSIBLE before shntool splits.
   apt-get install -y -qq shntool cuetools flac ffmpeg curl ca-certificates tar
   msg_ok "Packages installed"
 }
