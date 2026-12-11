@@ -3,6 +3,7 @@ package app_test
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
 	"os"
 	"os/exec"
@@ -170,4 +171,116 @@ func runE2ESplitFixture(t *testing.T, fixtureDir, imageName string) {
 			}
 		}
 	}
+}
+
+func TestE2E_RunJobSplitsTwoFileCue(t *testing.T) {
+	requireE2EExecutable(t, "shntool")
+	requireE2EExecutable(t, "metaflac")
+	requireE2EExecutable(t, "flac")
+	album := t.TempDir()
+	for _, name := range []string{"disc1.wav", "disc2.wav"} {
+		if err := writeSilenceWAV(filepath.Join(album, name), 6); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cue := `PERFORMER "Cuearr Test"
+TITLE "Two File Album"
+FILE "disc1.wav" WAVE
+  TRACK 01 AUDIO
+    TITLE "Disc One A"
+    INDEX 01 00:00:00
+  TRACK 02 AUDIO
+    TITLE "Disc One B"
+    INDEX 01 00:03:00
+FILE "disc2.wav" WAVE
+  TRACK 01 AUDIO
+    TITLE "Disc Two A"
+    INDEX 01 00:00:00
+  TRACK 02 AUDIO
+    TITLE "Disc Two B"
+    INDEX 01 00:03:00
+`
+	if err := os.WriteFile(filepath.Join(album, "album.cue"), []byte(cue), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+	commandRunner := e2eExecRunner{}
+	splitter := shntool.New(commandRunner, "shntool")
+	if err := splitter.Available(ctx); err != nil {
+		e2eUnavailable(t, "shntool not usable: %v", err)
+	}
+	audio := metaflac.New(commandRunner, "metaflac")
+	store := &fakeJobStore{}
+	job := domain.Job{
+		ID: "e2e-two-file", Fingerprint: "e2e-two-file",
+		CuePath: filepath.Join(album, "album.cue"), ImagePath: filepath.Join(album, "disc1.wav"),
+		Status: domain.JobQueued, Engine: splitter.Name(),
+	}
+	if _, err := store.Create(ctx, job); err != nil {
+		t.Fatal(err)
+	}
+	runner := app.JobRunner{
+		Store: store, Splitter: splitter, Inspector: audio, Tagger: audio,
+		WAVInspector: wavduration.New(nil), Preflight: &fakePreflight{},
+	}
+	finished, err := runner.RunJob(ctx, job, t.TempDir(), false)
+	if err != nil {
+		t.Fatalf("run job: %v (log=%q)", err, finished.Log)
+	}
+	if finished.Status != domain.JobCompleted {
+		t.Fatalf("status=%q log=%q", finished.Status, finished.Log)
+	}
+	if filepath.Base(finished.OutDir) != "Cuearr Test - Two File Album" {
+		t.Fatalf("out dir=%q", finished.OutDir)
+	}
+	entries, err := os.ReadDir(finished.OutDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, entry := range entries {
+		if strings.HasSuffix(strings.ToLower(entry.Name()), ".flac") {
+			names = append(names, entry.Name())
+		}
+	}
+	sort.Strings(names)
+	want := []string{
+		"1-01 - Disc One A.flac",
+		"1-02 - Disc One B.flac",
+		"2-01 - Disc Two A.flac",
+		"2-02 - Disc Two B.flac",
+	}
+	if strings.Join(names, ",") != strings.Join(want, ",") {
+		t.Fatalf("files=%v log=%q", names, finished.Log)
+	}
+}
+
+func writeSilenceWAV(path string, seconds int) error {
+	const (
+		rate     = 44100
+		channels = 2
+		bits     = 16
+	)
+	dataBytes := rate * seconds * channels * bits / 8
+	buf := bytes.NewBuffer(make([]byte, 0, 44+dataBytes))
+	write := func(v any) {
+		_ = binary.Write(buf, binary.LittleEndian, v)
+	}
+	buf.WriteString("RIFF")
+	write(uint32(36 + dataBytes))
+	buf.WriteString("WAVE")
+	buf.WriteString("fmt ")
+	write(uint32(16))
+	write(uint16(1))
+	write(uint16(channels))
+	write(uint32(rate))
+	write(uint32(rate * channels * bits / 8))
+	write(uint16(channels * bits / 8))
+	write(uint16(bits))
+	buf.WriteString("data")
+	write(uint32(dataBytes))
+	buf.Write(make([]byte, dataBytes))
+	return os.WriteFile(path, buf.Bytes(), 0o644)
 }
