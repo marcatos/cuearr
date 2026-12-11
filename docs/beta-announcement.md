@@ -21,6 +21,6 @@ What you can try:
 
 Please use an album you are allowed to process. Do not attach the audio to a GitHub issue. A CUE sheet and the job log are enough.
 
-Not in this beta: the native Go splitter, and an Unraid install that we have not run ourselves. The Unraid template is in the repo if you want to try it and tell us what happened.
+Not in this beta: the native Go splitter. The Unraid template parses on Unraid 7.4.0, but the trial VM still needs a registration key before the array and Docker can start. An isolated Plex, not the live music server, accepted a library refresh from Cuearr without a Plex.tv claim.
 
 Signup: open a Beta tester issue from https://github.com/marcatos/cuearr/issues/new/choose
