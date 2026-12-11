@@ -5,7 +5,7 @@ Goal: **≥4 of 5** recruited testers finish their **first real album** split wi
 ## Before you apply
 
 1. Run the [10-minute onboarding](onboarding.md) with the synthetic fixture so Docker/watch/out and UI login work.
-2. Use **v0.10.4** (binary or [`ghcr.io/marcatos/cuearr:v0.10.4`](https://github.com/marcatos/cuearr/pkgs/container/cuearr)). The [changelog](../CHANGELOG.md) lists the sample-accurate split, the disk floor, the webhook, and `/metrics`. Start with [onboarding](onboarding.md), then the [Lidarr/Plex path](lidarr-plex-demo.md).
+2. Use **v0.11.0** (binary or [`ghcr.io/marcatos/cuearr:v0.11.0`](https://github.com/marcatos/cuearr/pkgs/container/cuearr)). The [changelog](../CHANGELOG.md) lists the sample-accurate split, the disk floor, the webhook, and `/metrics`. Start with [onboarding](onboarding.md), then the [Lidarr/Plex path](lidarr-plex-demo.md).
 3. Have at least one **image + `.cue`** album you are allowed to process (your library or test rips — do not upload copyrighted audio to GitHub).
 
 ## Sign up
