@@ -44,6 +44,21 @@ func TestWebhookRetriesThenDelivers(t *testing.T) {
 	}
 }
 
+func TestWebhookDoesNotRetryClientError(t *testing.T) {
+	var hits atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		w.WriteHeader(http.StatusBadRequest)
+	}))
+	defer server.Close()
+	err := (notify.Webhook{Client: server.Client(), Attempts: 3, Backoff: time.Millisecond}).Notify(
+		context.Background(), server.URL, ports.JobNotice{Event: "failed", JobID: "job-1"},
+	)
+	if err == nil || hits.Load() != 1 {
+		t.Fatalf("err=%v hits=%d", err, hits.Load())
+	}
+}
+
 func TestPlexRefreshUsesHeaderAndPath(t *testing.T) {
 	var gotPath, gotToken, gotSection string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
