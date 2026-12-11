@@ -148,10 +148,21 @@ test("skipped imports can be requested again", async function () {
   browser.respond(0, { id: "job-1", status: "completed", import_status: "skipped", import_error: "Lidarr import disabled or not configured" });
   browser.respond(1, { lidarr_import_enabled: true });
   await settle();
-  assert.match(
-    browser.element("view").innerHTML,
-    /<button type="button" id="btn-import">Request import<\/button>/,
-  );
+  const html = browser.element("view").innerHTML;
+  assert.match(html, />Skipped</);
+  assert.match(html, /Lidarr import disabled or not configured/);
+  assert.match(html, /<button type="button" id="btn-import">Retry Lidarr import<\/button>/);
+});
+
+test("a finished job that was not imported explains the next step", async function () {
+  const browser = browserAt("#/jobs/job-1");
+  browser.respond(0, { id: "job-1", status: "completed", import_status: "none" });
+  browser.respond(1, { lidarr_import_enabled: true });
+  await settle();
+  const html = browser.element("view").innerHTML;
+  assert.match(html, />Not requested</);
+  assert.match(html, /has not been asked to import/);
+  assert.match(html, /<button type="button" id="btn-import">Request Lidarr import<\/button>/);
 });
 
 test("import button posts the request and renders its result", async function () {
@@ -161,7 +172,8 @@ test("import button posts the request and renders its result", async function ()
   browser.respond(1, { lidarr_import_enabled: true });
   await settle();
   assert.match(browser.element("view").innerHTML, /Lidarr unavailable/);
-  assert.match(browser.element("view").innerHTML, /Request import/);
+  assert.match(browser.element("view").innerHTML, />Import failed</);
+  assert.match(browser.element("view").innerHTML, /Retry Lidarr import/);
   const click = browser.element("btn-import").onclick();
   assert.equal(browser.requests[2].url, "/api/v1/jobs/job-1/import");
   assert.equal(browser.requests[2].options.method, "POST");
