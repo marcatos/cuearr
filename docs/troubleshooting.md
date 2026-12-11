@@ -33,7 +33,7 @@ The job page repeats a short version of these hints. Retry is on the failed job;
 
 ## A long album blocks the queue
 
-The worker runs one job at a time, so a long split still occupies it until that attempt finishes. A failed attempt then waits **Retry backoff** seconds (default 15) and is claimed only after other jobs that are already eligible. On 2026-12-11 a 1.0 GB 24-bit image, before sample-accurate splits, peaked at about 1.5 GB of staging and about 11 MiB of container memory. See [the regression note](regression-2026-12-11.md).
+The worker runs one job at a time, so a long split still occupies it until that attempt finishes. A failed attempt then waits **Retry backoff** seconds (default 15) and is claimed only after other jobs that are already eligible. A one-hour 24-bit 96 kHz image split with `flac` used about 870 MB of staging for the two output tracks and about 11 MiB of container memory. See [the regression note](regression-2026-12-11.md).
 
 ## Lidarr did not import
 

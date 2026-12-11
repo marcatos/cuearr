@@ -26,6 +26,19 @@ A second album, 16-bit 44.1 kHz, was queued while the hour job was running. Its 
 
 Separate shntool checks on the same image, outside the watch folder, showed why the duration check fired. A 16-bit 44.1 kHz file split on the CUE index (2.00s and 2.00s). A 16-bit 96 kHz file was short by `44100/96000` (0.919s instead of 2.00s). A packed 24-bit 44.1 kHz file was short by the 16-bit-stereo byte size (1.333s instead of 2.00s). This shntool seeks as 16-bit 44.1 kHz CD audio. Cuearr does not publish that result.
 
+## One-hour rerun after sample offsets
+
+Image `cuearr:samples`, version `ec125e4`. The same mono 24-bit 96 kHz extensible WAV (1,036,800,102 bytes, 3600 seconds) was dropped again. Cuearr split it with `flac --skip/--until`. Job `0bc3e6e9-04b1-40fc-9a69-248865b6cd04` completed in about 17.5 seconds. The split itself took 6480 ms.
+
+| Track | Samples | Bytes |
+|---|---|---|
+| `01 - First Half.flac` | 172,800,000 | 435,307,004 |
+| `02 - Second Half.flac` | 172,800,000 | 435,306,850 |
+
+172,800,000 samples at 96 kHz is exactly 30 minutes. Peak staging was **870,614,065 bytes** (the tracks being written, not a second copy of the WAV). Container RSS stayed about **8–11 MiB**. Free space on the download volume fell by about 930 MB and returned when the files were removed.
+
+A 16-bit 44.1 kHz album queued during the hour job was claimed at 02:09:43, immediately after the hour job finished, and its split completed. Both Lidarr imports failed as unknown artists (`Failed to import`). The artist count stayed **7725**. The watch folders, the published folders, and staging were removed.
+
 ## CI
 
 | Commit | Workflow |
