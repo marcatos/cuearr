@@ -233,6 +233,20 @@
     return c;
   }
 
+  function countImports(jobs) {
+    const c = { none: 0, requested: 0, imported: 0, failed: 0, skipped: 0 };
+    jobs.forEach(function (j) {
+      if (j.status !== "completed") {
+        return;
+      }
+      const status = importStatus(j);
+      if (c[status] !== undefined) {
+        c[status]++;
+      }
+    });
+    return c;
+  }
+
   function jobsTable(jobs, emptyMsg) {
     if (!jobs.length) {
       return "<p class=\"muted\">" + esc(emptyMsg) + "</p>";
@@ -286,6 +300,7 @@
       return j.status === "queued" || j.status === "running" || j.status === "publishing";
     });
     const counts = countByStatus(jobs);
+    const imports = countImports(jobs);
     el.view.innerHTML =
       "<h1>Queue</h1>" +
       '<div class="stats">' +
@@ -293,6 +308,14 @@
       stat("Running", counts.running) +
       stat("Completed", counts.completed) +
       stat("Failed", counts.failed) +
+      "</div>" +
+      "<h2>Lidarr import</h2>" +
+      '<div class="stats">' +
+      stat("Not requested", imports.none) +
+      stat("Waiting", imports.requested) +
+      stat("Imported", imports.imported) +
+      stat("Import failed", imports.failed) +
+      stat("Skipped", imports.skipped) +
       "</div>" +
       '<div class="toolbar">' +
       '<button type="button" id="btn-scan">Scan watch dirs</button>' +

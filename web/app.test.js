@@ -228,6 +228,22 @@ test("settings submission preserves zero polling and sends connector values", as
   assert.match(browser.element("settings-msg").innerHTML, /Saved/);
 });
 
+test("dashboard counts completed Lidarr imports outside the active queue", async function () {
+  const browser = browserAt("#/");
+  browser.respond(0, {
+    jobs: [
+      { id: "import-failed-job", status: "completed", import_status: "failed", cue_path: "/album/a.cue", engine: "shntool" },
+      { id: "still-running", status: "running", import_status: "none", cue_path: "/album/b.cue", engine: "shntool" },
+    ],
+  });
+  await settle();
+  const html = browser.element("view").innerHTML;
+  assert.match(html, /Lidarr import/);
+  assert.match(html, /<div class="n">1<\/div><div class="l">Import failed<\/div>/);
+  assert.match(html, /still-running/);
+  assert.doesNotMatch(html, /import-failed-job/);
+});
+
 test("publishing jobs remain visible in the active queue", async function () {
   const browser = browserAt("#/");
   browser.respond(0, { jobs: [{ id: "publishing-job", status: "publishing", cue_path: "/album/album.cue", engine: "shntool" }] });
