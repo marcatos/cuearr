@@ -13,6 +13,7 @@ import (
 type Worker struct {
 	Store        ports.JobStore
 	Splitter     ports.Splitter
+	Encoder      ports.FLACEncoder
 	Inspector    ports.FLACInspector
 	WAVInspector ports.FLACInspector
 	Tagger       ports.FLACTagger
@@ -114,7 +115,7 @@ func (w *Worker) runOnce(ctx context.Context) (err error) {
 		"max_attempts", maxAttempts,
 	)
 	runner := JobRunner{
-		Store: w.Store, Splitter: splitter, Inspector: w.Inspector,
+		Store: w.Store, Splitter: splitter, Encoder: w.Encoder, Inspector: w.Inspector,
 		WAVInspector: w.WAVInspector, Tagger: w.Tagger,
 		Preflight: w.Preflight, ReadFile: w.ReadFile, Log: log,
 		Importer: w.Importer,

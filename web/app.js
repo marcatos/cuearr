@@ -57,6 +57,12 @@
     if (/image file not found/.test(message)) {
       return "Put every audio file named by the CUE sheet in this album folder, then retry.";
     }
+    if (/unsupported image/.test(message)) {
+      return "Cuearr splits FLAC and PCM WAV only. Convert WavPack or APE to FLAC, then retry.";
+    }
+    if (/single-track image/.test(message)) {
+      return "This image has one track, so Cuearr converts it with flac instead of cutting it. Install flac and retry.";
+    }
     if (/verif|mismatch|duration|track count/.test(message)) {
       return "Confirm the source image and CUE sheet belong to the same album and have matching track boundaries.";
     }

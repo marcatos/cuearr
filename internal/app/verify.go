@@ -23,6 +23,7 @@ var (
 type JobRunner struct {
 	Store        ports.JobStore
 	Splitter     ports.Splitter
+	Encoder      ports.FLACEncoder
 	Inspector    ports.FLACInspector
 	WAVInspector ports.FLACInspector
 	Tagger       ports.FLACTagger

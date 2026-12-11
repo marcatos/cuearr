@@ -3,6 +3,9 @@ package metaflac
 import (
 	"context"
 	"fmt"
+	"io"
+	"log/slog"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -85,6 +88,45 @@ func tagArgs(tags ports.TrackTags) []string {
 		args = append(args, "--set-tag="+pair[0]+"="+pair[1])
 	}
 	return args
+}
+
+func (c *Client) EncodeFLAC(ctx context.Context, sourcePath, destPath string) error {
+	start := time.Now()
+	slog.Default().Info("flac encode started", "source", filepath.Base(sourcePath))
+	var err error
+	if strings.EqualFold(filepath.Ext(sourcePath), ".flac") {
+		err = copyFile(sourcePath, destPath)
+	} else {
+		_, stderr, exitCode, runErr := c.runner.Run(ctx, c.flacBinPath, "-s", "-f", "-o", destPath, sourcePath)
+		if runErr != nil {
+			err = fmt.Errorf("flac encode %q: %w", sourcePath, runErr)
+		} else if exitCode != 0 {
+			err = fmt.Errorf("flac encode %q: exit %d: %s", sourcePath, exitCode, strings.TrimSpace(stderr))
+		}
+	}
+	if err != nil {
+		slog.Default().Error("flac encode failed", "source", filepath.Base(sourcePath), "duration_ms", time.Since(start).Milliseconds(), "error", err.Error())
+		return err
+	}
+	slog.Default().Info("flac encode finished", "source", filepath.Base(sourcePath), "duration_ms", time.Since(start).Milliseconds())
+	return nil
+}
+
+func copyFile(sourcePath, destPath string) error {
+	in, err := os.Open(sourcePath)
+	if err != nil {
+		return fmt.Errorf("open flac source %q: %w", sourcePath, err)
+	}
+	defer in.Close()
+	out, err := os.OpenFile(destPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
+	if err != nil {
+		return fmt.Errorf("create flac %q: %w", destPath, err)
+	}
+	defer out.Close()
+	if _, err := io.Copy(out, in); err != nil {
+		return fmt.Errorf("copy flac %q: %w", sourcePath, err)
+	}
+	return out.Sync()
 }
 
 func (c *Client) ApplyTags(ctx context.Context, path string, tags ports.TrackTags) error {

@@ -15,6 +15,12 @@ type FLACInspector interface {
 	Inspect(ctx context.Context, path string) (FLACInfo, error)
 }
 
+// FLACEncoder writes one FLAC file for an image that has a single track.
+// shntool split discards a lone index at 00:00:00 and then has nothing to cut.
+type FLACEncoder interface {
+	EncodeFLAC(ctx context.Context, sourcePath, destPath string) error
+}
+
 type TrackTags struct {
 	Title, Artist, AlbumArtist, Album, TrackNumber, Date string
 }

@@ -93,6 +93,8 @@ test("remediationHint maps common operational failures", function () {
   assert.match(remediationHint("insufficient free space"), /disk space/i);
   assert.match(remediationHint("multiple CUE sheets found"), /one CUE/i);
   assert.match(remediationHint("image file not found: disc2.flac"), /every audio file/i);
+  assert.match(remediationHint("unsupported image album.ape: only FLAC and PCM WAV are supported"), /FLAC and PCM WAV/i);
+  assert.match(remediationHint("single-track image disc.wav cannot be split by shntool"), /converts it with flac/i);
   assert.match(remediationHint("verification duration mismatch"), /source image and CUE/i);
 });
 

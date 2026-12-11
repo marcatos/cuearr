@@ -13,7 +13,11 @@ import (
 
 func (r JobRunner) splitJob(ctx context.Context, job domain.Job, staging string) (ports.SplitResult, error) {
 	sheet, err := r.cueSheet(job.CuePath)
-	if err != nil || len(sheet.FileGroups()) <= 1 {
+	if err != nil {
+		return r.splitSingle(ctx, job, staging)
+	}
+	groups := sheet.FileGroups()
+	if len(groups) == 1 && (len(groups[0].Tracks) >= 2 || r.Encoder == nil) {
 		return r.splitSingle(ctx, job, staging)
 	}
 	return r.splitFileGroups(ctx, job, staging, sheet)
@@ -69,8 +73,14 @@ func (r JobRunner) splitFileGroups(ctx context.Context, job domain.Job, staging 
 			return combined, fmt.Errorf("write split cue for %s: %w", imageName, err)
 		}
 		outDir := filepath.Join(staging, fmt.Sprintf("file-%d", i+1))
-		plan := domain.SplitPlan{CuePath: cuePath, ImagePath: imagePath, WorkDir: dir}
-		result, err := r.Splitter.Split(ctx, plan, outDir)
+		var result ports.SplitResult
+		var err error
+		if len(group.Tracks) < 2 && r.Encoder != nil {
+			result, err = r.encodeWholeTrack(ctx, imagePath, outDir)
+		} else {
+			plan := domain.SplitPlan{CuePath: cuePath, ImagePath: imagePath, WorkDir: dir}
+			result, err = r.Splitter.Split(ctx, plan, outDir)
+		}
 		combined.Log = joinLogs(combined.Log, result.Log)
 		combined.Duration += result.Duration
 		if err != nil {
@@ -91,6 +101,20 @@ func (r JobRunner) splitFileGroups(ctx context.Context, job domain.Job, staging 
 	}
 	combined.OutputFiles = files
 	return combined, nil
+}
+
+func (r JobRunner) encodeWholeTrack(ctx context.Context, imagePath, outDir string) (ports.SplitResult, error) {
+	if r.Encoder == nil {
+		return ports.SplitResult{}, fmt.Errorf("single-track image %s cannot be split by shntool; flac encoder is not configured", filepath.Base(imagePath))
+	}
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		return ports.SplitResult{}, err
+	}
+	dest := filepath.Join(outDir, "encoded.flac")
+	if err := r.Encoder.EncodeFLAC(ctx, imagePath, dest); err != nil {
+		return ports.SplitResult{}, err
+	}
+	return ports.SplitResult{OutputFiles: []string{dest}, Log: "encoded whole image " + filepath.Base(imagePath)}, nil
 }
 
 func joinLogs(left, right string) string {
