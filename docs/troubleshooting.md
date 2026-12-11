@@ -23,7 +23,8 @@ The form asks for a password only. There is no username. The password is the one
 | image file not found | Copy every audio file named in the CUE into that folder. |
 | duration / track count | The image and the CUE are not the same album, or the indexes do not match the audio length. |
 | single-track image | Cuearr encodes that image with `flac` instead of asking shntool to cut a single index at `00:00:00`. Install `flac` and retry if the encoder is missing. |
-| ffmpeg is required / ffmpeg decode | The image is APE, WavPack, or a WAV shntool cannot cut (WAVE_FORMAT_EXTENSIBLE, or a bit depth other than 8, 16, or 24). Install ffmpeg and retry. The Docker image already includes it. Classic PCM WAV does not need this step. |
+| ffmpeg is required / ffmpeg decode | The image is APE or WavPack. Install ffmpeg and retry. The Docker image already includes it. |
+| unsupported WAV / not PCM | The WAV is not 8, 16, or 24-bit PCM. Extensible PCM is rewritten automatically. Float and other bit depths are not. |
 | lidarr command timed out | Raise **Lidarr command timeout** in Settings. The default wait is 10 minutes. A second scan of that job waits for the same period. |
 | shntool / exited | The image is missing `shntool`, `cuetools`, or `flac`, or shntool rejected the file. The log has the command. |
 
@@ -31,7 +32,7 @@ The job page repeats a short version of these hints. Retry is on the failed job;
 
 ## A long album blocks the queue
 
-The worker runs one job at a time. A second album stays queued until the first split finishes, including an ffmpeg decode of a large WAV, APE, or WavPack image. Memory stays with the decoder and shntool; the decoded FLAC is written under the job staging directory and removed when the job ends. A one-hour 24-bit image needs free space for that temporary FLAC plus the published tracks.
+The worker runs one job at a time. A second album stays queued until the first split finishes, including an ffmpeg decode of a large APE or WavPack image or a rewrite of a large extensible WAV. The temporary file is written under the job staging directory and removed when the job ends. A one-hour 24-bit WAV needs free space for a second copy of that WAV plus the published tracks.
 
 ## Lidarr did not import
 

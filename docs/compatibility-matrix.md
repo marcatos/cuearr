@@ -19,7 +19,7 @@ Rows are included only when backed by automated tests or the documented Docker s
 | Live Lidarr download → webhook → import from `/out` | **Not run in CI.** One homelab Path C import succeeded on 2026-12-10 ([proof](lidarr-pathc-proof-2026-12-10.md)). Configure and validate [Path C](lidarr-plex-demo.md#path-c--cuearr-requests-lidarr-import) on your own Lidarr instance |
 | Plex Music track visibility after Lidarr import | **Not run** — validate on your Plex library |
 | WavPack+CUE | CI decodes a `wavpack` fixture with ffmpeg and splits it (`TestE2E_RunJobDecodesWavPackBeforeSplit`) when `CUEARR_REQUIRE_SHNTOOL=1`. APE uses the same decode path and has no separate fixture |
-| Extensible 24-bit WAV | Unit-tested: the header is decoded to FLAC before shntool (`TestRunJob_TranscodesExtensibleWAV`). A format-1 24-bit WAV is split directly. A one-hour live image is recorded separately when run |
+| Extensible 24-bit WAV | Unit-tested: the header is rewritten to format-1 PCM before shntool (`TestRunJob_RewritesExtensibleWAV`). A format-1 24-bit WAV is split directly. shntool in this image rejects a 24-bit FLAC. A one-hour live image is recorded separately when run |
 | In-place output, native Go splitter | Not covered by this matrix or deferred ([#10](https://github.com/marcatos/cuearr/issues/10)) |
 
 Tracked: [#18](https://github.com/marcatos/cuearr/issues/18).
