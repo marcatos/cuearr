@@ -37,6 +37,26 @@ func TestInspect_PCMDuration(t *testing.T) {
 	}
 }
 
+func TestShntoolReady_ExtensibleWAV(t *testing.T) {
+	classic := pcmWAV(44100, 2, 16, 1)
+	extensible := append([]byte(nil), classic...)
+	binary.LittleEndian.PutUint16(extensible[20:22], 0xFFFE)
+	wide := pcmWAV(48000, 2, 32, 1)
+
+	ready, err := wavduration.New(nil).ShntoolReady(context.Background(), writeWAV(t, classic))
+	if err != nil || !ready {
+		t.Fatalf("classic ready=%v err=%v", ready, err)
+	}
+	ready, err = wavduration.New(nil).ShntoolReady(context.Background(), writeWAV(t, extensible))
+	if err != nil || ready {
+		t.Fatalf("extensible ready=%v err=%v", ready, err)
+	}
+	ready, err = wavduration.New(nil).ShntoolReady(context.Background(), writeWAV(t, wide))
+	if err != nil || ready {
+		t.Fatalf("32-bit ready=%v err=%v", ready, err)
+	}
+}
+
 func TestInspect_RejectsNonPCMEncoding(t *testing.T) {
 	data := pcmWAV(44100, 2, 16, 1)
 	binary.LittleEndian.PutUint16(data[20:22], 3)

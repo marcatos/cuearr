@@ -51,3 +51,12 @@ func TestNeedsTranscode(t *testing.T) {
 		t.Fatal("transcode classification")
 	}
 }
+
+func TestShntoolCutsWAV(t *testing.T) {
+	if !ShntoolCutsWAV(1, 16) || !ShntoolCutsWAV(1, 24) || !ShntoolCutsWAV(1, 8) {
+		t.Fatal("classic PCM should be cut directly")
+	}
+	if ShntoolCutsWAV(0xFFFE, 24) || ShntoolCutsWAV(1, 32) || ShntoolCutsWAV(3, 32) {
+		t.Fatal("extensible and non 8/16/24 PCM should be decoded first")
+	}
+}

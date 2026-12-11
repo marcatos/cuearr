@@ -130,7 +130,11 @@ func (r JobRunner) splitFileGroups(ctx context.Context, job domain.Job, staging 
 }
 
 func (r JobRunner) prepareImage(ctx context.Context, imagePath, staging string) (string, error) {
-	if !domain.NeedsTranscode(imagePath) {
+	needs, err := r.imageNeedsTranscode(ctx, imagePath)
+	if err != nil {
+		return "", err
+	}
+	if !needs {
 		return imagePath, nil
 	}
 	if r.Transcoder == nil {
@@ -141,6 +145,24 @@ func (r JobRunner) prepareImage(ctx context.Context, imagePath, staging string) 
 		return "", err
 	}
 	return dest, nil
+}
+
+func (r JobRunner) imageNeedsTranscode(ctx context.Context, imagePath string) (bool, error) {
+	if domain.NeedsTranscode(imagePath) {
+		return true, nil
+	}
+	if !strings.EqualFold(filepath.Ext(imagePath), ".wav") {
+		return false, nil
+	}
+	probe, ok := r.WAVInspector.(ports.WAVShntoolProbe)
+	if !ok {
+		return false, nil
+	}
+	ready, err := probe.ShntoolReady(ctx, imagePath)
+	if err != nil {
+		return false, fmt.Errorf("inspect WAV %s: %w", filepath.Base(imagePath), err)
+	}
+	return !ready, nil
 }
 
 func (r JobRunner) encodeWholeTrack(ctx context.Context, imagePath, outDir string) (ports.SplitResult, error) {

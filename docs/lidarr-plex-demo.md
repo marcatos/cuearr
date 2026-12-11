@@ -61,7 +61,7 @@ This extends Path A or B: after Cuearr has verified and published every output F
 
 1. In Cuearr **Settings**, set the Lidarr URL and API key, then enable **Request Lidarr import after split**.
 2. If Cuearr and Lidarr see different paths, add path-map rules such as `/out=>/downloads/cuearr`. The first matching prefix is applied.
-3. Optionally set the import poll interval. The safety-net poller retries eligible completed jobs whose import state is `none` or `failed`.
+3. Optionally set the import poll interval. The safety-net poller retries eligible completed jobs whose import state is `none` or `failed`. **Lidarr command timeout** (default 10 minutes) is how long Cuearr waits for one `DownloadedAlbumsScan`, and how long it waits before a second scan of the same job.
 4. Trigger the album through Path A, Path B, or the watch folder. Cuearr sends Lidarr `POST /api/v1/command` with `{"name":"DownloadedAlbumsScan","path":"<mapped-output-dir>"}`.
 
 Split and import have separate states. Cuearr waits until Lidarr's command reaches a terminal state. A rejected or unavailable request records `import_status=failed` and the sanitized error, while the verified split remains `status=completed` and its FLACs remain published. **Retry Lidarr import** is available when the import status is `none`, `failed`, or `skipped`. `imported` is terminal.

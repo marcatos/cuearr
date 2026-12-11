@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/marcatos/cuearr/internal/adapters/audio/wavduration"
 	"github.com/marcatos/cuearr/internal/app"
 	"github.com/marcatos/cuearr/internal/domain"
 	"github.com/marcatos/cuearr/internal/ports"
@@ -19,6 +21,7 @@ type fakeSplitter struct {
 	result  ports.SplitResult
 	err     error
 	outDirs []string
+	images  []string
 }
 
 type fakePreflight struct {
@@ -52,8 +55,9 @@ func (f *fakeSplitter) Name() string { return "fake" }
 
 func (f *fakeSplitter) Available(context.Context) error { return nil }
 
-func (f *fakeSplitter) Split(_ context.Context, _ domain.SplitPlan, outDir string) (ports.SplitResult, error) {
+func (f *fakeSplitter) Split(_ context.Context, plan domain.SplitPlan, outDir string) (ports.SplitResult, error) {
 	f.outDirs = append(f.outDirs, outDir)
+	f.images = append(f.images, plan.ImagePath)
 	if f.err != nil {
 		return f.result, f.err
 	}
@@ -613,6 +617,133 @@ FILE "disc2.flac" WAVE
 	if strings.Join(names, ",") != "1-01 - One.flac,2-01 - Two.flac" {
 		t.Fatalf("files=%v", names)
 	}
+}
+
+func TestRunJob_TranscodesExtensibleWAV(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	album := filepath.Join(root, "album")
+	if err := os.MkdirAll(album, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	wav := extensibleWAV(44100, 2, 24, 0)
+	if err := os.WriteFile(filepath.Join(album, "album.wav"), wav, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cue := `PERFORMER "Ada Lovelace"
+TITLE "Hi Res"
+FILE "album.wav" WAVE
+  TRACK 01 AUDIO
+    TITLE "One"
+    INDEX 01 00:00:00
+  TRACK 02 AUDIO
+    TITLE "Two"
+    INDEX 01 00:03:00
+`
+	job := domain.Job{
+		ID: "job-wav", Fingerprint: "fp-wav",
+		CuePath: writeCueIn(t, album, cue), ImagePath: filepath.Join(album, "album.wav"),
+		Status: domain.JobQueued,
+	}
+	store := &fakeJobStore{}
+	if _, err := store.Create(ctx, job); err != nil {
+		t.Fatal(err)
+	}
+	splitter := &fakeSplitter{result: ports.SplitResult{OutputFiles: []string{"01.flac", "02.flac"}}}
+	inspector := &fakeFLACInspector{info: map[string]ports.FLACInfo{
+		"decoded-album.flac": {Duration: 6 * time.Second},
+		"01.flac":            {Duration: 3 * time.Second},
+		"02.flac":            {Duration: 3 * time.Second},
+	}}
+	runner := app.JobRunner{
+		Store: store, Splitter: splitter, Transcoder: writeEncoder{},
+		Inspector: inspector, WAVInspector: wavduration.New(nil),
+		Tagger: &fakeFLACTagger{}, Preflight: &fakePreflight{},
+		ReadFile: os.ReadFile,
+	}
+	if _, err := runner.RunJob(ctx, job, filepath.Join(root, "out"), false); err != nil {
+		t.Fatal(err)
+	}
+	if len(splitter.images) != 1 || !strings.HasSuffix(splitter.images[0], "decoded-album.flac") {
+		t.Fatalf("image=%v", splitter.images)
+	}
+	if _, statErr := os.Stat(app.StagingDir(filepath.Join(root, "out"), job.ID)); !os.IsNotExist(statErr) {
+		t.Fatalf("decoded staging remains: %v", statErr)
+	}
+}
+
+func TestRunJob_SplitsClassicWAVWithoutTranscode(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	album := filepath.Join(root, "album")
+	if err := os.MkdirAll(album, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(album, "album.wav"), classicWAV(44100, 2, 16, 6), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cue := `PERFORMER "Ada Lovelace"
+TITLE "Classic"
+FILE "album.wav" WAVE
+  TRACK 01 AUDIO
+    TITLE "One"
+    INDEX 01 00:00:00
+  TRACK 02 AUDIO
+    TITLE "Two"
+    INDEX 01 00:03:00
+`
+	job := domain.Job{
+		ID: "job-pcm", Fingerprint: "fp-pcm",
+		CuePath: writeCueIn(t, album, cue), ImagePath: filepath.Join(album, "album.wav"),
+		Status: domain.JobQueued,
+	}
+	store := &fakeJobStore{}
+	if _, err := store.Create(ctx, job); err != nil {
+		t.Fatal(err)
+	}
+	splitter := &fakeSplitter{result: ports.SplitResult{OutputFiles: []string{"01.flac", "02.flac"}}}
+	inspector := &fakeFLACInspector{info: map[string]ports.FLACInfo{
+		"01.flac": {Duration: 3 * time.Second},
+		"02.flac": {Duration: 3 * time.Second},
+	}}
+	runner := app.JobRunner{
+		Store: store, Splitter: splitter, Transcoder: writeEncoder{},
+		Inspector: inspector, WAVInspector: wavduration.New(nil),
+		Tagger: &fakeFLACTagger{}, Preflight: &fakePreflight{},
+		ReadFile: os.ReadFile,
+	}
+	if _, err := runner.RunJob(ctx, job, filepath.Join(root, "out"), false); err != nil {
+		t.Fatal(err)
+	}
+	if len(splitter.images) != 1 || !strings.HasSuffix(splitter.images[0], "album.wav") {
+		t.Fatalf("image=%v", splitter.images)
+	}
+}
+
+func classicWAV(sampleRate, channels, bits, seconds int) []byte {
+	block := channels * bits / 8
+	dataSize := sampleRate * block * seconds
+	buf := make([]byte, 44+dataSize)
+	copy(buf[0:4], "RIFF")
+	binary.LittleEndian.PutUint32(buf[4:8], uint32(36+dataSize))
+	copy(buf[8:12], "WAVE")
+	copy(buf[12:16], "fmt ")
+	binary.LittleEndian.PutUint32(buf[16:20], 16)
+	binary.LittleEndian.PutUint16(buf[20:22], 1)
+	binary.LittleEndian.PutUint16(buf[22:24], uint16(channels))
+	binary.LittleEndian.PutUint32(buf[24:28], uint32(sampleRate))
+	binary.LittleEndian.PutUint32(buf[28:32], uint32(sampleRate*block))
+	binary.LittleEndian.PutUint16(buf[32:34], uint16(block))
+	binary.LittleEndian.PutUint16(buf[34:36], uint16(bits))
+	copy(buf[36:40], "data")
+	binary.LittleEndian.PutUint32(buf[40:44], uint32(dataSize))
+	return buf
+}
+
+func extensibleWAV(sampleRate, channels, bits, seconds int) []byte {
+	buf := classicWAV(sampleRate, channels, bits, seconds)
+	binary.LittleEndian.PutUint16(buf[20:22], 0xFFFE)
+	return buf
 }
 
 func TestRunJob_RemovesTranscodedSourceAfterPublish(t *testing.T) {
