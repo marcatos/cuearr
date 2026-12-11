@@ -35,3 +35,65 @@ jobs:
           node-version: "20"
       - name: Web UI tests
         run: node --test web/app.test.js
+
+  docker-health:
+    # Builds the runtime image and runs it the way the Unraid template does
+    # (--user 99:100, appdata owned by nobody:users). The native HEALTHCHECK
+    # (`cuearr healthcheck`) must report healthy without curl or wget.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          load: true
+          tags: cuearr:ci
+          build-args: VERSION=ci-${{ github.sha }}
+      - name: Image declares the HEALTHCHECK
+        run: |
+          set -euo pipefail
+          docker image inspect cuearr:ci --format '{{json .Config.Healthcheck}}' | tee /tmp/hc.json
+          grep -q '"healthcheck"' /tmp/hc.json
+          if docker run --rm --entrypoint sh cuearr:ci -c 'command -v curl || command -v wget'; then
+            echo "curl/wget unexpectedly present" >&2
+            exit 1
+          fi
+      - name: Run as 99:100 and wait for healthy
+        run: |
+          set -euo pipefail
+          mkdir -p appdata watch out
+          sudo chown -R 99:100 appdata watch out
+          docker run -d --name cuearr-hc --user 99:100 \
+            -e CUEARR_INITIAL_PASSWORD=ci-health-password \
+            -v "$PWD/appdata:/data" -v "$PWD/watch:/watch" -v "$PWD/out:/out" \
+            cuearr:ci
+          for i in $(seq 1 60); do
+            status="$(docker inspect --format '{{.State.Health.Status}}' cuearr-hc)"
+            echo "attempt ${i}: ${status}"
+            if [ "$status" = healthy ]; then
+              docker inspect --format '{{json .State.Health}}' cuearr-hc
+              sudo test -s appdata/cuearr.db
+              docker exec cuearr-hc cuearr healthcheck --config /etc/cuearr/cuearr.yaml
+              exit 0
+            fi
+            if [ "$status" = unhealthy ] || [ "$(docker inspect --format '{{.State.Running}}' cuearr-hc)" != true ]; then
+              break
+            fi
+            sleep 3
+          done
+          docker inspect --format '{{json .State.Health}}' cuearr-hc || true
+          docker logs cuearr-hc || true
+          exit 1
+      - name: Healthcheck fails once the server stops
+        run: |
+          set -euo pipefail
+          if docker run --rm --network none --entrypoint /usr/local/bin/cuearr cuearr:ci healthcheck --config /etc/cuearr/cuearr.yaml --timeout 2s; then
+            echo "healthcheck passed with no server" >&2
+            exit 1
+          fi
+      - name: Cleanup
+        if: always()
+        run: docker rm -f cuearr-hc || true

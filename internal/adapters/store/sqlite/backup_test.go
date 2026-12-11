@@ -150,3 +150,32 @@ func TestOpenRecordsSchemaVersionOnLegacyDatabase(t *testing.T) {
 		t.Fatalf("schema=%d", version)
 	}
 }
+
+func TestOpenAddsTimestampColumnsMissingFromAHandMadeTable(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "bare.db")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`CREATE TABLE jobs (id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL UNIQUE,
+		cue_path TEXT NOT NULL, image_path TEXT NOT NULL, out_dir TEXT NOT NULL DEFAULT '',
+		status TEXT NOT NULL, engine TEXT NOT NULL DEFAULT '', log_text TEXT NOT NULL DEFAULT '',
+		error_text TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO jobs (id, fingerprint, cue_path, image_path, status, created_at)
+		VALUES ('j', 'fp', '/a.cue', '/a.flac', 'queued', '2026-09-10T12:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	store, err := sqlite.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if got, err := store.Get(context.Background(), "j"); err != nil || got.Status != domain.JobQueued {
+		t.Fatalf("job=%+v err=%v", got, err)
+	}
+}

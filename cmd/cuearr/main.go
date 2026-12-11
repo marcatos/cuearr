@@ -41,7 +41,7 @@ var version = "dev"
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: cuearr <version|serve|backup|restore> [flags]")
+		fmt.Fprintln(os.Stderr, "usage: cuearr <version|serve|healthcheck|backup|restore> [flags]")
 		os.Exit(2)
 	}
 	switch os.Args[1] {
@@ -51,6 +51,11 @@ func main() {
 		os.Args = append(os.Args[:1], os.Args[2:]...)
 		if err := runServe(); err != nil {
 			fmt.Fprintf(os.Stderr, "serve: %v\n", err)
+			os.Exit(1)
+		}
+	case "healthcheck":
+		if err := runHealthcheck(os.Args[2:], nil); err != nil {
+			fmt.Fprintf(os.Stderr, "healthcheck: %v\n", err)
 			os.Exit(1)
 		}
 	case "backup":

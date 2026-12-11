@@ -1,6 +1,6 @@
 # Corpus policies
 
-These are the albums the current tree accepts or rejects. The published release is v0.10.3; behavior listed in the changelog under Unreleased is on `main` and not in that image yet. 16-bit 44.1 kHz stereo is split with shntool. Every other layout uses `flac` sample offsets. The native Go engine stays unimplemented ([#10](https://github.com/marcatos/cuearr/issues/10)).
+These are the albums the current tree accepts or rejects. The published release is v0.10.4; behavior listed in the changelog under Unreleased is on `main` and not in that image yet. 16-bit 44.1 kHz stereo is split with shntool. Every other layout uses `flac` sample offsets. The native Go engine stays unimplemented ([#10](https://github.com/marcatos/cuearr/issues/10)).
 
 ## Accepted
 
@@ -9,8 +9,11 @@ These are the albums the current tree accepts or rejects. The published release 
 | One `FILE`, FLAC image, one `.cue` | Split, verify, publish |
 | One `FILE`, WAV, APE, or WavPack image, one `.cue` | 16-bit 44.1 kHz stereo is split by shntool. Every other sample rate or bit depth is split with `flac --skip/--until` using sample offsets: one CUE frame is 1/75 second. Extensible PCM is read directly. More than two channels must be WAVE_FORMAT_EXTENSIBLE. APE and WavPack are decoded to FLAC with ffmpeg first |
 | UTF-8 titles, performers, and album names, including a UTF-8 BOM | Kept in tags and filenames. `/ \ : * ? " < > \|` and control characters become spaces. A sheet that is not UTF-8 is read as Shift-JIS when the bytes are Shift-JIS pairs, and as Windows-1252 otherwise |
+| UTF-16 LE or BE sheet with a byte order mark (EAC and foobar2000 "Unicode" CUE) | Converted to UTF-8, then parsed like any other sheet |
 | One track in a `FILE`, with only `INDEX 01 00:00:00` | The whole image is encoded to one FLAC. shntool is not asked to cut it |
 | `INDEX 00` before the first `INDEX 01` (pregap / HTOA) | Dropped by default: track length starts at `INDEX 01`. Settings **Keep pregap audio as track 0** publishes it as track 0 titled Pregap |
+| `INDEX 00` on track 2 or later (inter-track gap) | Gaps appended: the gap stays at the end of the previous track. Every cut is at `INDEX 01`, with shntool and with sample offsets. Keep pregap does not turn it into a track |
+| `PREGAP`, `POSTGAP`, `INDEX 02`+, `ISRC`, `FLAGS`, `CATALOG` | Ignored. `PREGAP` and `POSTGAP` describe silence that is not in the audio file, so nothing is cut or inserted |
 | `REM DATE` with a four-digit year | Album folder is `Artist - Album (Year)` |
 | No `REM DATE` | Album folder is `Artist - Album` |
 | Album `PERFORMER` set | That name is the artist folder component |
@@ -18,6 +21,7 @@ These are the albums the current tree accepts or rejects. The published release 
 | Album `PERFORMER` empty, track performers differ | Artist component is `Various Artists` |
 | `REM DISCNUMBER` on a single image | One album folder. Track files are `D-NN - Title.flac` |
 | Several `FILE` lines, each a basename in the album folder | Each image is split. Tracks land in the same `Artist - Album (Year)` folder. Disc numbers come from `REM DISCNUMBER`, or from the file order when that tag is absent |
+| Discs in sibling folders (`CD1/`, `CD2/`), one CUE each, with `REM DISCNUMBER` | Each folder is its own job. The first disc publishes `Artist - Album (Year)`. A later disc that would replace a **different** disc still in that folder fails with `album folder already holds another disc of this album`, and the published disc is left alone. Retrying the same job, re-ripping the same disc, or a folder Lidarr already emptied is allowed. Put every disc in one folder with one CUE sheet, or let Lidarr import disc 1 first |
 | A `FILE` basename that contains `..` but no separator (`Live... at X.flac`) | Accepted. The name is one path segment |
 | Windows reserved names (`CON`, `AUX`, `COM1`, …) | A trailing `_` is added so the file can be created |
 
@@ -30,8 +34,16 @@ The published directory is one leaf, `Artist - Album` or `Artist - Album (Year)`
 | A `FILE` name that is a path (`disc1/album.flac`, `../other.flac`, or a name that is only `..`) | Rejected. The audio file must sit next to the CUE sheet. Dots inside a basename are kept |
 | A named `FILE` that is not in the album folder | Rejected before the job is queued |
 | A second `.cue` beside the image | Rejected at detection |
+| A `TRACK` that is not `AUDIO` (`MODE1/2352`, `MODE2/2352`, `CDG`, …): enhanced or mixed-mode CD | Rejected at detection: `cue sheet has a data track; cuearr splits AUDIO tracks only` |
+| UTF-16 without a byte order mark (NUL bytes after decoding) | Rejected at detection with a message to save the sheet as UTF-8 or UTF-16 with BOM |
+| `REM DISCNUMBER` that is not a positive integer | Rejected at detection: `invalid REM DISCNUMBER` |
+| Discs in sibling folders whose disc would replace another published disc | The job fails before the split (see Accepted above) |
 | WAV, APE, or WavPack that ffmpeg cannot decode | The job fails. The Docker image and the LXC script install ffmpeg |
 | No album title, or no artist on the album and no track performer | No `Artist - Album` folder; the job keeps the collision-safe fallback name |
 | Native engine selected | HTTP 400, not implemented |
 
 Names longer than 80 characters are truncated.
+
+## Tests
+
+Each row has an automated test. The classes added for #28 are in `internal/domain/corpus_policy_test.go` (UTF-16 with and without BOM, data tracks, `PREGAP`/`POSTGAP`, inter-track gaps, invalid disc numbers), `internal/app/disccollision_test.go` and `internal/app/disccollision_run_test.go` (sibling disc folders). Earlier rows are covered by `internal/domain/cue_encoding_test.go`, `pregap_test.go`, `cue_test.go`, `album_test.go`, `filename_test.go`, and the end-to-end split tests in `internal/app`.

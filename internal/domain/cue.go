@@ -3,6 +3,7 @@ package domain
 import (
 	"bufio"
 	"bytes"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -27,11 +28,26 @@ type CueTrack struct {
 	Index00, Index01 string
 }
 
+// ErrCueDataTrack rejects sheets with a non-AUDIO track (MODE1/2352, MODE2/2352,
+// CDG, ...). Enhanced and mixed-mode CDs carry data, not PCM, in that range.
+var ErrCueDataTrack = errors.New("cue sheet has a data track; cuearr splits AUDIO tracks only")
+
+// ErrCueNULBytes rejects sheets that still hold NUL bytes after decoding,
+// which is what UTF-16 without a byte order mark looks like.
+var ErrCueNULBytes = errors.New("cue sheet contains NUL bytes (UTF-16 without a byte order mark?); save it as UTF-8 or UTF-16 with BOM")
+
+// ParseCue reads a CUE sheet. Only FILE, TRACK, INDEX 00/01, TITLE, PERFORMER,
+// REM DATE, REM GENRE and REM DISCNUMBER are used. PREGAP, POSTGAP, ISRC,
+// FLAGS, CATALOG, SONGWRITER and INDEX 02+ are ignored: PREGAP and POSTGAP
+// describe silence that is not in the audio file.
 func ParseCue(data []byte) (CueSheet, error) {
 	var sheet CueSheet
 	var cur *CueTrack
 	var pendingDisc int
 	decoded, _ := DecodeCueBytes(data)
+	if bytes.IndexByte(decoded, 0) >= 0 {
+		return CueSheet{}, ErrCueNULBytes
+	}
 
 	sc := bufio.NewScanner(bytes.NewReader(decoded))
 	for sc.Scan() {
@@ -74,6 +90,9 @@ func ParseCue(data []byte) (CueSheet, error) {
 				n, err := strconv.Atoi(fields[1])
 				if err != nil {
 					return CueSheet{}, fmt.Errorf("invalid track number %q", fields[1])
+				}
+				if len(fields) >= 3 && !strings.EqualFold(fields[2], "AUDIO") {
+					return CueSheet{}, fmt.Errorf("%w: track %d is %s", ErrCueDataTrack, n, fields[2])
 				}
 				if len(sheet.Files) == 0 {
 					sheet.Files = append(sheet.Files, CueFile{})

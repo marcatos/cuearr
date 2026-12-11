@@ -54,6 +54,13 @@ func (r JobRunner) RunJob(ctx context.Context, job domain.Job, outDir string, in
 		finished.OutDir = finalOut
 		return r.failJob(ctx, finished, ports.SplitResult{}, err, log)
 	}
+	if sheet, err := r.cueSheet(job.CuePath); err == nil {
+		if err := checkDiscCollision(finalOut, job.ID, sheet); err != nil {
+			finished := running
+			finished.OutDir = finalOut
+			return r.failJob(ctx, finished, ports.SplitResult{}, err, log)
+		}
+	}
 	log.Info("run job preflight passed",
 		"job_id", job.ID,
 		"duration_ms", time.Since(preflightStart).Milliseconds(),

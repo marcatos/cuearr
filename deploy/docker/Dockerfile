@@ -23,4 +23,8 @@ RUN chown -R cuearr:cuearr /etc/cuearr
 USER cuearr
 EXPOSE 8787
 VOLUME ["/data"]
+# The probe is the binary itself (no curl/wget in the slim image). It reads
+# http_addr from the config (or CUEARR_HTTP_ADDR) and GETs /api/v1/health.
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
+    CMD ["/usr/local/bin/cuearr", "healthcheck", "--config", "/etc/cuearr/cuearr.yaml"]
 ENTRYPOINT ["/usr/local/bin/cuearr", "serve", "--config", "/etc/cuearr/cuearr.yaml"]

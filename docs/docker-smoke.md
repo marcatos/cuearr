@@ -44,6 +44,14 @@ Run from the repo root unless noted.
 
    Expected: HTTP **200**, JSON includes `"ok": true`, `"sqlite_ok": true`, and `"shntool_ok": true` inside the image.
 
+   The image also declares a native `HEALTHCHECK`: every 30 s (10 s timeout, 30 s start period, 3 retries) Docker runs `cuearr healthcheck --config /etc/cuearr/cuearr.yaml`. The probe reads `http_addr` (or `CUEARR_HTTP_ADDR`), GETs `/api/v1/health` on loopback, and exits non-zero unless the answer is 200 with `"ok": true`. No curl or wget is installed. Check it with:
+
+   ```bash
+   docker inspect --format '{{.State.Health.Status}}' cuearr   # healthy
+   ```
+
+   The `docker-health` job in `ci.yml` builds the image on every push, runs it as `--user 99:100` with a `nobody:users` appdata directory (the Unraid layout), and waits for `healthy`.
+
 4. **Drop fixture** — synthetic album (no copyrighted audio):
 
    ```bash

@@ -47,6 +47,8 @@ func migrate(db *sql.DB) error {
 		return err
 	}
 	for _, migration := range []string{
+		`ALTER TABLE jobs ADD COLUMN started_at TEXT`,
+		`ALTER TABLE jobs ADD COLUMN finished_at TEXT`,
 		`ALTER TABLE jobs ADD COLUMN attempt_count INTEGER NOT NULL DEFAULT 0`,
 		`ALTER TABLE jobs ADD COLUMN attempt_log TEXT NOT NULL DEFAULT '[]'`,
 		`ALTER TABLE jobs ADD COLUMN import_status TEXT NOT NULL DEFAULT 'none'`,
