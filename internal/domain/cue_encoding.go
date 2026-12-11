@@ -37,20 +37,44 @@ func DecodeCueBytes(data []byte) ([]byte, string) {
 	return data, "unknown"
 }
 
+// looksLikeShiftJIS needs every high byte to form a lead/trail pair and, on
+// top of that, Japanese-looking text: kana in the decoded sheet, or two pairs
+// in a row. Latin-1/Windows-1252 accents such as "ção" (E7 E3) also form
+// valid pairs but stand alone between ASCII letters.
 func looksLikeShiftJIS(data []byte) bool {
-	pairs := 0
+	pairs, run, longest := 0, 0, 0
 	for i := 0; i < len(data); i++ {
 		b := data[i]
 		if b < 0x80 {
+			run = 0
 			continue
 		}
 		if !isShiftJISLead(b) || i+1 >= len(data) || !isShiftJISTrail(data[i+1]) {
 			return false
 		}
 		pairs++
+		run++
+		if run > longest {
+			longest = run
+		}
 		i++
 	}
-	return pairs > 0
+	if pairs == 0 {
+		return false
+	}
+	if longest >= 2 {
+		return true
+	}
+	decoded, err := japanese.ShiftJIS.NewDecoder().Bytes(data)
+	if err != nil {
+		return false
+	}
+	for _, r := range string(decoded) {
+		if (r >= 0x3040 && r <= 0x30FF) || (r >= 0xFF66 && r <= 0xFF9D) {
+			return true
+		}
+	}
+	return false
 }
 
 func isShiftJISLead(b byte) bool {

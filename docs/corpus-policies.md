@@ -44,6 +44,21 @@ The published directory is one leaf, `Artist - Album` or `Artist - Album (Year)`
 
 Names longer than 80 characters are truncated.
 
+## Declared corpus
+
+The rows above are also a declared corpus: [testdata/corpus/manifest.yaml](../testdata/corpus/manifest.yaml) lists 83 synthetic, shareable cases (60 `expect: completed`, 23 `expect: rejected`) covering UTF-8/BOM/UTF-16/Shift-JIS/Windows-1252/Latin-1 sheets, CR/CRLF/mixed line endings, CJK, Hangul, emoji, forbidden and reserved names, `REM DATE`/`GENRE`/`DISCNUMBER`, pregap drop/keep on the shntool and sample-offset paths, inter-track gaps, `PREGAP`/`POSTGAP`/`INDEX 02`, 16/24-bit WAV at 44.1 to 192 kHz, mono and 5.1, FLAC and WavPack images, single-track, 99-track and multi-`FILE` sheets, sibling disc folders, data tracks, path traversal, missing or undecodable images and malformed sheets. Every image is generated silence; no copyrighted audio.
+
+Each case declares `expect` and, for completed cases, the track count, album folder, file names and some tags. The runner ([internal/corpus/corpus_test.go](../internal/corpus/corpus_test.go)) feeds every case through `app.ScanDir` on a real SQLite store and `JobRunner.RunJob` with the production adapters (shntool, flac sample splitter, ffmpeg, metaflac, file-safety preflight):
+
+```bash
+sudo apt-get install -y shntool flac ffmpeg wavpack
+CUEARR_CORPUS_REPORT=docs/corpus-report.md go test -tags corpus -count=1 -v ./internal/corpus
+```
+
+The CI job `corpus` writes the pass-rate table to the job summary and fails on any false `completed` (a declared rejection that completed), on a pass rate under 95% for `expect: completed` cases, or when the committed [corpus report](corpus-report.md) is stale. `go test ./...` without the tag still validates the manifest (at least 50 cases, unique ids, one expectation each). APE has no case: there is no free encoder on the CI image; it uses the same ffmpeg decode path as WavPack.
+
+Every reproducible bug report adds a case. The first run found three: CR-only sheets were not parsed, Latin-1 accents such as `ção` were misread as Shift-JIS, and a 16-bit 44.1 kHz image with an HTOA pregap failed under the default drop mode because shntool wrote an extra pregap file. All three are fixed.
+
 ## Tests
 
 Each row has an automated test. The classes added for #28 are in `internal/domain/corpus_policy_test.go` (UTF-16 with and without BOM, data tracks, `PREGAP`/`POSTGAP`, inter-track gaps, invalid disc numbers), `internal/app/disccollision_test.go` and `internal/app/disccollision_run_test.go` (sibling disc folders). Earlier rows are covered by `internal/domain/cue_encoding_test.go`, `pregap_test.go`, `cue_test.go`, `album_test.go`, `filename_test.go`, and the end-to-end split tests in `internal/app`.

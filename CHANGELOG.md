@@ -5,6 +5,21 @@ All notable changes to Cuearr are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Added
+- Declared corpus of 83 synthetic cases (`testdata/corpus/manifest.yaml`) run through the real pipeline by the CI job `corpus`, with a pass-rate report in the job summary and `docs/corpus-report.md`; the job fails on any false completed or a completed pass rate under 95% (#40).
+- `govulncheck` in CI, SBOM + SLSA provenance (`mode=max`) and GitHub artifact attestations on release images and binaries, Dependabot for Go modules, Actions and Docker bases (#41).
+
+### Changed
+- Go 1.27.5 from `go.mod` for CI, release and the image; `golang` and `debian:trixie-slim` bases pinned by digest (#41).
+- Upgraded go-oidc v3.22.0 and go-jose v4.1.9 (fixes GO-2026-6813, GO-2026-6812, GO-2026-6810, GO-2026-4945), x/crypto, x/oauth2, x/sys, x/text.
+
+### Fixed
+- CUE sheets with classic Mac CR-only line endings are parsed (#40).
+- Latin-1/Windows-1252 sheets with an accent pair such as "ção" are no longer decoded as Shift-JIS (#40).
+- A 16-bit 44.1 kHz image with audio before track 1 INDEX 01 no longer fails under the default pregap drop: shntool's extra pregap file is discarded (#40).
+
 ## [Unreleased]
 
 ## [0.10.4] - 2026-12-11

@@ -48,6 +48,9 @@ func ParseCue(data []byte) (CueSheet, error) {
 	if bytes.IndexByte(decoded, 0) >= 0 {
 		return CueSheet{}, ErrCueNULBytes
 	}
+	// Classic Mac sheets end lines with a lone CR; bufio.Scanner splits on LF only.
+	decoded = bytes.ReplaceAll(decoded, []byte("\r\n"), []byte("\n"))
+	decoded = bytes.ReplaceAll(decoded, []byte("\r"), []byte("\n"))
 
 	sc := bufio.NewScanner(bytes.NewReader(decoded))
 	for sc.Scan() {

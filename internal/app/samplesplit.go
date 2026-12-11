@@ -37,6 +37,10 @@ func (r JobRunner) cutImage(
 		if err != nil {
 			return result, err
 		}
+		result.OutputFiles, err = dropLeadingPregapOutput(result.OutputFiles, group)
+		if err != nil {
+			return result, err
+		}
 		info, err = r.inspectSource(ctx, source)
 		if err != nil {
 			return result, fmt.Errorf("inspect source image %q: %w", source, err)
@@ -180,4 +184,22 @@ func (r JobRunner) sourceLayout(ctx context.Context, path string) (ports.FLACInf
 		return ports.FLACInfo{}, fmt.Errorf("audio inspector is unavailable")
 	}
 	return r.Inspector.Inspect(ctx, path)
+}
+
+// dropLeadingPregapOutput removes the extra first file shntool writes for the
+// audio before track 1 INDEX 01 (HTOA / pregap) when that audio is dropped.
+// With keep, the sheet already starts with a track 0 at 00:00:00 and shntool
+// writes no extra file.
+func dropLeadingPregapOutput(files []string, group domain.CueSheet) ([]string, error) {
+	if len(group.Tracks) == 0 || len(files) != len(group.Tracks)+1 {
+		return files, nil
+	}
+	first := strings.TrimSpace(group.Tracks[0].Index01)
+	if first == "" || first == "00:00:00" {
+		return files, nil
+	}
+	if err := os.Remove(files[0]); err != nil {
+		return files, fmt.Errorf("remove dropped pregap output: %w", err)
+	}
+	return files[1:], nil
 }

@@ -1,5 +1,7 @@
 # Compatibility matrix (verified only)
 
+**Corpus result:** the declared corpus ([manifest](../testdata/corpus/manifest.yaml), [policies](corpus-policies.md#declared-corpus)) is run by the CI job `corpus`; its latest pass rate is in [corpus-report.md](corpus-report.md). Those case-level results replace hand-written format claims.
+
 Rows are included only when backed by automated tests or the documented Docker smoke workflow in this repo. **No live Lidarr or Plex runs** are claimed here unless noted.
 
 | Scenario | Input | Engine / trigger | Verification | Evidence |

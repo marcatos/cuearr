@@ -1,0 +1,2135 @@
+# Declared cuearr corpus (issue #40). Synthetic and shareable: every image is
+# generated silence (internal/corpus.WriteFolder), no copyrighted audio.
+# Run: go test -tags corpus ./internal/corpus   (see docs/corpus-policies.md)
+# Every reproducible bug report adds a case here.
+version: 1
+cases:
+  - id: "enc-utf8"
+    category: "encoding"
+    note: "Plain UTF-8 sheet"
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    tags:
+      "01 - Track One.flac":
+        TITLE: "Track One"
+        ARTIST: "Cuearr Test"
+        ALBUM: "Corpus Album"
+        TRACKNUMBER: "1"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "enc-utf8-bom"
+    category: "encoding"
+    note: "UTF-8 with BOM and accents"
+    encoding: "utf-8-bom"
+    expect: "completed"
+    tracks: 2
+    album_dir: "Björk Guðmundsdóttir - Café Ñandú"
+    files:
+      - "01 - Àrvore.flac"
+      - "02 - Ça va.flac"
+    tags:
+      "02 - Ça va.flac":
+        TITLE: "Ça va"
+        ARTIST: "Björk Guðmundsdóttir"
+    cue: |
+      PERFORMER "Björk Guðmundsdóttir"
+      TITLE "Café Ñandú"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Àrvore"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Ça va"
+          INDEX 01 00:03:00
+
+  - id: "enc-utf16le-bom"
+    category: "encoding"
+    note: "EAC/foobar2000 Unicode sheet, UTF-16 LE with BOM"
+    encoding: "utf-16le-bom"
+    expect: "completed"
+    tracks: 2
+    album_dir: "Sigur Rós - Ágætis byrjun"
+    files:
+      - "01 - Svefn-g-englar.flac"
+      - "02 - Starálfur.flac"
+    cue: |
+      PERFORMER "Sigur Rós"
+      TITLE "Ágætis byrjun"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Svefn-g-englar"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Starálfur"
+          INDEX 01 00:03:00
+
+  - id: "enc-utf16be-bom"
+    category: "encoding"
+    note: "UTF-16 BE with BOM"
+    encoding: "utf-16be-bom"
+    expect: "completed"
+    tracks: 2
+    album_dir: "Mötley Crüe - Dr. Feelgood"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      PERFORMER "Mötley Crüe"
+      TITLE "Dr. Feelgood"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "enc-utf16le-nobom"
+    category: "encoding"
+    note: "UTF-16 without BOM keeps NUL bytes"
+    encoding: "utf-16le-nobom"
+    expect: "rejected"
+    error: "NUL bytes"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "enc-shift-jis"
+    category: "encoding"
+    note: "Japanese sheet saved as Shift-JIS"
+    encoding: "shift-jis"
+    expect: "completed"
+    tracks: 2
+    album_dir: "宇多田ヒカル - 初恋"
+    files:
+      - "01 - 誓い.flac"
+      - "02 - 残り香.flac"
+    tags:
+      "01 - 誓い.flac":
+        TITLE: "誓い"
+        ARTIST: "宇多田ヒカル"
+        ALBUM: "初恋"
+    cue: |
+      PERFORMER "宇多田ヒカル"
+      TITLE "初恋"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "誓い"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "残り香"
+          INDEX 01 00:03:00
+
+  - id: "enc-windows-1252"
+    category: "encoding"
+    note: "Western sheet saved as Windows-1252"
+    encoding: "windows-1252"
+    expect: "completed"
+    tracks: 2
+    album_dir: "Motörhead - Überkill – Live"
+    files:
+      - "01 - Déjà vu.flac"
+      - "02 - Señorita.flac"
+    tags:
+      "01 - Déjà vu.flac":
+        TITLE: "Déjà vu"
+        ARTIST: "Motörhead"
+    cue: |
+      PERFORMER "Motörhead"
+      TITLE "Überkill – Live"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Déjà vu"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Señorita"
+          INDEX 01 00:03:00
+
+  - id: "enc-iso-8859-1"
+    category: "encoding"
+    note: "Latin-1 bytes are read as Windows-1252"
+    encoding: "iso-8859-1"
+    expect: "completed"
+    tracks: 2
+    album_dir: "Gilberto Gil - Expresso 2222"
+    files:
+      - "01 - Canção.flac"
+      - "02 - Oração.flac"
+    cue: |
+      PERFORMER "Gilberto Gil"
+      TITLE "Expresso 2222"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Canção"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Oração"
+          INDEX 01 00:03:00
+
+  - id: "nl-crlf"
+    category: "encoding"
+    note: "Windows CRLF line endings"
+    newline: "crlf"
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "nl-cr"
+    category: "encoding"
+    note: "Classic Mac CR-only line endings"
+    newline: "cr"
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "nl-mixed"
+    category: "encoding"
+    note: "Mixed CRLF and LF lines"
+    newline: "mixed"
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "nl-utf16-crlf"
+    category: "encoding"
+    note: "UTF-16 LE BOM with CRLF"
+    encoding: "utf-16le-bom"
+    newline: "crlf"
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "text-cjk-utf8"
+    category: "names"
+    note: "CJK titles in UTF-8"
+    expect: "completed"
+    tracks: 2
+    album_dir: "周杰伦 - 范特西"
+    files:
+      - "01 - 爱在西元前.flac"
+      - "02 - 双截棍.flac"
+    cue: |
+      PERFORMER "周杰伦"
+      TITLE "范特西"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "爱在西元前"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "双截棍"
+          INDEX 01 00:03:00
+
+  - id: "text-korean"
+    category: "names"
+    note: "Hangul titles"
+    expect: "completed"
+    tracks: 2
+    album_dir: "아이유 - 꽃갈피"
+    files:
+      - "01 - 나의 옛날이야기.flac"
+      - "02 - 꽃.flac"
+    cue: |
+      PERFORMER "아이유"
+      TITLE "꽃갈피"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "나의 옛날이야기"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "꽃"
+          INDEX 01 00:03:00
+
+  - id: "text-emoji"
+    category: "names"
+    note: "Emoji in titles and artist"
+    expect: "completed"
+    tracks: 2
+    album_dir: "Emoji Band 🎸 - Party 🎉"
+    files:
+      - "01 - Fire 🔥.flac"
+      - "02 - Moon 🌙.flac"
+    cue: |
+      PERFORMER "Emoji Band 🎸"
+      TITLE "Party 🎉"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Fire 🔥"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Moon 🌙"
+          INDEX 01 00:03:00
+
+  - id: "text-forbidden-chars"
+    category: "names"
+    note: "Path and Windows-forbidden characters become spaces"
+    expect: "completed"
+    tracks: 2
+    album_dir: "AC DC - Live At River Plate"
+    files:
+      - "01 - T.N.T. Live.flac"
+      - "02 - What Ever Else.flac"
+    cue: |
+      PERFORMER "AC/DC"
+      TITLE "Live: At River Plate?"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "T.N.T. <Live>"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "What*Ever|\\Else"
+          INDEX 01 00:03:00
+
+  - id: "text-long-title"
+    category: "names"
+    note: "Titles over 80 characters are truncated"
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01 - AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA BBBBBBBBBBBBBBBBBBBBBBBBBBBBB.flac"
+      - "02 - Short.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Short"
+          INDEX 01 00:03:00
+
+  - id: "text-reserved-names"
+    category: "names"
+    note: "Windows reserved names get a trailing underscore"
+    expect: "completed"
+    tracks: 2
+    album_dir: "AUX_ - CON_"
+    files:
+      - "01 - NUL_.flac"
+      - "02 - COM1_.flac"
+    cue: |
+      PERFORMER "AUX"
+      TITLE "CON"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "NUL"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "COM1"
+          INDEX 01 00:03:00
+
+  - id: "text-leading-dots"
+    category: "names"
+    note: "Leading/trailing dots and spaces are trimmed"
+    expect: "completed"
+    tracks: 2
+    album_dir: "And You Will Know Us - Source Tags & Codes"
+    files:
+      - "01 - Invocation.flac"
+      - "02 - It Was There That I Saw You.flac"
+    cue: |
+      PERFORMER "...And You Will Know Us"
+      TITLE "Source Tags & Codes..."
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "  Invocation  "
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "It Was There That I Saw You."
+          INDEX 01 00:03:00
+
+  - id: "text-untitled-tracks"
+    category: "names"
+    note: "Tracks without TITLE use the number only"
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01.flac"
+      - "02.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          INDEX 01 00:03:00
+
+  - id: "file-unquoted"
+    category: "names"
+    note: "Unquoted FILE name"
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE album.flac WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "file-spaces-parens"
+    category: "names"
+    note: "Quoted FILE with spaces and parentheses"
+    audio:
+      - {name: "My Album (Live) [2004].flac", format: "flac"}
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "My Album (Live) [2004].flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "file-dots-in-name"
+    category: "names"
+    note: "Dots inside one path segment are accepted"
+    audio:
+      - {name: "Live... at the Pub.flac", format: "flac"}
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "Live... at the Pub.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "file-accented-name"
+    category: "names"
+    note: "Accented image file name"
+    audio:
+      - {name: "Café Tacvba – Ré.flac", format: "flac"}
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "Café Tacvba – Ré.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "file-uppercase-ext"
+    category: "names"
+    note: "Upper-case .FLAC extension and .CUE"
+    cue_name: "ALBUM.CUE"
+    audio:
+      - {name: "ALBUM.FLAC", format: "flac"}
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "ALBUM.FLAC" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "meta-rem-date-year"
+    category: "metadata"
+    note: "REM DATE year goes into the folder"
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album (2001)"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    tags:
+      "01 - Track One.flac":
+        DATE: "2001"
+    cue: |
+      REM DATE 2001
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "meta-rem-date-full"
+    category: "metadata"
+    note: "REM DATE with a full date uses the year"
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album (1997)"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      REM DATE "1997-05-21"
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "meta-rem-date-invalid"
+    category: "metadata"
+    note: "Non-numeric REM DATE is ignored"
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      REM DATE unknown
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "meta-rem-misc"
+    category: "metadata"
+    note: "REM GENRE, COMMENT, DISCID are read or ignored"
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      REM GENRE "Progressive Rock"
+      REM DISCID 860B640B
+      REM COMMENT "ExactAudioCopy v1.6"
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "meta-cdtext-ignored"
+    category: "metadata"
+    note: "CATALOG, ISRC, FLAGS, SONGWRITER are ignored"
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      CATALOG 0724384260521
+      PERFORMER "Cuearr Test"
+      SONGWRITER "Someone"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          FLAGS DCP PRE
+          ISRC GBAYE0000351
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          SONGWRITER "Other"
+          INDEX 01 00:03:00
+
+  - id: "meta-various-artists"
+    category: "metadata"
+    note: "No album PERFORMER and differing track performers"
+    expect: "completed"
+    tracks: 2
+    album_dir: "Various Artists - Compilation"
+    files:
+      - "01 - Song A.flac"
+      - "02 - Song B.flac"
+    tags:
+      "02 - Song B.flac":
+        ARTIST: "Artist B"
+    cue: |
+      TITLE "Compilation"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Song A"
+          PERFORMER "Artist A"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Song B"
+          PERFORMER "Artist B"
+          INDEX 01 00:03:00
+
+  - id: "meta-shared-track-performer"
+    category: "metadata"
+    note: "No album PERFORMER, every track shares one"
+    expect: "completed"
+    tracks: 2
+    album_dir: "Only Artist - Solo"
+    files:
+      - "01 - Song A.flac"
+      - "02 - Song B.flac"
+    cue: |
+      TITLE "Solo"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Song A"
+          PERFORMER "Only Artist"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Song B"
+          PERFORMER "only artist"
+          INDEX 01 00:03:00
+
+  - id: "meta-no-album-title"
+    category: "metadata"
+    note: "No album TITLE keeps the collision-safe fallback folder"
+    expect: "completed"
+    tracks: 2
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "meta-discnumber-single"
+    category: "metadata"
+    note: "REM DISCNUMBER on one image prefixes the disc"
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "2-01 - Track One.flac"
+      - "2-02 - Track Two.flac"
+    cue: |
+      REM DISCNUMBER 2
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "meta-discnumber-quoted"
+    category: "metadata"
+    note: "Quoted REM DISCNUMBER"
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "1-01 - Track One.flac"
+      - "1-02 - Track Two.flac"
+    cue: |
+      REM DISCNUMBER "1"
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "meta-discnumber-zero"
+    category: "metadata"
+    note: "REM DISCNUMBER 0 is not a positive integer"
+    expect: "rejected"
+    error: "invalid REM DISCNUMBER"
+    cue: |
+      REM DISCNUMBER 0
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "meta-discnumber-text"
+    category: "metadata"
+    note: "REM DISCNUMBER that is not a number"
+    expect: "rejected"
+    error: "invalid REM DISCNUMBER"
+    cue: |
+      REM DISCNUMBER one
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "meta-discnumber-empty"
+    category: "metadata"
+    note: "REM DISCNUMBER without a value"
+    expect: "rejected"
+    error: "invalid REM DISCNUMBER"
+    cue: |
+      REM DISCNUMBER
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "pregap-drop"
+    category: "pregap"
+    note: "HTOA INDEX 00 is dropped by default"
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 00 00:00:00
+          INDEX 01 00:02:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:04:00
+
+  - id: "pregap-keep"
+    category: "pregap"
+    note: "Keep pregap publishes track 0"
+    pregap: "keep"
+    expect: "completed"
+    tracks: 3
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "00 - Pregap.flac"
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 00 00:00:00
+          INDEX 01 00:02:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:04:00
+
+  - id: "pregap-keep-no-gap"
+    category: "pregap"
+    note: "Keep pregap with INDEX 01 at 00:00:00 adds nothing"
+    pregap: "keep"
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "pregap-drop-hires"
+    category: "pregap"
+    note: "Pregap drop on a 24-bit/96 kHz image (sample offsets)"
+    audio:
+      - {name: "album.wav", format: "wav-ext", rate: 96000, bits: 24}
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.wav" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 00 00:00:00
+          INDEX 01 00:02:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:04:00
+
+  - id: "pregap-keep-hires"
+    category: "pregap"
+    note: "Pregap keep on a 24-bit/96 kHz image"
+    pregap: "keep"
+    audio:
+      - {name: "album.wav", format: "wav-ext", rate: 96000, bits: 24}
+    expect: "completed"
+    tracks: 3
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "00 - Pregap.flac"
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.wav" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 00 00:00:00
+          INDEX 01 00:02:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:04:00
+
+  - id: "gap-intertrack"
+    category: "pregap"
+    note: "INDEX 00 on track 2 stays at the end of track 1"
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 00 00:02:50
+          INDEX 01 00:03:00
+
+  - id: "gap-intertrack-keep"
+    category: "pregap"
+    note: "Keep pregap does not turn an inter-track gap into a track"
+    pregap: "keep"
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 00 00:02:50
+          INDEX 01 00:03:00
+
+  - id: "pregap-postgap-directives"
+    category: "pregap"
+    note: "PREGAP/POSTGAP describe silence not in the file"
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          PREGAP 00:02:00
+          INDEX 01 00:00:00
+          POSTGAP 00:01:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "index-02-ignored"
+    category: "pregap"
+    note: "INDEX 02 and later are ignored"
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+          INDEX 02 00:01:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+          INDEX 02 00:04:00
+
+  - id: "fmt-wav-cd"
+    category: "formats"
+    note: "16-bit/44.1 kHz WAV image (shntool)"
+    audio:
+      - {name: "album.wav", format: "wav"}
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.wav" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "fmt-wav-16-48"
+    category: "formats"
+    note: "16-bit/48 kHz WAV (sample offsets)"
+    audio:
+      - {name: "album.wav", format: "wav", rate: 48000}
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.wav" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "fmt-wav-24-96"
+    category: "formats"
+    note: "24-bit/96 kHz extensible WAV"
+    audio:
+      - {name: "album.wav", format: "wav-ext", rate: 96000, bits: 24}
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.wav" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "fmt-wav-24-192"
+    category: "formats"
+    note: "24-bit/192 kHz extensible WAV"
+    audio:
+      - {name: "album.wav", format: "wav-ext", rate: 192000, bits: 24, seconds: 6}
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.wav" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "fmt-wav-mono"
+    category: "formats"
+    note: "Mono 16-bit/44.1 kHz WAV"
+    audio:
+      - {name: "album.wav", format: "wav", channels: 1}
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.wav" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "fmt-wav-6ch"
+    category: "formats"
+    note: "5.1 16-bit/48 kHz extensible WAV"
+    audio:
+      - {name: "album.wav", format: "wav-ext", rate: 48000, channels: 6}
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.wav" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "fmt-flac-24-96"
+    category: "formats"
+    note: "24-bit/96 kHz FLAC image"
+    audio:
+      - {name: "album.flac", format: "flac", rate: 96000, bits: 24}
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "fmt-flac-16-48"
+    category: "formats"
+    note: "16-bit/48 kHz FLAC image"
+    audio:
+      - {name: "album.flac", format: "flac", rate: 48000}
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "fmt-wavpack"
+    category: "formats"
+    note: "WavPack image decoded with ffmpeg first"
+    audio:
+      - {name: "album.wv", format: "wv"}
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.wv" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "fmt-wav-file-type-binary"
+    category: "formats"
+    note: "FILE type BINARY on a WAV image"
+    audio:
+      - {name: "album.wav", format: "wav"}
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.wav" BINARY
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "layout-single-track"
+    category: "layout"
+    note: "One track, INDEX 01 only: encoded whole"
+    expect: "completed"
+    tracks: 1
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "01 - Only Track.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Only Track"
+          INDEX 01 00:00:00
+
+  - id: "layout-99-tracks"
+    category: "layout"
+    note: "Maximum Red Book track count, one second each"
+    audio:
+      - {name: "album.wav", format: "wav", rate: 8000, channels: 1, seconds: 100}
+    expect: "completed"
+    tracks: 99
+    album_dir: "Cuearr Test - Ninety Nine"
+    files:
+      - "01 - Track 01.flac"
+      - "02 - Track 02.flac"
+      - "03 - Track 03.flac"
+      - "04 - Track 04.flac"
+      - "05 - Track 05.flac"
+      - "06 - Track 06.flac"
+      - "07 - Track 07.flac"
+      - "08 - Track 08.flac"
+      - "09 - Track 09.flac"
+      - "10 - Track 10.flac"
+      - "11 - Track 11.flac"
+      - "12 - Track 12.flac"
+      - "13 - Track 13.flac"
+      - "14 - Track 14.flac"
+      - "15 - Track 15.flac"
+      - "16 - Track 16.flac"
+      - "17 - Track 17.flac"
+      - "18 - Track 18.flac"
+      - "19 - Track 19.flac"
+      - "20 - Track 20.flac"
+      - "21 - Track 21.flac"
+      - "22 - Track 22.flac"
+      - "23 - Track 23.flac"
+      - "24 - Track 24.flac"
+      - "25 - Track 25.flac"
+      - "26 - Track 26.flac"
+      - "27 - Track 27.flac"
+      - "28 - Track 28.flac"
+      - "29 - Track 29.flac"
+      - "30 - Track 30.flac"
+      - "31 - Track 31.flac"
+      - "32 - Track 32.flac"
+      - "33 - Track 33.flac"
+      - "34 - Track 34.flac"
+      - "35 - Track 35.flac"
+      - "36 - Track 36.flac"
+      - "37 - Track 37.flac"
+      - "38 - Track 38.flac"
+      - "39 - Track 39.flac"
+      - "40 - Track 40.flac"
+      - "41 - Track 41.flac"
+      - "42 - Track 42.flac"
+      - "43 - Track 43.flac"
+      - "44 - Track 44.flac"
+      - "45 - Track 45.flac"
+      - "46 - Track 46.flac"
+      - "47 - Track 47.flac"
+      - "48 - Track 48.flac"
+      - "49 - Track 49.flac"
+      - "50 - Track 50.flac"
+      - "51 - Track 51.flac"
+      - "52 - Track 52.flac"
+      - "53 - Track 53.flac"
+      - "54 - Track 54.flac"
+      - "55 - Track 55.flac"
+      - "56 - Track 56.flac"
+      - "57 - Track 57.flac"
+      - "58 - Track 58.flac"
+      - "59 - Track 59.flac"
+      - "60 - Track 60.flac"
+      - "61 - Track 61.flac"
+      - "62 - Track 62.flac"
+      - "63 - Track 63.flac"
+      - "64 - Track 64.flac"
+      - "65 - Track 65.flac"
+      - "66 - Track 66.flac"
+      - "67 - Track 67.flac"
+      - "68 - Track 68.flac"
+      - "69 - Track 69.flac"
+      - "70 - Track 70.flac"
+      - "71 - Track 71.flac"
+      - "72 - Track 72.flac"
+      - "73 - Track 73.flac"
+      - "74 - Track 74.flac"
+      - "75 - Track 75.flac"
+      - "76 - Track 76.flac"
+      - "77 - Track 77.flac"
+      - "78 - Track 78.flac"
+      - "79 - Track 79.flac"
+      - "80 - Track 80.flac"
+      - "81 - Track 81.flac"
+      - "82 - Track 82.flac"
+      - "83 - Track 83.flac"
+      - "84 - Track 84.flac"
+      - "85 - Track 85.flac"
+      - "86 - Track 86.flac"
+      - "87 - Track 87.flac"
+      - "88 - Track 88.flac"
+      - "89 - Track 89.flac"
+      - "90 - Track 90.flac"
+      - "91 - Track 91.flac"
+      - "92 - Track 92.flac"
+      - "93 - Track 93.flac"
+      - "94 - Track 94.flac"
+      - "95 - Track 95.flac"
+      - "96 - Track 96.flac"
+      - "97 - Track 97.flac"
+      - "98 - Track 98.flac"
+      - "99 - Track 99.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Ninety Nine"
+      FILE "album.wav" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track 01"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track 02"
+          INDEX 01 00:01:00
+        TRACK 03 AUDIO
+          TITLE "Track 03"
+          INDEX 01 00:02:00
+        TRACK 04 AUDIO
+          TITLE "Track 04"
+          INDEX 01 00:03:00
+        TRACK 05 AUDIO
+          TITLE "Track 05"
+          INDEX 01 00:04:00
+        TRACK 06 AUDIO
+          TITLE "Track 06"
+          INDEX 01 00:05:00
+        TRACK 07 AUDIO
+          TITLE "Track 07"
+          INDEX 01 00:06:00
+        TRACK 08 AUDIO
+          TITLE "Track 08"
+          INDEX 01 00:07:00
+        TRACK 09 AUDIO
+          TITLE "Track 09"
+          INDEX 01 00:08:00
+        TRACK 10 AUDIO
+          TITLE "Track 10"
+          INDEX 01 00:09:00
+        TRACK 11 AUDIO
+          TITLE "Track 11"
+          INDEX 01 00:10:00
+        TRACK 12 AUDIO
+          TITLE "Track 12"
+          INDEX 01 00:11:00
+        TRACK 13 AUDIO
+          TITLE "Track 13"
+          INDEX 01 00:12:00
+        TRACK 14 AUDIO
+          TITLE "Track 14"
+          INDEX 01 00:13:00
+        TRACK 15 AUDIO
+          TITLE "Track 15"
+          INDEX 01 00:14:00
+        TRACK 16 AUDIO
+          TITLE "Track 16"
+          INDEX 01 00:15:00
+        TRACK 17 AUDIO
+          TITLE "Track 17"
+          INDEX 01 00:16:00
+        TRACK 18 AUDIO
+          TITLE "Track 18"
+          INDEX 01 00:17:00
+        TRACK 19 AUDIO
+          TITLE "Track 19"
+          INDEX 01 00:18:00
+        TRACK 20 AUDIO
+          TITLE "Track 20"
+          INDEX 01 00:19:00
+        TRACK 21 AUDIO
+          TITLE "Track 21"
+          INDEX 01 00:20:00
+        TRACK 22 AUDIO
+          TITLE "Track 22"
+          INDEX 01 00:21:00
+        TRACK 23 AUDIO
+          TITLE "Track 23"
+          INDEX 01 00:22:00
+        TRACK 24 AUDIO
+          TITLE "Track 24"
+          INDEX 01 00:23:00
+        TRACK 25 AUDIO
+          TITLE "Track 25"
+          INDEX 01 00:24:00
+        TRACK 26 AUDIO
+          TITLE "Track 26"
+          INDEX 01 00:25:00
+        TRACK 27 AUDIO
+          TITLE "Track 27"
+          INDEX 01 00:26:00
+        TRACK 28 AUDIO
+          TITLE "Track 28"
+          INDEX 01 00:27:00
+        TRACK 29 AUDIO
+          TITLE "Track 29"
+          INDEX 01 00:28:00
+        TRACK 30 AUDIO
+          TITLE "Track 30"
+          INDEX 01 00:29:00
+        TRACK 31 AUDIO
+          TITLE "Track 31"
+          INDEX 01 00:30:00
+        TRACK 32 AUDIO
+          TITLE "Track 32"
+          INDEX 01 00:31:00
+        TRACK 33 AUDIO
+          TITLE "Track 33"
+          INDEX 01 00:32:00
+        TRACK 34 AUDIO
+          TITLE "Track 34"
+          INDEX 01 00:33:00
+        TRACK 35 AUDIO
+          TITLE "Track 35"
+          INDEX 01 00:34:00
+        TRACK 36 AUDIO
+          TITLE "Track 36"
+          INDEX 01 00:35:00
+        TRACK 37 AUDIO
+          TITLE "Track 37"
+          INDEX 01 00:36:00
+        TRACK 38 AUDIO
+          TITLE "Track 38"
+          INDEX 01 00:37:00
+        TRACK 39 AUDIO
+          TITLE "Track 39"
+          INDEX 01 00:38:00
+        TRACK 40 AUDIO
+          TITLE "Track 40"
+          INDEX 01 00:39:00
+        TRACK 41 AUDIO
+          TITLE "Track 41"
+          INDEX 01 00:40:00
+        TRACK 42 AUDIO
+          TITLE "Track 42"
+          INDEX 01 00:41:00
+        TRACK 43 AUDIO
+          TITLE "Track 43"
+          INDEX 01 00:42:00
+        TRACK 44 AUDIO
+          TITLE "Track 44"
+          INDEX 01 00:43:00
+        TRACK 45 AUDIO
+          TITLE "Track 45"
+          INDEX 01 00:44:00
+        TRACK 46 AUDIO
+          TITLE "Track 46"
+          INDEX 01 00:45:00
+        TRACK 47 AUDIO
+          TITLE "Track 47"
+          INDEX 01 00:46:00
+        TRACK 48 AUDIO
+          TITLE "Track 48"
+          INDEX 01 00:47:00
+        TRACK 49 AUDIO
+          TITLE "Track 49"
+          INDEX 01 00:48:00
+        TRACK 50 AUDIO
+          TITLE "Track 50"
+          INDEX 01 00:49:00
+        TRACK 51 AUDIO
+          TITLE "Track 51"
+          INDEX 01 00:50:00
+        TRACK 52 AUDIO
+          TITLE "Track 52"
+          INDEX 01 00:51:00
+        TRACK 53 AUDIO
+          TITLE "Track 53"
+          INDEX 01 00:52:00
+        TRACK 54 AUDIO
+          TITLE "Track 54"
+          INDEX 01 00:53:00
+        TRACK 55 AUDIO
+          TITLE "Track 55"
+          INDEX 01 00:54:00
+        TRACK 56 AUDIO
+          TITLE "Track 56"
+          INDEX 01 00:55:00
+        TRACK 57 AUDIO
+          TITLE "Track 57"
+          INDEX 01 00:56:00
+        TRACK 58 AUDIO
+          TITLE "Track 58"
+          INDEX 01 00:57:00
+        TRACK 59 AUDIO
+          TITLE "Track 59"
+          INDEX 01 00:58:00
+        TRACK 60 AUDIO
+          TITLE "Track 60"
+          INDEX 01 00:59:00
+        TRACK 61 AUDIO
+          TITLE "Track 61"
+          INDEX 01 01:00:00
+        TRACK 62 AUDIO
+          TITLE "Track 62"
+          INDEX 01 01:01:00
+        TRACK 63 AUDIO
+          TITLE "Track 63"
+          INDEX 01 01:02:00
+        TRACK 64 AUDIO
+          TITLE "Track 64"
+          INDEX 01 01:03:00
+        TRACK 65 AUDIO
+          TITLE "Track 65"
+          INDEX 01 01:04:00
+        TRACK 66 AUDIO
+          TITLE "Track 66"
+          INDEX 01 01:05:00
+        TRACK 67 AUDIO
+          TITLE "Track 67"
+          INDEX 01 01:06:00
+        TRACK 68 AUDIO
+          TITLE "Track 68"
+          INDEX 01 01:07:00
+        TRACK 69 AUDIO
+          TITLE "Track 69"
+          INDEX 01 01:08:00
+        TRACK 70 AUDIO
+          TITLE "Track 70"
+          INDEX 01 01:09:00
+        TRACK 71 AUDIO
+          TITLE "Track 71"
+          INDEX 01 01:10:00
+        TRACK 72 AUDIO
+          TITLE "Track 72"
+          INDEX 01 01:11:00
+        TRACK 73 AUDIO
+          TITLE "Track 73"
+          INDEX 01 01:12:00
+        TRACK 74 AUDIO
+          TITLE "Track 74"
+          INDEX 01 01:13:00
+        TRACK 75 AUDIO
+          TITLE "Track 75"
+          INDEX 01 01:14:00
+        TRACK 76 AUDIO
+          TITLE "Track 76"
+          INDEX 01 01:15:00
+        TRACK 77 AUDIO
+          TITLE "Track 77"
+          INDEX 01 01:16:00
+        TRACK 78 AUDIO
+          TITLE "Track 78"
+          INDEX 01 01:17:00
+        TRACK 79 AUDIO
+          TITLE "Track 79"
+          INDEX 01 01:18:00
+        TRACK 80 AUDIO
+          TITLE "Track 80"
+          INDEX 01 01:19:00
+        TRACK 81 AUDIO
+          TITLE "Track 81"
+          INDEX 01 01:20:00
+        TRACK 82 AUDIO
+          TITLE "Track 82"
+          INDEX 01 01:21:00
+        TRACK 83 AUDIO
+          TITLE "Track 83"
+          INDEX 01 01:22:00
+        TRACK 84 AUDIO
+          TITLE "Track 84"
+          INDEX 01 01:23:00
+        TRACK 85 AUDIO
+          TITLE "Track 85"
+          INDEX 01 01:24:00
+        TRACK 86 AUDIO
+          TITLE "Track 86"
+          INDEX 01 01:25:00
+        TRACK 87 AUDIO
+          TITLE "Track 87"
+          INDEX 01 01:26:00
+        TRACK 88 AUDIO
+          TITLE "Track 88"
+          INDEX 01 01:27:00
+        TRACK 89 AUDIO
+          TITLE "Track 89"
+          INDEX 01 01:28:00
+        TRACK 90 AUDIO
+          TITLE "Track 90"
+          INDEX 01 01:29:00
+        TRACK 91 AUDIO
+          TITLE "Track 91"
+          INDEX 01 01:30:00
+        TRACK 92 AUDIO
+          TITLE "Track 92"
+          INDEX 01 01:31:00
+        TRACK 93 AUDIO
+          TITLE "Track 93"
+          INDEX 01 01:32:00
+        TRACK 94 AUDIO
+          TITLE "Track 94"
+          INDEX 01 01:33:00
+        TRACK 95 AUDIO
+          TITLE "Track 95"
+          INDEX 01 01:34:00
+        TRACK 96 AUDIO
+          TITLE "Track 96"
+          INDEX 01 01:35:00
+        TRACK 97 AUDIO
+          TITLE "Track 97"
+          INDEX 01 01:36:00
+        TRACK 98 AUDIO
+          TITLE "Track 98"
+          INDEX 01 01:37:00
+        TRACK 99 AUDIO
+          TITLE "Track 99"
+          INDEX 01 01:38:00
+
+  - id: "layout-multi-file"
+    category: "layout"
+    note: "Two FILE images in one sheet, discs from file order"
+    audio:
+      - {name: "disc1.wav", format: "wav"}
+      - {name: "disc2.wav", format: "wav"}
+    expect: "completed"
+    tracks: 4
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "1-01 - One A.flac"
+      - "1-02 - One B.flac"
+      - "2-01 - Two A.flac"
+      - "2-02 - Two B.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "disc1.wav" WAVE
+        TRACK 01 AUDIO
+          TITLE "One A"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "One B"
+          INDEX 01 00:03:00
+      FILE "disc2.wav" WAVE
+        TRACK 01 AUDIO
+          TITLE "Two A"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Two B"
+          INDEX 01 00:03:00
+
+  - id: "layout-multi-file-flac"
+    category: "layout"
+    note: "Two FLAC images in one sheet"
+    audio:
+      - {name: "disc1.flac", format: "flac"}
+      - {name: "disc2.flac", format: "flac"}
+    expect: "completed"
+    tracks: 4
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "1-01 - One A.flac"
+      - "1-02 - One B.flac"
+      - "2-01 - Two A.flac"
+      - "2-02 - Two B.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "disc1.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "One A"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "One B"
+          INDEX 01 00:03:00
+      FILE "disc2.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Two A"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Two B"
+          INDEX 01 00:03:00
+
+  - id: "layout-multi-file-discnumber"
+    category: "layout"
+    note: "REM DISCNUMBER per FILE overrides file order"
+    audio:
+      - {name: "a.wav", format: "wav"}
+      - {name: "b.wav", format: "wav"}
+    expect: "completed"
+    tracks: 4
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "3-01 - One A.flac"
+      - "3-02 - One B.flac"
+      - "4-01 - Two A.flac"
+      - "4-02 - Two B.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      REM DISCNUMBER 3
+      FILE "a.wav" WAVE
+        TRACK 01 AUDIO
+          TITLE "One A"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "One B"
+          INDEX 01 00:03:00
+      REM DISCNUMBER 4
+      FILE "b.wav" WAVE
+        TRACK 01 AUDIO
+          TITLE "Two A"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Two B"
+          INDEX 01 00:03:00
+
+  - id: "layout-multi-file-single-tracks"
+    category: "layout"
+    note: "One track per FILE (track-per-file sheet)"
+    audio:
+      - {name: "01.wav", format: "wav", seconds: 3}
+      - {name: "02.wav", format: "wav", seconds: 3}
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "1-01 - First.flac"
+      - "2-02 - Second.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "01.wav" WAVE
+        TRACK 01 AUDIO
+          TITLE "First"
+          INDEX 01 00:00:00
+      FILE "02.wav" WAVE
+        TRACK 02 AUDIO
+          TITLE "Second"
+          INDEX 01 00:00:00
+
+  - id: "layout-sibling-disc-collision"
+    category: "layout"
+    note: "CD2/ would replace the published CD1/ disc"
+    dir: "CD2"
+    prior:
+      - dir: "CD1"
+        cue: |
+          REM DISCNUMBER 1
+          PERFORMER "Cuearr Test"
+          TITLE "Corpus Album"
+          FILE "album.flac" WAVE
+            TRACK 01 AUDIO
+              TITLE "Disc 1 One"
+              INDEX 01 00:00:00
+            TRACK 02 AUDIO
+              TITLE "Disc 1 Two"
+              INDEX 01 00:03:00
+    expect: "rejected"
+    error: "already holds another disc"
+    cue: |
+      REM DISCNUMBER 2
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Disc 2 One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Disc 2 Two"
+          INDEX 01 00:03:00
+
+  - id: "layout-sibling-same-disc-rerip"
+    category: "layout"
+    note: "A re-rip of the same disc in another folder may replace it"
+    dir: "CD1-rerip"
+    prior:
+      - dir: "CD1"
+        cue: |
+          REM DISCNUMBER 1
+          PERFORMER "Cuearr Test"
+          TITLE "Corpus Album"
+          FILE "album.flac" WAVE
+            TRACK 01 AUDIO
+              TITLE "Disc 1 One"
+              INDEX 01 00:00:00
+            TRACK 02 AUDIO
+              TITLE "Disc 1 Two"
+              INDEX 01 00:03:00
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "1-01 - Disc 1 One.flac"
+      - "1-02 - Disc 1 Two.flac"
+    cue: |
+      REM DISCNUMBER 1
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Disc 1 One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Disc 1 Two"
+          INDEX 01 00:03:00
+
+  - id: "reject-data-track-mode1"
+    category: "rejections"
+    note: "Enhanced CD data track MODE1/2352"
+    expect: "rejected"
+    error: "data track"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+        TRACK 03 MODE1/2352
+          INDEX 01 00:05:00
+
+  - id: "reject-data-track-mode2"
+    category: "rejections"
+    note: "Mixed-mode MODE2/2352 first track"
+    expect: "rejected"
+    error: "data track"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 MODE2/2352
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "reject-cdg-track"
+    category: "rejections"
+    note: "CD+G track"
+    expect: "rejected"
+    error: "data track"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 CDG
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "reject-file-subdir"
+    category: "rejections"
+    note: "FILE is a path into a sub folder"
+    expect: "rejected"
+    error: "image file not found"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "disc1/album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "reject-file-traversal"
+    category: "rejections"
+    note: "FILE escapes the album folder"
+    expect: "rejected"
+    error: "image file not found"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "../album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "reject-file-dotdot"
+    category: "rejections"
+    note: "FILE is only .."
+    expect: "rejected"
+    error: "image file not found"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE ".." WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "reject-file-backslash"
+    category: "rejections"
+    note: "FILE with a Windows separator"
+    expect: "rejected"
+    error: "image file not found"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "sub\\album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "reject-file-absolute"
+    category: "rejections"
+    note: "Absolute FILE path"
+    expect: "rejected"
+    error: "image file not found"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "/etc/passwd" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "reject-missing-image"
+    category: "rejections"
+    note: "Named FILE is not in the folder"
+    expect: "rejected"
+    error: "image file not found"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "missing.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "reject-multi-file-missing"
+    category: "rejections"
+    note: "Second FILE of a multi-file sheet is missing"
+    audio:
+      - {name: "disc1.wav", format: "wav"}
+    expect: "rejected"
+    error: "image file not found"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "disc1.wav" WAVE
+        TRACK 01 AUDIO
+          TITLE "One A"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "One B"
+          INDEX 01 00:03:00
+      FILE "disc2.wav" WAVE
+        TRACK 01 AUDIO
+          TITLE "Two A"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Two B"
+          INDEX 01 00:03:00
+
+  - id: "reject-two-cues"
+    category: "rejections"
+    note: "Two .cue files beside the image"
+    extra_files:
+      "other.cue": |
+        PERFORMER "Cuearr Test"
+        TITLE "Corpus Album"
+        FILE "album.flac" WAVE
+          TRACK 01 AUDIO
+            TITLE "Track One"
+            INDEX 01 00:00:00
+          TRACK 02 AUDIO
+            TITLE "Track Two"
+            INDEX 01 00:03:00
+    expect: "rejected"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "reject-empty-cue"
+    category: "rejections"
+    note: "Empty sheet"
+    expect: "rejected"
+    cue: ""
+
+  - id: "reject-no-tracks"
+    category: "rejections"
+    note: "FILE but no TRACK"
+    expect: "rejected"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+
+  - id: "reject-bad-track-number"
+    category: "rejections"
+    note: "Non-numeric TRACK number"
+    expect: "rejected"
+    error: "invalid track number"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK AA AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "reject-garbage-flac"
+    category: "rejections"
+    note: "Image is not FLAC"
+    audio:
+      - {name: "album.flac", format: "garbage"}
+    expect: "rejected"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "reject-garbage-wavpack"
+    category: "rejections"
+    note: "WavPack image ffmpeg cannot decode"
+    audio:
+      - {name: "album.wv", format: "garbage"}
+    expect: "rejected"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.wv" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "reject-index-past-end"
+    category: "rejections"
+    note: "INDEX 01 beyond the end of the audio"
+    expect: "rejected"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:30:00
+
+  - id: "reject-index-out-of-order"
+    category: "rejections"
+    note: "Track 2 starts before track 1"
+    expect: "rejected"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:04:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:02:00
