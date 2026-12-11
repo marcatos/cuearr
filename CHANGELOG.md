@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-11
+
+### Added
+
+- The dashboard counts Lidarr import outcomes for completed jobs: not requested, waiting, imported, failed, and skipped.
+
+### Changed
+
+- The compatibility matrix points at the 2026-12-10 live Path C proof. That path is still not part of CI.
+
 ## [0.6.0] - 2026-12-11
 
 ### Added
@@ -31,5 +41,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - README, onboarding, and the competitive comparison describe this release, including PCM WAV+CUE and the separate Lidarr import state.
 
-[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/marcatos/cuearr/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/marcatos/cuearr/compare/v0.5.1...v0.6.0
