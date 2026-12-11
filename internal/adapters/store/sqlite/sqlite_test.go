@@ -391,3 +391,31 @@ func TestJobStore_ClaimNextQueued_LeavesRetryUntilAvailable(t *testing.T) {
 		t.Fatalf("claimed %s after the backoff", retried.ID)
 	}
 }
+
+func TestSaveImportCommandRoundTrip(t *testing.T) {
+	ctx := context.Background()
+	store := openTestStore(t)
+	requested := time.Date(2026, 12, 11, 4, 0, 0, 0, time.UTC)
+	job := domain.Job{
+		ID: "import-1", Fingerprint: "fp-import-1", CuePath: "/a/album.cue", ImagePath: "/a/album.flac",
+		OutDir: "/out/album", Status: domain.JobCompleted, ImportStatus: domain.ImportRequested,
+		ImportRequestedAt: requested, CreatedAt: requested, LidarrCommandID: 0,
+	}
+	if _, err := store.Create(ctx, job); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SaveImportCommand(ctx, job.ID, 42, requested); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.Get(ctx, job.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.LidarrCommandID != 42 {
+		t.Fatalf("command=%d", got.LidarrCommandID)
+	}
+	listed, err := store.ListRequestedImports(ctx, 10)
+	if err != nil || len(listed) != 1 || listed[0].LidarrCommandID != 42 {
+		t.Fatalf("listed=%v err=%v", listed, err)
+	}
+}

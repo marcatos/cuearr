@@ -41,14 +41,14 @@ func TestBeginImportRequestAllowsSkippedRetry(t *testing.T) {
 
 func TestBeginImportRequestAllowsFailedRetry(t *testing.T) {
 	now := time.Date(2026, time.September, 11, 8, 0, 0, 0, time.UTC)
-	job := domain.Job{ImportStatus: domain.ImportFailed, ImportError: "lidarr unavailable"}
+	job := domain.Job{ImportStatus: domain.ImportFailed, ImportError: "lidarr unavailable", LidarrCommandID: 99}
 
 	got, err := domain.BeginImportRequest(job, now)
 	if err != nil {
 		t.Fatalf("BeginImportRequest() error = %v", err)
 	}
-	if got.ImportStatus != domain.ImportRequested {
-		t.Fatalf("ImportStatus = %q, want %q", got.ImportStatus, domain.ImportRequested)
+	if got.ImportStatus != domain.ImportRequested || got.LidarrCommandID != 0 {
+		t.Fatalf("status=%q command=%d", got.ImportStatus, got.LidarrCommandID)
 	}
 }
 

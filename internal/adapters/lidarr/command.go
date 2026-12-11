@@ -3,11 +3,14 @@ package lidarr
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/marcatos/cuearr/internal/ports"
 )
 
 const (
@@ -33,8 +36,7 @@ func commandID(body []byte) (int, error) {
 	return state.ID, nil
 }
 
-func (c Client) waitForCommand(ctx context.Context, id int) error {
-	timeout := c.pollTimeout()
+func (c Client) waitForCommand(ctx context.Context, id int, timeout time.Duration) error {
 	interval := c.pollInterval()
 	waitCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -49,6 +51,10 @@ func (c Client) waitForCommand(ctx context.Context, id int) error {
 				"duration_ms", time.Since(started).Milliseconds(),
 				"error", err.Error(),
 			)
+			var status statusError
+			if errors.As(err, &status) && status.code == http.StatusNotFound {
+				return fmt.Errorf("lidarr command %d is gone: %w", id, ports.ErrLidarrCommandGone)
+			}
 			return err
 		}
 		var state commandState

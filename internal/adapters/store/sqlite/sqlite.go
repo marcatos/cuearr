@@ -58,14 +58,16 @@ func (s *Store) Create(ctx context.Context, job domain.Job) (domain.Job, error) 
 INSERT INTO jobs (
 	id, fingerprint, cue_path, image_path, out_dir, status, engine, log_text, error_text,
 	import_status, import_error, import_requested_at, import_finished_at,
-	attempt_count, attempt_log, created_at, started_at, finished_at, available_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	attempt_count, attempt_log, created_at, started_at, finished_at, available_at,
+	lidarr_command_id
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		job.ID, job.Fingerprint, job.CuePath, job.ImagePath, job.OutDir, job.Status, job.Engine,
 		job.Log, job.Error, job.ImportStatus, job.ImportError,
 		nullableTime(job.ImportRequestedAt), nullableTime(job.ImportFinishedAt),
 		job.AttemptCount, attemptLog,
 		formatTime(job.CreatedAt), nullableTime(job.StartedAt), nullableTime(job.FinishedAt),
 		nullableTime(firstTime(job.AvailableAt, job.CreatedAt)),
+		job.LidarrCommandID,
 	)
 	if err != nil {
 		if isFingerprintUniqueViolation(err) {
@@ -120,14 +122,14 @@ UPDATE jobs SET
 	fingerprint = ?, cue_path = ?, image_path = ?, out_dir = ?, status = ?, engine = ?,
 	log_text = ?, error_text = ?, import_status = ?, import_error = ?,
 	import_requested_at = ?, import_finished_at = ?, attempt_count = ?, attempt_log = ?,
-	created_at = ?, started_at = ?, finished_at = ?, available_at = ?
+	created_at = ?, started_at = ?, finished_at = ?, available_at = ?, lidarr_command_id = ?
 WHERE id = ?`,
 		job.Fingerprint, job.CuePath, job.ImagePath, job.OutDir, job.Status, job.Engine,
 		job.Log, job.Error, job.ImportStatus, job.ImportError,
 		nullableTime(job.ImportRequestedAt), nullableTime(job.ImportFinishedAt),
 		job.AttemptCount, attemptLog,
 		formatTime(job.CreatedAt), nullableTime(job.StartedAt), nullableTime(job.FinishedAt),
-		nullableTime(job.AvailableAt),
+		nullableTime(job.AvailableAt), job.LidarrCommandID,
 		job.ID,
 	)
 	if err != nil {
@@ -158,7 +160,7 @@ WHERE id = (
 )
 RETURNING id, fingerprint, cue_path, image_path, out_dir, status, engine, log_text, error_text,
 	import_status, import_error, import_requested_at, import_finished_at,
-	attempt_count, attempt_log, created_at, started_at, finished_at, available_at`,
+	attempt_count, attempt_log, created_at, started_at, finished_at, available_at, lidarr_command_id`,
 		domain.JobRunning, formatTime(startedAt), domain.JobQueued, formatTime(startedAt),
 	)
 	job, err := scanJobRow(row)
@@ -208,7 +210,7 @@ func (s *Store) ClaimImport(ctx context.Context, id string, at time.Time, cooldo
 		return job, fmt.Errorf("%w: %v", domain.ErrConflict, err)
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET import_status = ?, import_error = '',
-		import_requested_at = ?, import_finished_at = NULL WHERE id = ?`,
+		import_requested_at = ?, import_finished_at = NULL, lidarr_command_id = 0 WHERE id = ?`,
 		domain.ImportRequested, formatTime(at), id); err != nil {
 		return job, err
 	}
@@ -251,6 +253,44 @@ func (s *Store) FinishImport(ctx context.Context, job domain.Job) error {
 		return domain.ErrConflict
 	}
 	return nil
+}
+
+func (s *Store) SaveImportCommand(ctx context.Context, id string, commandID int, requestedAt time.Time) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE jobs SET lidarr_command_id = ?
+		WHERE id = ? AND import_status = ? AND import_requested_at = ?`,
+		commandID, id, domain.ImportRequested, formatTime(requestedAt))
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return domain.ErrConflict
+	}
+	return nil
+}
+
+func (s *Store) ListRequestedImports(ctx context.Context, limit int) ([]domain.Job, error) {
+	if limit <= 0 {
+		limit = 1000
+	}
+	rows, err := s.db.QueryContext(ctx, jobSelect+` WHERE status = ? AND import_status = ? ORDER BY id LIMIT ?`,
+		domain.JobCompleted, domain.ImportRequested, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var jobs []domain.Job
+	for rows.Next() {
+		job, err := scanJobRow(rows)
+		if err != nil {
+			return nil, err
+		}
+		jobs = append(jobs, job)
+	}
+	return jobs, rows.Err()
 }
 
 func (s *Store) ListPendingImports(ctx context.Context, staleBefore time.Time, afterID string, limit int) ([]domain.Job, error) {
@@ -318,7 +358,7 @@ func defaultSettings(settings domain.Settings) domain.Settings {
 const jobSelect = `
 SELECT id, fingerprint, cue_path, image_path, out_dir, status, engine, log_text, error_text,
 	import_status, import_error, import_requested_at, import_finished_at,
-	attempt_count, attempt_log, created_at, started_at, finished_at, available_at FROM jobs`
+	attempt_count, attempt_log, created_at, started_at, finished_at, available_at, lidarr_command_id FROM jobs`
 
 func (s *Store) scanJob(row *sql.Row) (domain.Job, error) {
 	job, err := scanJobRow(row)
@@ -342,7 +382,7 @@ func scanJobRow(row rowScanner) (domain.Job, error) {
 	err := row.Scan(
 		&job.ID, &job.Fingerprint, &job.CuePath, &job.ImagePath, &job.OutDir, &job.Status, &job.Engine,
 		&job.Log, &job.Error, &job.ImportStatus, &job.ImportError, &importRequested, &importFinished,
-		&job.AttemptCount, &attemptLog, &created, &started, &finished, &available,
+		&job.AttemptCount, &attemptLog, &created, &started, &finished, &available, &job.LidarrCommandID,
 	)
 	if err != nil {
 		return domain.Job{}, err
