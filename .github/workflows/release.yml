@@ -73,6 +73,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: assets
+          # Binary artifacts only. A failed image build can upload a debug
+          # artifact; downloading every artifact makes the GitHub Release fail
+          # even when the binaries succeeded.
+          pattern: "@(linux|darwin|windows)-*"
           merge-multiple: true
 
       - uses: softprops/action-gh-release@v2

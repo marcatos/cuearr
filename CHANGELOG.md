@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.1] - 2026-12-11
 
+### Fixed
+
+- The module stays on Go 1.23, which is the toolchain in the release image. The v0.8.0 image build stopped because `go.mod` asked for Go 1.24. That tag is unchanged; this patch publishes the image.
+- The release job downloads only the binary artifacts, so a failed image build cannot block the GitHub Release.
+
 ### Added
 
 - Login locks for ten minutes after eight failed passwords from the same TCP address.
