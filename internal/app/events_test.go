@@ -48,6 +48,17 @@ func TestEvents_CompletedAndImportedCanRefreshPlex(t *testing.T) {
 	}
 }
 
+func TestEvents_QueuedRetryDoesNotNotify(t *testing.T) {
+	hooks := &recordNotifier{}
+	events := app.Events{Webhook: hooks}
+	events.AfterJob(context.Background(), domain.Settings{WebhookURL: "http://hooks.example/cue"}, domain.Job{
+		ID: "job-1", Status: domain.JobQueued, ImportStatus: domain.ImportNone,
+	})
+	if len(hooks.events) != 0 {
+		t.Fatalf("events=%v", hooks.events)
+	}
+}
+
 func TestEvents_SkipsWebhookWhenURLEmpty(t *testing.T) {
 	hooks := &recordNotifier{}
 	events := app.Events{Webhook: hooks}
