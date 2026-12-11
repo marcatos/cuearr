@@ -7,7 +7,7 @@ These are the albums the current tree accepts or rejects. The published release 
 | Case | Behavior |
 |---|---|
 | One `FILE`, FLAC image, one `.cue` | Split, verify, publish |
-| One `FILE`, WAV, APE, or WavPack image, one `.cue` | 16-bit 44.1 kHz WAV is split by shntool on the CUE indexes. Extensible PCM is rewritten to a format-1 header first. APE and WavPack are decoded to 16-bit-compatible FLAC with ffmpeg, then split. 24-bit and non-44.1 kHz audio is cut with CD geometry by this shntool; the duration check fails the job |
+| One `FILE`, WAV, APE, or WavPack image, one `.cue` | 16-bit 44.1 kHz stereo is split by shntool. Every other sample rate or bit depth is split with `flac --skip/--until` using sample offsets: one CUE frame is 1/75 second. Extensible PCM is read directly. APE and WavPack are decoded to FLAC with ffmpeg first |
 | UTF-8 titles, performers, and album names, including a UTF-8 BOM | Kept in tags and filenames. `/ \ : * ? " < > \|` and control characters become spaces. A sheet that is not UTF-8 is read as Shift-JIS when the bytes are Shift-JIS pairs, and as Windows-1252 otherwise |
 | One track in a `FILE`, with only `INDEX 01 00:00:00` | The whole image is encoded to one FLAC. shntool is not asked to cut it |
 | `INDEX 00` before the first `INDEX 01` (pregap / HTOA) | Dropped by default: track length starts at `INDEX 01`. Settings **Keep pregap audio as track 0** publishes it as track 0 titled Pregap |

@@ -9,7 +9,7 @@
   <Privileged>false</Privileged>
   <Support>https://github.com/marcatos/cuearr/issues</Support>
   <Project>https://github.com/marcatos/cuearr</Project>
-  <Overview>Cuearr watches image+CUE albums (or Lidarr webhooks), splits them with shntool into per-track files, and drops them where Lidarr/Plex can import. Homelab *arr companion — password/API key/OIDC, SQLite queue, port 8787. The image includes ffmpeg so APE and WavPack can be decoded before the split. Extensible WAV is rewritten to PCM. Classic PCM WAV is split directly. Lidarr command timeout and pregap are Settings values stored in SQLite (timeout default 10 minutes, pregap default drop). The image tag latest follows the newest release. This template is packaged and has not been installed on an Unraid host.</Overview>
+  <Overview>Cuearr watches image+CUE albums (or Lidarr webhooks), splits them with shntool into per-track files, and drops them where Lidarr/Plex can import. Homelab *arr companion — password/API key/OIDC, SQLite queue, port 8787. The image includes ffmpeg and flac. 16-bit 44.1 kHz stereo is split with shntool. Other rates and bit depths are split at exact CUE sample offsets. APE and WavPack are decoded first. Lidarr command timeout and pregap are Settings values stored in SQLite (timeout default 10 minutes, pregap default drop). The image tag latest follows the newest release. This template is packaged and has not been installed on an Unraid host.</Overview>
   <Category>MediaApp:Music Tools:</Category>
   <WebUI>http://[IP]:[PORT:8787]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/marcatos/cuearr/main/deploy/unraid/cuearr.xml</TemplateURL>
