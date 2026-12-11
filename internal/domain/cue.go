@@ -16,6 +16,7 @@ type CueSheet struct {
 
 type CueTrack struct {
 	Number           int
+	Disc             int
 	Title, Performer string
 	Index00, Index01 string
 }
@@ -23,6 +24,7 @@ type CueTrack struct {
 func ParseCue(data []byte) (CueSheet, error) {
 	var sheet CueSheet
 	var cur *CueTrack
+	var pendingDisc int
 	fileSeen := false
 
 	sc := bufio.NewScanner(bytes.NewReader(data))
@@ -37,6 +39,14 @@ func ParseCue(data []byte) (CueSheet, error) {
 		}
 		switch strings.ToUpper(fields[0]) {
 		case "REM":
+			disc, ok, err := parseDiscNumber(fields)
+			if err != nil {
+				return CueSheet{}, err
+			}
+			if ok {
+				pendingDisc = disc
+				continue
+			}
 			parseREM(&sheet, fields)
 		case "PERFORMER":
 			if cur != nil {
@@ -62,7 +72,7 @@ func ParseCue(data []byte) (CueSheet, error) {
 				if err != nil {
 					return CueSheet{}, fmt.Errorf("invalid track number %q", fields[1])
 				}
-				sheet.Tracks = append(sheet.Tracks, CueTrack{Number: n})
+				sheet.Tracks = append(sheet.Tracks, CueTrack{Number: n, Disc: pendingDisc})
 				cur = &sheet.Tracks[len(sheet.Tracks)-1]
 			}
 		case "INDEX":
@@ -109,6 +119,21 @@ func parseCueFile(line string) string {
 		}
 	}
 	return value.String()
+}
+
+func parseDiscNumber(fields []string) (int, bool, error) {
+	if len(fields) < 2 || !strings.EqualFold(fields[1], "DISCNUMBER") {
+		return 0, false, nil
+	}
+	if len(fields) < 3 {
+		return 0, true, fmt.Errorf("invalid REM DISCNUMBER")
+	}
+	raw := strings.Trim(unquoteFields(fields, 2), `"`)
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 1 {
+		return 0, true, fmt.Errorf("invalid REM DISCNUMBER %q", raw)
+	}
+	return n, true, nil
 }
 
 func parseREM(sheet *CueSheet, fields []string) {

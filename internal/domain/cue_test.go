@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -37,6 +38,24 @@ func TestParseCue_QuotedFileNameWithSpaces(t *testing.T) {
 	}
 	if sheet.File != "Artist - Album.flac" {
 		t.Fatalf("file=%q", sheet.File)
+	}
+}
+
+func TestParseCue_AssignsDiscNumbers(t *testing.T) {
+	data := []byte(strings.Join([]string{
+		`REM DISCNUMBER 1`,
+		`TRACK 01 AUDIO`,
+		`TITLE "One"`,
+		`REM DISCNUMBER 2`,
+		`TRACK 01 AUDIO`,
+		`TITLE "Two"`,
+	}, "\n"))
+	sheet, err := ParseCue(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sheet.Tracks) != 2 || sheet.Tracks[0].Disc != 1 || sheet.Tracks[1].Disc != 2 {
+		t.Fatalf("tracks=%+v", sheet.Tracks)
 	}
 }
 
