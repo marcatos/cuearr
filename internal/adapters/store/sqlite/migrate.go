@@ -2,10 +2,26 @@ package sqlite
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 )
+
+// ErrNewerSchema means the database was written by a newer cuearr. Older
+// binaries never open newer schemas (docs/compatibility.md): restore the
+// backup taken before the upgrade, or run the newer release again.
+var ErrNewerSchema = errors.New("database schema is newer than this cuearr")
+
+// jobColumns is every column the current queries read or write. migrate
+// checks them after the upgrade so a half-migrated file fails at startup
+// instead of on the first job.
+var jobColumns = []string{
+	"id", "fingerprint", "cue_path", "image_path", "out_dir", "status", "engine",
+	"log_text", "error_text", "import_status", "import_error", "import_requested_at",
+	"import_finished_at", "attempt_count", "attempt_log", "created_at", "started_at",
+	"finished_at", "available_at", "lidarr_command_id",
+}
 
 // SchemaVersion is the newest schema this binary opens and migrates to.
 const SchemaVersion = 3
@@ -43,6 +59,9 @@ CREATE TABLE IF NOT EXISTS settings (
 `
 
 func migrate(db *sql.DB) error {
+	if err := refuseNewerSchema(db); err != nil {
+		return err
+	}
 	if _, err := db.Exec(schema); err != nil {
 		return err
 	}
@@ -65,7 +84,57 @@ func migrate(db *sql.DB) error {
 	if _, err := db.Exec(`CREATE INDEX IF NOT EXISTS idx_jobs_pending_import ON jobs(status, import_status, id)`); err != nil {
 		return err
 	}
+	if err := checkJobColumns(db); err != nil {
+		return err
+	}
 	return recordSchemaVersion(db)
+}
+
+func refuseNewerSchema(db *sql.DB) error {
+	var n int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'`).Scan(&n); err != nil {
+		return fmt.Errorf("read schema version: %w", err)
+	}
+	if n == 0 {
+		return nil
+	}
+	var version int
+	if err := db.QueryRow(`SELECT COALESCE(MAX(version), 0) FROM schema_migrations`).Scan(&version); err != nil {
+		return fmt.Errorf("read schema version: %w", err)
+	}
+	if version > SchemaVersion {
+		return fmt.Errorf("%w: database is v%d, this binary supports up to v%d", ErrNewerSchema, version, SchemaVersion)
+	}
+	return nil
+}
+
+func checkJobColumns(db *sql.DB) error {
+	rows, err := db.Query(`SELECT name FROM pragma_table_info('jobs')`)
+	if err != nil {
+		return fmt.Errorf("schema check: %w", err)
+	}
+	defer rows.Close()
+	have := map[string]bool{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return fmt.Errorf("schema check: %w", err)
+		}
+		have[name] = true
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("schema check: %w", err)
+	}
+	var missing []string
+	for _, c := range jobColumns {
+		if !have[c] {
+			missing = append(missing, c)
+		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("schema check: jobs table is missing %s", strings.Join(missing, ", "))
+	}
+	return nil
 }
 
 func recordSchemaVersion(db *sql.DB) error {

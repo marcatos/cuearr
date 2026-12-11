@@ -18,6 +18,14 @@ git push origin v0.X.Y
 
 Images: `ghcr.io/marcatos/cuearr:v0.X.Y` and `:latest`.
 
+## v1.* gate
+
+Before any `v1.*` tag (#39):
+
+- [ ] CI green on the release commit, including `TestUpgradeMatrix`, `TestSchemaFixturesCoverEveryRelease` and `TestCuearrRestoreUpgradesEveryReleasedSchema`. If the release changes the schema, add `testdata/schemas/schema-vN.sql` and its row in `schemaFixtures`; add the new version to that table either way.
+- [ ] A 7-day soak of the candidate image recorded in `docs/soak-<date>.md` ([procedure](soak.md)): zero false `completed`, zero damaged originals, zero jobs stuck `running`/`publishing` after restarts, `scripts/soak.sh 168h` gate PASS.
+- [ ] No change breaks the [compatibility contract](compatibility.md) without a deprecation already two minors old.
+
 ## Toolchain and base images
 
 - The `go` directive in `go.mod` is the only place the Go version lives. `ci.yml` and `release.yml` use `actions/setup-go` with `go-version-file: go.mod`; the Dockerfile build stage uses the matching `golang:<version>-trixie` tag. `scripts/check_go_version.sh` (CI job `govulncheck`) fails when they drift or when a `FROM` line is not digest-pinned.

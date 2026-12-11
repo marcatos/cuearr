@@ -24,7 +24,7 @@
 
 **Later (B5):** [#29](https://github.com/marcatos/cuearr/issues/29) Unraid verified (done 2026-12-11) · [#10](https://github.com/marcatos/cuearr/issues/10) native engine (deferred).
 
-**Roadmap:** [Project board](https://github.com/users/marcatos/projects/1) · [Milestones](https://github.com/marcatos/cuearr/milestones) · [product strategy](docs/product-strategy-2026-09-10.md) · [batches B1–B6](docs/roadmap-batches.md) · [Issues](https://github.com/marcatos/cuearr/issues)
+**Roadmap:** [Project board](https://github.com/users/marcatos/projects/1) · [Milestones](https://github.com/marcatos/cuearr/milestones) · [product strategy](docs/product-strategy-2026-09-10.md) · [batches B1–B8](docs/roadmap-batches.md) · [v1 compatibility contract](docs/compatibility.md) · [Issues](https://github.com/marcatos/cuearr/issues)
 
 **Verified integration (B1 + B4):** [Lidarr/Plex demo path](docs/lidarr-plex-demo.md) (incl. Path C import request) · [compatibility matrix](docs/compatibility-matrix.md) (automated tests; Docker smoke [succeeded](https://github.com/marcatos/cuearr/actions/runs/48550641879) on 2026-12-10). One live Lidarr import is recorded in the [Path C proof](docs/lidarr-pathc-proof-2026-12-10.md). Plex playback stays an operator check.
 

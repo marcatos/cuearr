@@ -36,7 +36,7 @@ Project Status: **Todo** = active ready · **Blocked** = waiting on dependency �
 
 **B7 — v1.0 production readiness & distribution**, at most three at a time:
 
-1. [#39](https://github.com/marcatos/cuearr/issues/39) upgrade and compatibility gate: a `cuearr.db` fixture per released schema restored and migrated in CI, `docs/compatibility.md`, a 7-day soak.
+1. [#39](https://github.com/marcatos/cuearr/issues/39) upgrade and compatibility gate: a fixture per released schema restored and migrated in CI (`testdata/schemas/`), the [v1 compatibility contract](compatibility.md), and the [soak harness](soak.md) (fast mode in CI; the 7-day run on a test host is still to do).
 2. ~~[#40](https://github.com/marcatos/cuearr/issues/40) declared corpus of ≥50 synthetic cases with a pass-rate report~~ — **done in v0.11.0**: 83 cases, CI job `corpus` gates zero false `completed` and ≥95% ([report](corpus-report.md)).
 3. ~~[#41](https://github.com/marcatos/cuearr/issues/41) supported Go toolchain, digest-pinned bases, SBOM/provenance, `govulncheck`~~ — **done in v0.11.0**: Go 1.27.5 from `go.mod`, digest-pinned trixie bases with Dependabot, `govulncheck` clean, SBOM + provenance + GitHub attestations ([releasing](releasing.md#supply-chain-sbom-and-provenance)).
 
