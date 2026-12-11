@@ -14,7 +14,7 @@ Recruitment and reporting rules: **[docs/beta.md](docs/beta.md)**. Sign up with 
 
 ## Development
 
-- **Go 1.23+** is required once the module lands.
+- **Go 1.27.5+** is required (the `go` directive in `go.mod` is the single source; CI, release and the Docker image follow it).
 - Run **`go test ./...`** before opening a pull request.
 - Follow **[Conventional Commits](https://www.conventionalcommits.org/)** for commit messages (e.g. `feat(watcher): detect CUE sidecars`).
 

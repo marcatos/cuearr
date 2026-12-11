@@ -1,6 +1,9 @@
 # syntax=docker/dockerfile:1
 
-FROM golang:1.23-bookworm AS build
+# Base images are pinned to multi-arch index digests (linux/amd64 + linux/arm64).
+# Dependabot (.github/dependabot.yml) opens PRs that bump tag and digest together.
+# The Go tag must match the go directive in go.mod (checked by scripts/check_go_version.sh).
+FROM golang:1.27.5-trixie@sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -12,7 +15,7 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build \
     -ldflags="-s -w -X main.version=${VERSION}" \
     -o /out/cuearr ./cmd/cuearr
 
-FROM debian:bookworm-slim AS runtime
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates cuetools ffmpeg flac shntool \
     && rm -rf /var/lib/apt/lists/*

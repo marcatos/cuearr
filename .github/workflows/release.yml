@@ -8,6 +8,9 @@ on:
 permissions:
   contents: write
   packages: write
+  # Sigstore-signed GitHub artifact attestations (gh attestation verify).
+  id-token: write
+  attestations: write
 
 jobs:
   binaries:
@@ -37,7 +40,7 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.23.x"
+          go-version-file: go.mod
 
       - name: Build
         env:
@@ -59,6 +62,10 @@ jobs:
             echo "asset=${out}.tar.gz" >> "$GITHUB_OUTPUT"
           fi
         id: build
+
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: ${{ steps.build.outputs.asset }}
 
       - uses: actions/upload-artifact@v4
         with:
@@ -100,12 +107,23 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - uses: docker/build-push-action@v6
+        id: push
         with:
           context: .
           file: deploy/docker/Dockerfile
           push: true
+          # BuildKit attestations stored in the image index: SPDX SBOM and
+          # SLSA provenance (mode=max records build args and materials).
+          sbom: true
+          provenance: mode=max
           platforms: linux/amd64,linux/arm64
           build-args: VERSION=${{ github.ref_name }}
           tags: |
             ghcr.io/marcatos/cuearr:${{ github.ref_name }}
             ghcr.io/marcatos/cuearr:latest
+
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ghcr.io/marcatos/cuearr
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true

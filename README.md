@@ -132,7 +132,7 @@ Defaults to UID/GID **1000** + `fsGroup`; hostPath installs can use the chart’
 From [Releases](https://github.com/marcatos/cuearr/releases) (linux/macOS/Windows amd64 & arm64 where built), or:
 
 ```bash
-go build -o bin/cuearr ./cmd/cuearr   # Go 1.23+
+go build -o bin/cuearr ./cmd/cuearr   # Go 1.27.5+ (see go.mod)
 cp configs/cuearr.example.yaml cuearr.yaml
 export CUEARR_INITIAL_PASSWORD='choose-a-strong-password'
 ./bin/cuearr serve -config cuearr.yaml

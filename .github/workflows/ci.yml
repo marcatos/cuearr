@@ -10,7 +10,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.23.x"
+          go-version-file: go.mod
       - name: Install audio tools
         run: |
           sudo apt-get update
@@ -25,6 +25,25 @@ jobs:
         env:
           CUEARR_REQUIRE_SHNTOOL: "1"
       - run: go build -o dist/cuearr ./cmd/cuearr
+
+  govulncheck:
+    # Reachability-aware scan of the module graph and the Go standard library
+    # for the toolchain pinned in go.mod. Any finding fails the build.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: One Go version for go.mod, Dockerfile and workflows
+        run: bash scripts/check_go_version.sh
+      - name: go vet
+        run: go vet ./...
+      - name: govulncheck
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          govulncheck -version
+          "$(go env GOPATH)/bin/govulncheck" ./...
 
   web:
     runs-on: ubuntu-latest

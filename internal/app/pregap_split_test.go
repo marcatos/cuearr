@@ -22,7 +22,7 @@ func TestRunJob_PregapDropOmitsTheGap(t *testing.T) {
 
 func TestRunJob_PregapKeepStartsAtZero(t *testing.T) {
 	spans := pregapSpans(t, domain.PregapKeep)
-	if len(spans) != 2 || spans[0] != (domain.SampleSpan{0, 48000}) || spans[1] != (domain.SampleSpan{48000, 96000}) {
+	if len(spans) != 2 || spans[0] != (domain.SampleSpan{Start: 0, End: 48000}) || spans[1] != (domain.SampleSpan{Start: 48000, End: 96000}) {
 		t.Fatalf("keep spans=%v", spans)
 	}
 }
