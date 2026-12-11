@@ -11,21 +11,22 @@ import (
 )
 
 type Worker struct {
-	Store        ports.JobStore
-	Splitter     ports.Splitter
-	Encoder      ports.FLACEncoder
-	Transcoder   ports.AudioTranscoder
-	Inspector    ports.FLACInspector
-	WAVInspector ports.FLACInspector
-	Tagger       ports.FLACTagger
-	Preflight    ports.JobPreflight
-	ReadFile     func(string) ([]byte, error)
-	Runtime      *RuntimeConfig
-	Importer     *ImportService
-	OutDir       string
-	InPlace      bool
-	Log          *slog.Logger
-	Interval     time.Duration
+	Store          ports.JobStore
+	Splitter       ports.Splitter
+	SampleSplitter ports.SampleSplitter
+	Encoder        ports.FLACEncoder
+	Transcoder     ports.AudioTranscoder
+	Inspector      ports.FLACInspector
+	WAVInspector   ports.FLACInspector
+	Tagger         ports.FLACTagger
+	Preflight      ports.JobPreflight
+	ReadFile       func(string) ([]byte, error)
+	Runtime        *RuntimeConfig
+	Importer       *ImportService
+	OutDir         string
+	InPlace        bool
+	Log            *slog.Logger
+	Interval       time.Duration
 }
 
 func (w *Worker) logger() *slog.Logger {
@@ -116,7 +117,7 @@ func (w *Worker) runOnce(ctx context.Context) (err error) {
 		"max_attempts", maxAttempts,
 	)
 	runner := JobRunner{
-		Store: w.Store, Splitter: splitter, Encoder: w.Encoder, Transcoder: w.Transcoder, Inspector: w.Inspector,
+		Store: w.Store, Splitter: splitter, SampleSplitter: w.SampleSplitter, Encoder: w.Encoder, Transcoder: w.Transcoder, Inspector: w.Inspector,
 		WAVInspector: w.WAVInspector, Tagger: w.Tagger,
 		Preflight: w.Preflight, ReadFile: w.ReadFile, Log: log,
 		Importer: w.Importer,

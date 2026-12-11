@@ -626,7 +626,7 @@ func TestRunJob_RewritesExtensibleWAV(t *testing.T) {
 	if err := os.MkdirAll(album, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	wav := extensiblePCM(8000, 1, 24, 2)
+	wav := extensiblePCM(44100, 2, 16, 2)
 	if err := os.WriteFile(filepath.Join(album, "album.wav"), wav, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -717,6 +717,84 @@ FILE "album.wav" WAVE
 	if len(splitter.images) != 1 || !strings.HasSuffix(splitter.images[0], "album.wav") {
 		t.Fatalf("image=%v", splitter.images)
 	}
+}
+
+func TestRunJob_Splits96kBySamples(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	album := filepath.Join(root, "album")
+	if err := os.MkdirAll(album, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(album, "album.wav"), classicWAV(96000, 2, 16, 2), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cue := `PERFORMER "Ada Lovelace"
+TITLE "Hi Rate"
+FILE "album.wav" WAVE
+  TRACK 01 AUDIO
+    TITLE "One"
+    INDEX 01 00:00:00
+  TRACK 02 AUDIO
+    TITLE "Two"
+    INDEX 01 00:01:00
+`
+	job := domain.Job{
+		ID: "job-96", Fingerprint: "fp-96",
+		CuePath: writeCueIn(t, album, cue), ImagePath: filepath.Join(album, "album.wav"),
+		Status: domain.JobQueued,
+	}
+	store := &fakeJobStore{}
+	if _, err := store.Create(ctx, job); err != nil {
+		t.Fatal(err)
+	}
+	shn := &fakeSplitter{err: errors.New("shntool must not cut non-cd audio")}
+	samples := &fakeSampleSplitter{result: ports.SplitResult{OutputFiles: []string{"01.flac", "02.flac"}}}
+	runner := app.JobRunner{
+		Store: store, Splitter: shn, SampleSplitter: samples,
+		Inspector: &fakeFLACInspector{info: map[string]ports.FLACInfo{
+			"01.flac": {Duration: time.Second},
+			"02.flac": {Duration: time.Second},
+		}},
+		WAVInspector: wavduration.New(nil),
+		Tagger:       &fakeFLACTagger{},
+		Preflight:    &fakePreflight{},
+		ReadFile:     os.ReadFile,
+	}
+	if _, err := runner.RunJob(ctx, job, filepath.Join(root, "out"), false); err != nil {
+		t.Fatal(err)
+	}
+	if len(shn.images) != 0 {
+		t.Fatalf("shntool ran: %v", shn.images)
+	}
+	if len(samples.spans) != 1 || len(samples.spans[0]) != 2 {
+		t.Fatalf("spans=%v", samples.spans)
+	}
+	if samples.spans[0][0] != (domain.SampleSpan{Start: 0, End: 96000}) || samples.spans[0][1] != (domain.SampleSpan{Start: 96000, End: 192000}) {
+		t.Fatalf("spans=%v", samples.spans[0])
+	}
+}
+
+type fakeSampleSplitter struct {
+	result ports.SplitResult
+	spans  [][]domain.SampleSpan
+}
+
+func (f *fakeSampleSplitter) SplitSamples(_ context.Context, _ string, spans []domain.SampleSpan, outDir string) (ports.SplitResult, error) {
+	f.spans = append(f.spans, append([]domain.SampleSpan(nil), spans...))
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		return ports.SplitResult{}, err
+	}
+	result := f.result
+	result.OutputFiles = make([]string, 0, len(f.result.OutputFiles))
+	for _, output := range f.result.OutputFiles {
+		path := filepath.Join(outDir, filepath.Base(output))
+		if err := os.WriteFile(path, []byte(filepath.Base(output)), 0o644); err != nil {
+			return ports.SplitResult{}, err
+		}
+		result.OutputFiles = append(result.OutputFiles, path)
+	}
+	return result, nil
 }
 
 func classicWAV(sampleRate, channels, bits, seconds int) []byte {

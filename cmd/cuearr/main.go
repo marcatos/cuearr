@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/marcatos/cuearr/internal/adapters/audio/ffmpeg"
+	"github.com/marcatos/cuearr/internal/adapters/audio/flacsplit"
 	"github.com/marcatos/cuearr/internal/adapters/audio/metaflac"
 	"github.com/marcatos/cuearr/internal/adapters/audio/wavduration"
 	"github.com/marcatos/cuearr/internal/adapters/auth"
@@ -171,17 +172,18 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, scanAll fun
 	wavMetadata := wavduration.New(log)
 	preflight := app.Preflight{Probe: fsadapter.NewFileSafetyProbe(), Log: log}
 	worker := &app.Worker{
-		Store:        store,
-		Encoder:      audioMetadata,
-		Transcoder:   ffmpeg.New(&execRunner{}, "ffmpeg"),
-		Inspector:    audioMetadata,
-		WAVInspector: wavMetadata,
-		Tagger:       audioMetadata,
-		Preflight:    preflight,
-		ReadFile:     os.ReadFile,
-		Runtime:      runtimeCfg,
-		Importer:     importService,
-		Log:          log,
+		Store:          store,
+		SampleSplitter: flacsplit.New(&execRunner{}, "flac"),
+		Encoder:        audioMetadata,
+		Transcoder:     ffmpeg.New(&execRunner{}, "ffmpeg"),
+		Inspector:      audioMetadata,
+		WAVInspector:   wavMetadata,
+		Tagger:         audioMetadata,
+		Preflight:      preflight,
+		ReadFile:       os.ReadFile,
+		Runtime:        runtimeCfg,
+		Importer:       importService,
+		Log:            log,
 	}
 	wg.Add(1)
 	go func() {

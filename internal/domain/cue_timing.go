@@ -12,6 +12,14 @@ const cueFramesPerSecond = 75
 // ParseCueIndex converts a CUE INDEX timestamp (MM:SS:FF) to a duration from the
 // start of the image. FF is Red Book CD frames at 75/s; SS must be 0–59, FF 0–74.
 func ParseCueIndex(mmssff string) (time.Duration, error) {
+	frames, err := cueIndexFrames(mmssff)
+	if err != nil {
+		return 0, err
+	}
+	return time.Duration(frames) * time.Second / cueFramesPerSecond, nil
+}
+
+func cueIndexFrames(mmssff string) (int64, error) {
 	mmssff = strings.TrimSpace(mmssff)
 	parts := strings.Split(mmssff, ":")
 	if len(parts) != 3 {
@@ -35,8 +43,7 @@ func ParseCueIndex(mmssff string) (time.Duration, error) {
 	if frames < 0 || frames >= cueFramesPerSecond {
 		return 0, fmt.Errorf("invalid cue index frames in %q", mmssff)
 	}
-	totalFrames := (minutes*60+seconds)*cueFramesPerSecond + frames
-	return time.Duration(totalFrames) * time.Second / cueFramesPerSecond, nil
+	return int64((minutes*60+seconds)*cueFramesPerSecond + frames), nil
 }
 
 // ExpectedTrackDurations returns per-track lengths from successive INDEX 01 values.
