@@ -18,7 +18,7 @@
 
 ## Status
 
-**v0.10.3** is the current release: [binaries + notes](https://github.com/marcatos/cuearr/releases/tag/v0.10.3), container [`ghcr.io/marcatos/cuearr:v0.10.3`](https://github.com/marcatos/cuearr/pkgs/container/cuearr) (`:latest` tracks the newest tag). Changes on `main` that are not in that image are under **Unreleased** in the [changelog](CHANGELOG.md). See [releasing](docs/releasing.md).
+**v0.10.4** is the current release: [binaries + notes](https://github.com/marcatos/cuearr/releases/tag/v0.10.4), container [`ghcr.io/marcatos/cuearr:v0.10.4`](https://github.com/marcatos/cuearr/pkgs/container/cuearr) (`:latest` tracks the newest tag). Changes on `main` that are not in that image are under **Unreleased** in the [changelog](CHANGELOG.md). See [releasing](docs/releasing.md).
 
 **Shipped:** **B1**–**B3** (verified splits, [file reliability](docs/file-reliability.md), [assisted beta](docs/beta.md)) · **B4** Lidarr import state/connector + WAV+CUE · **B6** [competitive comparison](docs/competitive-comparison.md) · **B5** [corpus policies](docs/corpus-policies.md) and [SQLite backup](docs/sqlite-backup.md)
 
@@ -94,7 +94,7 @@ export CUEARR_INITIAL_PASSWORD='choose-a-strong-password'
 docker compose up -d --build
 ```
 
-Open **http://\<host\>:8787**. Volumes: `cuearr-data` → `/data`, `./watch` → `/watch`, `./out` → `/out` (paths relative to `deploy/docker`). Override with `CUEARR_WATCH_DIR` / `CUEARR_OUT_DIR`. Container user is **UID 1000**.
+Open **http://\<host\>:8787**. Volumes: `cuearr-data` → `/data`, `./watch` → `/watch`, `./out` → `/out` (paths relative to `deploy/docker`). Override with `CUEARR_WATCH_DIR` / `CUEARR_OUT_DIR`. Container user is **UID 1000**. The image has a native `HEALTHCHECK` (`cuearr healthcheck`, no curl or wget), so `docker ps` shows `healthy` once `/api/v1/health` answers with SQLite ok.
 
 ### Unraid
 

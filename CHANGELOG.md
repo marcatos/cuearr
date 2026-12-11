@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.4] - 2026-12-11
+
+Closes batch B5 ([#28](https://github.com/marcatos/cuearr/issues/28)).
+
+### Added
+
+- The Docker image has a native `HEALTHCHECK`. It runs the new `cuearr healthcheck` command, which reads `http_addr` (or `CUEARR_HTTP_ADDR`) from the config and GETs `/api/v1/health` on loopback. No curl or wget is added to the image. CI builds the image on every push, runs it as `--user 99:100` with `nobody:users` appdata, and waits for `healthy`.
+- UTF-16 LE and BE CUE sheets with a byte order mark (EAC and foobar2000 "Unicode" output) are converted to UTF-8 and split.
+- CI restores a populated database with `cuearr backup` / `cuearr restore` into a fresh `data_dir`, runs the startup steps, and checks that every job, attempt log, import state, Lidarr command id, and setting is unchanged. A backup in the first SQLite schema is restored and upgraded too.
+
+### Fixed
+
+- A disc in a sibling folder (`CD1/`, `CD2/`, one CUE each with `REM DISCNUMBER`) no longer replaces a different disc another job already published into the same `Artist - Album (Year)` folder. The job fails before the split with `album folder already holds another disc of this album`; the published disc is untouched. Retrying the same job, re-ripping the same disc, or a folder Lidarr already emptied still works.
+- A CUE sheet with a non-audio track (`MODE1/2352`, `MODE2/2352`, `CDG`) is rejected at detection instead of cutting data as audio. UTF-16 without a byte order mark is rejected with a message instead of parsing to an empty sheet.
+- Opening a `jobs` table that lacks `started_at` or `finished_at` adds the columns instead of failing on the first read.
+
+### Documentation
+
+- [Corpus policies](docs/corpus-policies.md) list inter-track gaps (appended to the previous track), ignored `PREGAP`/`POSTGAP`/`INDEX 02+`, data tracks, UTF-16, and sibling disc folders, and name the test for each class.
+- The roadmap adds B7 (v1.0 readiness & distribution) and B8 (operator experience & media ecosystem).
+
 ## [0.10.3] - 2026-12-11
 
 ### Fixed
@@ -165,7 +186,8 @@ These are the behavior changes an existing install must notice.
 
 - README, onboarding, and the competitive comparison describe this release, including PCM WAV+CUE and the separate Lidarr import state.
 
-[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.10.3...HEAD
+[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.10.4...HEAD
+[0.10.4]: https://github.com/marcatos/cuearr/compare/v0.10.3...v0.10.4
 [0.10.3]: https://github.com/marcatos/cuearr/compare/v0.10.2...v0.10.3
 [0.10.2]: https://github.com/marcatos/cuearr/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/marcatos/cuearr/compare/v0.10.0...v0.10.1
