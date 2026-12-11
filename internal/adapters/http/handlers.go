@@ -7,7 +7,6 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"net"
 	"net/http"
 	"strconv"
 	"time"
@@ -61,6 +60,7 @@ type settingsJSON struct {
 	RetryBackoffSec         int                  `json:"retry_backoff_sec"`
 	MinFreeMB               int                  `json:"min_free_mb"`
 	MetricsEnabled          bool                 `json:"metrics_enabled"`
+	TrustedProxies          []string             `json:"trusted_proxies"`
 	WebhookURL              string               `json:"webhook_url"`
 	PlexRefreshEnabled      bool                 `json:"plex_refresh_enabled"`
 	PlexURL                 string               `json:"plex_url"`
@@ -89,6 +89,7 @@ type settingsPutJSON struct {
 	RetryBackoffSec         int                  `json:"retry_backoff_sec"`
 	MinFreeMB               int                  `json:"min_free_mb"`
 	MetricsEnabled          bool                 `json:"metrics_enabled"`
+	TrustedProxies          []string             `json:"trusted_proxies"`
 	WebhookURL              string               `json:"webhook_url"`
 	PlexRefreshEnabled      bool                 `json:"plex_refresh_enabled"`
 	PlexURL                 string               `json:"plex_url"`
@@ -155,6 +156,7 @@ func settingsToJSON(s domain.Settings) settingsJSON {
 		RetryBackoffSec:         int(s.RetryBackoff() / time.Second),
 		MinFreeMB:               int(s.MinFreeBytes() >> 20),
 		MetricsEnabled:          s.MetricsEnabled,
+		TrustedProxies:          proxyList(s.TrustedProxies),
 		WebhookURL:              s.WebhookURL,
 		PlexRefreshEnabled:      s.PlexRefreshEnabled,
 		PlexURL:                 s.PlexURL,
@@ -483,6 +485,11 @@ func (s *Server) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "native engine is not supported; use shntool")
 		return
 	}
+	proxies, err := domain.NormalizeTrustedProxies(body.TrustedProxies)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	settings := domain.Settings{
 		WatchDirs:               body.WatchDirs,
 		OutDir:                  body.OutDir,
@@ -492,6 +499,7 @@ func (s *Server) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 		RetryBackoffSec:         body.RetryBackoffSec,
 		MinFreeMB:               body.MinFreeMB,
 		MetricsEnabled:          body.MetricsEnabled,
+		TrustedProxies:          proxies,
 		WebhookURL:              body.WebhookURL,
 		PlexRefreshEnabled:      body.PlexRefreshEnabled,
 		PlexURL:                 body.PlexURL,
@@ -566,7 +574,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "password not configured")
 		return
 	}
-	client := loginClientKey(r)
+	client := loginClientKey(r, settings.TrustedProxies)
 	if s.loginLimit != nil && !s.loginLimit.Allowed(client) {
 		writeError(w, http.StatusTooManyRequests, "too many login attempts")
 		return
@@ -615,12 +623,15 @@ func (s *Server) handleLidarrTest(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Lidarr accepted the API key."})
 }
 
-func loginClientKey(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
+func loginClientKey(r *http.Request, trusted []string) string {
+	return domain.LoginPeer(r.RemoteAddr, r.Header.Get("X-Forwarded-For"), r.Header.Get("X-Real-IP"), trusted)
+}
+
+func proxyList(in []string) []string {
+	if len(in) == 0 {
+		return []string{}
 	}
-	return host
+	return append([]string(nil), in...)
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {

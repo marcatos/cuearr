@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 )
@@ -138,7 +139,11 @@ func SafeImageName(name string) error {
 }
 
 func safeImageName(name string) error {
-	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, `/\`) || strings.Contains(name, "..") {
+	if name == "" || name == "." || name == ".." || strings.ContainsRune(name, 0) || strings.ContainsAny(name, `/\`) {
+		return fmt.Errorf("%w: %q", ErrImageNotFound, name)
+	}
+	cleaned := path.Clean(name)
+	if cleaned == "." || cleaned == ".." || strings.ContainsAny(cleaned, `/\`) {
 		return fmt.Errorf("%w: %q", ErrImageNotFound, name)
 	}
 	return nil

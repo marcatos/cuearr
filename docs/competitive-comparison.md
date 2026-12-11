@@ -1,11 +1,10 @@
 # Competitive comparison
 
-This comparison covers Cuearr v0.9.0, Unpackerr v0.15.0 or newer with
-`split_flac`, gnarr/splittarr, and Flacon. The current release is v0.10.0;
-the table below was not redrawn for it. See the changelog for the
-sample-accurate split, the disk floor, the webhook, and `/metrics`. It
-describes different product shapes; it does **not** claim Cuearr is the
-only CUE splitter or that a documentation comparison proves it is better.
+This comparison covers Cuearr v0.10.0, Unpackerr v0.15.0 or newer with
+`split_flac`, gnarr/splittarr, and Flacon. Unpackerr, Splittarr, and Flacon
+were not installed again for this revision. It describes different product
+shapes; it does **not** claim Cuearr is the only CUE splitter or that a
+documentation comparison proves it is better.
 
 ## Method and evidence grades
 
@@ -29,11 +28,14 @@ are automated.[C1]
 
 ## Products
 
-### Cuearr v0.9.0
+### Cuearr v0.10.0
 
 A dedicated Go service for image+CUE preparation, distributed as a binary and
-Docker image. Its current engine uses `shntool`. Core CI requires a synthetic
-FLAC+CUE split and a PCM WAV+CUE split (WAV is written out as FLAC) and checks
+Docker image. 16-bit 44.1 kHz stereo is split with `shntool`. Every other
+layout is split with `flac --skip/--until` at sample offsets (one CUE frame
+is 1/75 second), including 24-bit, 48/96/192 kHz, mono, and extensible
+multichannel. Core CI requires a synthetic FLAC+CUE split and a PCM WAV+CUE
+split (WAV is written out as FLAC) and checks
 exact track count, FLAC decoding, duration, and TITLE/ARTIST/ALBUM/TRACKNUMBER
 tags before completion.[C1][C2] Jobs split into staging and publish only after
 verification, retain originals, use a content-aware fingerprint, recover
@@ -70,16 +72,16 @@ conversion.[F1]
 
 ## Capability matrix
 
-| Axis | Cuearr v0.9.0 | Unpackerr v0.15.0+ | Splittarr | Flacon |
+| Axis | Cuearr v0.10.0 | Unpackerr v0.15.0+ | Splittarr | Flacon |
 |---|---|---|---|---|
 | Setup time (homelab Lidarr path) | Documented Docker/watch setup and 10-minute guided smoke, but not independently timed. **`docs`**[C5] | Adds an opt-in Lidarr setting to an Unpackerr deployment; no time measured. **`docs`**[U3] | Requires a running service, Lidarr URL/API key, shared download paths, `shnsplit`, and `flac`; no time measured. **`docs`**[S1] | Desktop install and interactive use; no Lidarr path or comparative timing. **`docs`**[F1] |
-| Formats | Single-image FLAC+CUE and PCM WAV+CUE are CI-proven (the WAV image is split to FLAC and passes the same count, decode, duration, and tag gate). WavPack is decoded with ffmpeg and split in CI. APE uses that decode path and has no separate fixture. Multi-FILE sheets are split per image into one album folder. **`cuearr-ci`**[C1] | FLAC/CUE splitting is documented. Other extraction formats are outside this audio-split claim. **`docs`**[U2][U3] | Single-file albums referenced by CUE; generated tracks are FLAC. Broader input support is not stated. **`docs`**[S1] | Inputs WAV, FLAC, APE, WavPack, TTA; outputs FLAC, WAV, WavPack, AAC, OGG, MP3. **`docs`**[F1] |
+| Formats | Single-image FLAC+CUE and 16-bit 44.1 kHz WAV+CUE are CI-proven with shntool. Other rates and bit depths, including 24-bit 96 kHz and 192 kHz, mono, and six-channel extensible WAV, are split with `flac` sample offsets in end-to-end tests. WavPack is decoded with ffmpeg and split in CI. APE uses that decode path and has no separate fixture. Multi-FILE sheets are split per image into one album folder. **`cuearr-ci`**[C1] | FLAC/CUE splitting is documented. Other extraction formats are outside this audio-split claim. **`docs`**[U2][U3] | Single-file albums referenced by CUE; generated tracks are FLAC. Broader input support is not stated. **`docs`**[S1] | Inputs WAV, FLAC, APE, WavPack, TTA; outputs FLAC, WAV, WavPack, AAC, OGG, MP3. **`docs`**[F1] |
 | Metadata / tags | TITLE, ARTIST, ALBUM, and TRACKNUMBER verified against the CUE fixture. **`cuearr-ci`**[C1][C2] | FLAC splitting is documented; tag guarantees were not established here. **`not-run`**[U2] | Repository describes CUE parsing and generated files, but not a tag-verification contract. **`not-run`**[S1] | GUI supports album-wide and per-track tag editing. **`docs`**[F1] |
 | Verify / no false success | Completion gate checks count, decode integrity, durations, and tags. **`cuearr-ci`**[C1][C2] | No equivalent output-integrity completion gate was established from the cited docs. **`not-run`**[U2][U3] | Records split status and errors; count/decode/duration/tag gates are not documented. **`not-run`**[S1] | Interactive extraction is documented; an automated no-false-success gate is not. **`not-run`**[F1] |
 | Error recovery | Limited retries, manual retry, interrupted-job recovery (including `publishing`), and attempt history are covered by in-repo tests; not cross-product-run. **`cuearr-ci`**[C3][C6] | General Starr processing is continuous, but FLAC-specific recovery was not evaluated. **`not-run`**[U1][U2] | Persists lifecycle and errors and continues monitoring eligible queue items; recovery behavior was not run. **`docs`**[S1] | User corrects/retries interactively; no service recovery model. **`docs`**[F1] |
 | Staging / originals | Per-job staging, verify-then-atomic publish, originals retained by default. **`docs`**[C3] | Import cleanup is configurable; `delete_orig` defaults false and docs warn against enabling it for torrents. A split staging guarantee was not established. **`docs`**[U3] | Works in the download path and deletes only recorded generated tracks after import. **`docs`**[S1] | Writes selected outputs in an interactive workflow; original-retention/staging guarantees were not evaluated. **`not-run`**[F1] |
-| Lidarr integration style | Watch folder plus HTTP webhook or custom script. After a verified split, an opt-in connector can request `DownloadedAlbumsScan`; the request and the separate import status are tested against a fake Lidarr. A live import is `not-run`. **`cuearr-ci`**[C1] | Native Lidarr polling/processing plus manual import of split tracks. **`docs`**[U1][U2] | Polls Lidarr for completed `importFailed` queue items and observes queue removal for cleanup. **`docs`**[S1] | No Lidarr integration; manual desktop extraction. **`docs`**[F1] |
-| UI / operations | Embedded queue/history/settings UI, health checks, structured job errors, and redacted diagnostics. **`docs`**[C5] | Service logs/configuration as part of the broader Unpackerr operational model; no split-specific UI established. **`docs`**[U1][U3] | Built-in history/detail UI plus SQLite lifecycle, file snapshots, errors, and cleanup status. **`docs`**[S1] | Full desktop GUI for extraction, format selection, and tag editing. **`docs`**[F1] |
+| Lidarr integration style | Watch folder plus HTTP webhook or custom script. After a verified split, an opt-in connector can request `DownloadedAlbumsScan`; the request and the separate import status are tested against a fake Lidarr. One live Path C import is recorded in the [proof](lidarr-pathc-proof-2026-12-10.md) and is not part of CI. **`cuearr-ci`**[C1] | Native Lidarr polling/processing plus manual import of split tracks. **`docs`**[U1][U2] | Polls Lidarr for completed `importFailed` queue items and observes queue removal for cleanup. **`docs`**[S1] | No Lidarr integration; manual desktop extraction. **`docs`**[F1] |
+| UI / operations | Embedded queue/history/settings UI, health checks, structured job errors, and redacted diagnostics. v0.10.0 adds a free-space floor, an optional job webhook, optional Plex refresh, and `/metrics` behind auth. **`docs`**[C5] | Service logs/configuration as part of the broader Unpackerr operational model; no split-specific UI established. **`docs`**[U1][U3] | Built-in history/detail UI plus SQLite lifecycle, file snapshots, errors, and cleanup status. **`docs`**[S1] | Full desktop GUI for extraction, format selection, and tag editing. **`docs`**[F1] |
 | Manual steps | After setup, watch/webhook can enqueue and publish automatically; Lidarr importing `/out` remains operator-configured and not live-tested. **`docs`**[C1][C5] | Enable `split_flac`; Unpackerr performs the documented split and manual-import path. **`docs`**[U2][U3] | Configure service/path mapping; eligible failed imports are then detected, split, and cleaned automatically. **`docs`**[S1] | Open/select album, review tags/settings, and start conversion for each album. **`docs`**[F1] |
 
 ## Ten synthetic cases
@@ -88,9 +90,9 @@ These cases apply the evidence grades above to concrete operator situations.
 They are not a four-product execution benchmark: only the Cuearr behaviors
 marked `cuearr-ci` were exercised by this repository's automation.
 
-| Case and setup / manual steps | Cuearr v0.9.0 | Unpackerr v0.15.0+ | Splittarr | Flacon |
+| Case and setup / manual steps | Cuearr v0.10.0 | Unpackerr v0.15.0+ | Splittarr | Flacon |
 |---|---|---|---|---|
-| 1. **Happy-path FLAC+CUE split (fixture).** Put the repository's two-track `album.flac` + `album.cue` fixture in the input path. The same gate covers the PCM WAV fixture (`album.wav` + `album.cue`). | Produces two decodable, duration-checked, tagged FLAC tracks and completes only after verification. The WAV source is split with `shntool -o flac` and passes that same gate. **`cuearr-ci`**[C1][C2] | Opt in to `split_flac`; FLAC+CUE split and the manual-import path are documented, but this fixture was not run. **`docs`**[U2][U3] | Configure Lidarr/path mapping and dependencies; splitting a failed single-file CUE album is documented, but this fixture was not run. **`docs`**[S1] | Open the album in the GUI and start extraction; FLAC+CUE extraction is documented, but this fixture was not run. **`docs`**[F1] |
+| 1. **Happy-path FLAC+CUE split (fixture).** Put the repository's two-track `album.flac` + `album.cue` fixture in the input path. The same gate covers the PCM WAV fixture (`album.wav` + `album.cue`). | Produces two decodable, duration-checked, tagged FLAC tracks and completes only after verification. The 16-bit 44.1 kHz WAV source is split with `shntool -o flac`. Other layouts use `flac` sample offsets and are covered by end-to-end tests. **`cuearr-ci`**[C1][C2] | Opt in to `split_flac`; FLAC+CUE split and the manual-import path are documented, but this fixture was not run. **`docs`**[U2][U3] | Configure Lidarr/path mapping and dependencies; splitting a failed single-file CUE album is documented, but this fixture was not run. **`docs`**[S1] | Open the album in the GUI and start extraction; FLAC+CUE extraction is documented, but this fixture was not run. **`docs`**[F1] |
 | 2. **Verify fail → no completed.** Return the wrong track count during a two-track job. | Marks the job failed, exposes no final album, and does not report completion. **`cuearr-ci`**[C6] | An equivalent wrong-count completion gate was not established. **`not-run`**[U2][U3] | Status/errors are recorded, but a wrong-count completion gate was not established. **`not-run`**[S1] | An automated wrong-count completion gate was not established. **`not-run`**[F1] |
 | 3. **Multi-CUE fail-closed.** Place two CUE sheets beside one image. | Rejects the directory as ambiguous before reading or enqueueing either sheet. **`cuearr-ci`**[C6] | Multi-CUE selection behavior was not established. **`not-run`**[U2][U3] | Multi-CUE selection behavior was not established. **`not-run`**[S1] | Multi-CUE selection behavior was not established. **`not-run`**[F1] |
 | 4. **Multi-FILE album.** Use one CUE containing two `FILE` directives whose audio files sit beside it. | Splits each image and publishes one album folder, with disc prefixes. A missing image or a path-like `FILE` name is rejected. **`cuearr-ci`**[C6] | Multi-FILE CUE behavior was not established. **`not-run`**[U2][U3] | Multi-FILE CUE behavior was not established. **`not-run`**[S1] | Multi-FILE CUE behavior was not established. **`not-run`**[F1] |
@@ -116,7 +118,8 @@ operator wants a dedicated Lidarr companion that reports completion only after
 checking track count, decode integrity, duration, and tags; publishes from
 staging only after those checks; fingerprints input content to avoid accidental
 duplicate work; and exposes structured, redacted diagnostics. PCM WAV+CUE
-is in that same CI gate, next to FLAC+CUE.
+is in that same CI gate, next to FLAC+CUE. Audio that is not 16-bit 44.1 kHz
+stereo is split at CUE sample offsets instead of being handed to shntool.
 
 Choose **Unpackerr** when FLAC/CUE splitting should be one capability inside an
 existing, broader Starr extraction service. Choose **Splittarr** when the
