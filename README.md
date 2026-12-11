@@ -51,13 +51,13 @@ Splittarr, or Flacon is a better fit. Flow: watch (or hook) → split with
 
 - **Watch folders** — detects one image + one `.cue`, queues a job, and writes tracks under a collision-safe album subdirectory of `out_dir` (or in-place)
 - **Verified completion** — a job becomes `completed` only after track count, FLAC decode, duration, and CUE tags (TITLE, ARTIST, ALBUM, TRACKNUMBER) match. Output is staged, then published. Originals stay in place
-- **Inputs** — single-file FLAC+CUE and PCM WAV+CUE (WAV is split to FLAC). A second `.cue`, a second `FILE`, and APE are rejected or unsupported
+- **Inputs** — single-file FLAC+CUE and PCM WAV+CUE (WAV is split to FLAC). A second `.cue`, a second `FILE`, and APE are rejected or unsupported. Accepted and rejected cases, including multi-disc names and various artists, are listed in [corpus policies](docs/corpus-policies.md)
 - **Lidarr Connect** — `POST /api/v1/hooks/lidarr` (+ [custom script](scripts/lidarr-custom-script.sh)); understands real Connect payloads (`trackFiles[].path`, Lidarr env vars). Webhook test payloads are accepted
 - **Lidarr import** — optional. After a verified split, Cuearr can request `DownloadedAlbumsScan`. Split status and import status are separate; a failed import does not un-complete the split. This request is tested against a fake Lidarr; a live server is not in CI
-- **Embedded UI** — queue (`queued`, `running`, `publishing`), history/logs, settings, manual retry, and “Request import” (port **8787**)
+- **Embedded UI** — queue (`queued`, `running`, `publishing`), history/logs, settings, manual retry, and Lidarr import status (`Not requested`, `Waiting on Lidarr`, `Imported`, `Import failed`, `Skipped`) on port **8787**
 - **Auth** — local password, API key (`X-Api-Key`), optional **OIDC** (e.g. Authentik) with email-domain allow-list + `email_verified`. Redacted diagnostics export
 - **Engine** — **shntool** (+ cuetools/flac in the container). The native Go splitter is deferred; selecting it returns `400` ([#10](https://github.com/marcatos/cuearr/issues/10))
-- **Persistence** — SQLite jobs + settings; UI settings apply at runtime (watcher restart when watch dirs change); [job fingerprint](docs/fingerprint.md) includes the full image content hash
+- **Persistence** — SQLite jobs + settings; UI settings apply at runtime (watcher restart when watch dirs change); [job fingerprint](docs/fingerprint.md) includes the full image content hash. [Backup, restore, and migrations](docs/sqlite-backup.md)
 - **Packaging** — binary releases, Docker/Compose, Helm, Proxmox LXC script, Unraid template (Unraid is packaged, not a verified install path)
 
 ## Start here
