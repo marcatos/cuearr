@@ -18,15 +18,15 @@
 
 ## Status
 
-**v0.5.1** is current: [binaries + notes](https://github.com/marcatos/cuearr/releases/tag/v0.5.1), container [`ghcr.io/marcatos/cuearr:v0.5.1`](https://github.com/marcatos/cuearr/pkgs/container/cuearr) (`:latest` tracks the newest tag). See [releasing](docs/releasing.md).
+**v0.6.0** is current: [binaries + notes](https://github.com/marcatos/cuearr/releases/tag/v0.6.0), container [`ghcr.io/marcatos/cuearr:v0.6.0`](https://github.com/marcatos/cuearr/pkgs/container/cuearr) (`:latest` tracks the newest tag). See [releasing](docs/releasing.md) and the [changelog](CHANGELOG.md).
 
-**Shipped:** **B1**–**B3** (verified splits, [file reliability](docs/file-reliability.md), [assisted beta](docs/beta.md)) · **B4** Lidarr import state/connector + WAV+CUE · **B6** [competitive comparison](docs/competitive-comparison.md)
+**Shipped:** **B1**–**B3** (verified splits, [file reliability](docs/file-reliability.md), [assisted beta](docs/beta.md)) · **B4** Lidarr import state/connector + WAV+CUE · **B6** [competitive comparison](docs/competitive-comparison.md) · **B5** [corpus policies](docs/corpus-policies.md) and [SQLite backup](docs/sqlite-backup.md)
 
-**Later (B5):** [#28](https://github.com/marcatos/cuearr/issues/28) corpus/SQLite · [#29](https://github.com/marcatos/cuearr/issues/29) Unraid verified · [#10](https://github.com/marcatos/cuearr/issues/10) native engine (deferred).
+**Later (B5):** [#29](https://github.com/marcatos/cuearr/issues/29) Unraid verified · [#10](https://github.com/marcatos/cuearr/issues/10) native engine (deferred).
 
 **Roadmap:** [Project board](https://github.com/users/marcatos/projects/1) · [Milestones](https://github.com/marcatos/cuearr/milestones) · [product strategy](docs/product-strategy-2026-09-10.md) · [batches B1–B6](docs/roadmap-batches.md) · [Issues](https://github.com/marcatos/cuearr/issues)
 
-**Verified integration (B1 + B4):** [Lidarr/Plex demo path](docs/lidarr-plex-demo.md) (incl. Path C import request) · [compatibility matrix](docs/compatibility-matrix.md) (automated tests; Docker smoke [succeeded](https://github.com/marcatos/cuearr/actions/runs/48550641879) on 2026-12-10). Live Lidarr and Plex stay operator checks.
+**Verified integration (B1 + B4):** [Lidarr/Plex demo path](docs/lidarr-plex-demo.md) (incl. Path C import request) · [compatibility matrix](docs/compatibility-matrix.md) (automated tests; Docker smoke [succeeded](https://github.com/marcatos/cuearr/actions/runs/48550641879) on 2026-12-10). One live Lidarr import is recorded in the [Path C proof](docs/lidarr-pathc-proof-2026-12-10.md). Plex playback stays an operator check.
 
 **Beta:** [10-minute onboarding](docs/onboarding.md) first (synthetic album, no Lidarr) · then [recruitment + reporting](docs/beta.md).
 
@@ -47,13 +47,13 @@ fingerprinting, and actionable diagnostics matter. See the
 Splittarr, or Flacon is a better fit. Flow: watch (or hook) → split with
 **shntool** → verify → publish ready tracks where Lidarr looks.
 
-## What it does (v0.5.1)
+## What it does (v0.6.0)
 
 - **Watch folders** — detects one image + one `.cue`, queues a job, and writes tracks under a collision-safe album subdirectory of `out_dir` (or in-place)
 - **Verified completion** — a job becomes `completed` only after track count, FLAC decode, duration, and CUE tags (TITLE, ARTIST, ALBUM, TRACKNUMBER) match. Output is staged, then published. Originals stay in place
 - **Inputs** — single-file FLAC+CUE and PCM WAV+CUE (WAV is split to FLAC). A second `.cue`, a second `FILE`, and APE are rejected or unsupported. Accepted and rejected cases, including multi-disc names and various artists, are listed in [corpus policies](docs/corpus-policies.md)
 - **Lidarr Connect** — `POST /api/v1/hooks/lidarr` (+ [custom script](scripts/lidarr-custom-script.sh)); understands real Connect payloads (`trackFiles[].path`, Lidarr env vars). Webhook test payloads are accepted
-- **Lidarr import** — optional. After a verified split, Cuearr can request `DownloadedAlbumsScan`. Split status and import status are separate; a failed import does not un-complete the split. This request is tested against a fake Lidarr; a live server is not in CI
+- **Lidarr import** — optional. After a verified split, Cuearr requests `DownloadedAlbumsScan` and waits until Lidarr finishes the command. The published folder is `Artist - Album` or `Artist - Album (Year)`. Split status and import status stay separate; a failed or skipped import can be requested again. CI uses a fake Lidarr. One live import is in the [Path C proof](docs/lidarr-pathc-proof-2026-12-10.md)
 - **Embedded UI** — queue (`queued`, `running`, `publishing`), history/logs, settings, manual retry, and Lidarr import status (`Not requested`, `Waiting on Lidarr`, `Imported`, `Import failed`, `Skipped`) on port **8787**
 - **Auth** — local password, API key (`X-Api-Key`), optional **OIDC** (e.g. Authentik) with email-domain allow-list + `email_verified`. Redacted diagnostics export
 - **Engine** — **shntool** (+ cuetools/flac in the container). The native Go splitter is deferred; selecting it returns `400` ([#10](https://github.com/marcatos/cuearr/issues/10))
