@@ -1,6 +1,6 @@
 # 10-minute onboarding (beta)
 
-First path for a new user: run **Cuearr v0.8.0** in Docker, drop a synthetic album in the watch folder, and confirm verified tracks in `out`. No Lidarr required for this smoke test. Lidarr comes after, in the [demo path](lidarr-plex-demo.md).
+First path for a new user: run **Cuearr v0.8.1** in Docker, drop a synthetic album in the watch folder, and confirm verified tracks in `out`. No Lidarr required for this smoke test. Lidarr comes after, in the [demo path](lidarr-plex-demo.md).
 
 ## Prerequisites
 
@@ -10,7 +10,7 @@ First path for a new user: run **Cuearr v0.8.0** in Docker, drop a synthetic alb
 
 ## 1. Start Cuearr with watch + out dirs
 
-From the repo root, use the published image (`ghcr.io/marcatos/cuearr:latest`, which tracks the newest release; today that is v0.8.0):
+From the repo root, use the published image (`ghcr.io/marcatos/cuearr:latest`, which tracks the newest release; today that is v0.8.1):
 
 ```bash
 cd deploy/docker
