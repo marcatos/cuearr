@@ -10,6 +10,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - CI runs a real shntool split of a two-`FILE` CUE (two tracks on each image). A live run of that shape is recorded in [the 2026-12-11 note](docs/multifile-live-2026-12-11.md).
+
+## [0.8.0] - 2026-12-11
+
+### Added
+
+- CUE text is read as UTF-8 (a BOM is stripped). Bytes that are not UTF-8 are read as Shift-JIS when they form Shift-JIS pairs, and as Windows-1252 otherwise.
+- A `FILE` with a single track is encoded to one FLAC. shntool is not asked to cut an index that is only `00:00:00`.
+
+### Changed
+
+- APE and WavPack images are rejected before a split, with a job-page hint. Pregap audio before the first `INDEX 01` is not published as a track. File names stop at 80 characters.
 - [Troubleshooting](docs/troubleshooting.md), the [Plex-after-import](docs/plex-after-import.md) flow, and a [beta announcement draft](docs/beta-announcement.md) for the maintainer to post.
 - Onboarding names the fixture folder `Cuearr Test - Fixture Album`.
 
@@ -54,7 +65,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - README, onboarding, and the competitive comparison describe this release, including PCM WAV+CUE and the separate Lidarr import state.
 
-[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/marcatos/cuearr/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/marcatos/cuearr/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/marcatos/cuearr/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/marcatos/cuearr/compare/v0.5.1...v0.6.0

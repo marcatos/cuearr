@@ -615,6 +615,73 @@ FILE "disc2.flac" WAVE
 	}
 }
 
+func TestRunJob_EncodesSingleTrackImages(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	album := filepath.Join(root, "album")
+	if err := os.MkdirAll(album, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cue := `PERFORMER "Ada Lovelace"
+TITLE "Singles"
+FILE "disc1.flac" WAVE
+  TRACK 01 AUDIO
+    TITLE "Only One"
+    INDEX 01 00:00:00
+FILE "disc2.flac" WAVE
+  TRACK 01 AUDIO
+    TITLE "Only Two"
+    INDEX 01 00:00:00
+`
+	job := domain.Job{
+		ID: "job-single", Fingerprint: "fp-single",
+		CuePath: writeCueIn(t, album, cue), ImagePath: filepath.Join(album, "disc1.flac"),
+		Status: domain.JobQueued,
+	}
+	store := &fakeJobStore{}
+	if _, err := store.Create(ctx, job); err != nil {
+		t.Fatal(err)
+	}
+	splitter := &fakeSplitter{}
+	inspector := &fakeFLACInspector{info: map[string]ports.FLACInfo{
+		"disc1.flac":   {Duration: 3 * time.Second},
+		"disc2.flac":   {Duration: 3 * time.Second},
+		"encoded.flac": {Duration: 3 * time.Second},
+	}}
+	runner := app.JobRunner{
+		Store: store, Splitter: splitter, Encoder: writeEncoder{},
+		Inspector: inspector, Tagger: &fakeFLACTagger{}, Preflight: &fakePreflight{},
+		ReadFile: os.ReadFile,
+	}
+	got, err := runner.RunJob(ctx, job, filepath.Join(root, "out"), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(splitter.outDirs) != 0 {
+		t.Fatalf("shntool was called: %v", splitter.outDirs)
+	}
+	entries, err := os.ReadDir(got.OutDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := make([]string, 0)
+	for _, entry := range entries {
+		if strings.HasSuffix(entry.Name(), ".flac") {
+			names = append(names, entry.Name())
+		}
+	}
+	sort.Strings(names)
+	if strings.Join(names, ",") != "1-01 - Only One.flac,2-01 - Only Two.flac" {
+		t.Fatalf("files=%v", names)
+	}
+}
+
+type writeEncoder struct{}
+
+func (writeEncoder) EncodeFLAC(_ context.Context, _, dest string) error {
+	return os.WriteFile(dest, []byte("flac"), 0o644)
+}
+
 type sequenceSplitter struct {
 	outputs [][]string
 	plans   []domain.SplitPlan

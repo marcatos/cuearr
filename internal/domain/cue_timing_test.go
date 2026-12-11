@@ -28,6 +28,19 @@ func TestParseCueIndex(t *testing.T) {
 	}
 }
 
+func TestExpectedTrackDurations_pregapIsNotATrack(t *testing.T) {
+	sheet := CueSheet{Tracks: []CueTrack{{
+		Number: 1, Index00: "00:00:00", Index01: "00:02:00",
+	}}}
+	durs, err := ExpectedTrackDurations(sheet, 5*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(durs) != 1 || durs[0] != 3*time.Second {
+		t.Fatalf("durs=%v, want the audio after INDEX 01 only", durs)
+	}
+}
+
 func TestExpectedTrackDurations_twoTracksSixSeconds(t *testing.T) {
 	sheet := CueSheet{
 		Tracks: []CueTrack{

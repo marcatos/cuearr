@@ -22,7 +22,7 @@ The form asks for a password only. There is no username. The password is the one
 | multiple CUE | Leave one `.cue` in the album folder. |
 | image file not found | Copy every audio file named in the CUE into that folder. |
 | duration / track count | The image and the CUE are not the same album, or the indexes do not match the audio length. |
-| shntool / no split points | A `FILE` whose only index is `00:00:00` gives shntool nothing to cut. Add a later track index, or split that image only when it has at least two tracks. |
+| single-track image | Cuearr encodes that image with `flac` instead of asking shntool to cut a single index at `00:00:00`. Install `flac` and retry if the encoder is missing. |
 | shntool / exited | The image is missing `shntool`, `cuetools`, or `flac`, or shntool rejected the file. The log has the command. |
 
 The job page repeats a short version of these hints. Retry is on the failed job; it keeps the attempt history.

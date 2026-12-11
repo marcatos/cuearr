@@ -171,6 +171,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, scanAll fun
 	preflight := app.Preflight{Probe: fsadapter.NewFileSafetyProbe(), Log: log}
 	worker := &app.Worker{
 		Store:        store,
+		Encoder:      audioMetadata,
 		Inspector:    audioMetadata,
 		WAVInspector: wavMetadata,
 		Tagger:       audioMetadata,

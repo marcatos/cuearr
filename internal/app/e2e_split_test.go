@@ -257,6 +257,67 @@ FILE "disc2.wav" WAVE
 	}
 }
 
+func TestE2E_RunJobEncodesSingleTrackFiles(t *testing.T) {
+	requireE2EExecutable(t, "flac")
+	requireE2EExecutable(t, "metaflac")
+	album := t.TempDir()
+	for _, name := range []string{"disc1.wav", "disc2.wav"} {
+		if err := writeSilenceWAV(filepath.Join(album, name), 3); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cue := `PERFORMER "Cuearr Test"
+TITLE "Single Tracks"
+FILE "disc1.wav" WAVE
+  TRACK 01 AUDIO
+    TITLE "Only One"
+    INDEX 01 00:00:00
+FILE "disc2.wav" WAVE
+  TRACK 01 AUDIO
+    TITLE "Only Two"
+    INDEX 01 00:00:00
+`
+	if err := os.WriteFile(filepath.Join(album, "album.cue"), []byte(cue), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+	commandRunner := e2eExecRunner{}
+	audio := metaflac.New(commandRunner, "metaflac")
+	store := &fakeJobStore{}
+	job := domain.Job{
+		ID: "e2e-single", Fingerprint: "e2e-single",
+		CuePath: filepath.Join(album, "album.cue"), ImagePath: filepath.Join(album, "disc1.wav"),
+		Status: domain.JobQueued, Engine: "shntool",
+	}
+	if _, err := store.Create(ctx, job); err != nil {
+		t.Fatal(err)
+	}
+	runner := app.JobRunner{
+		Store: store, Splitter: shntool.New(commandRunner, "shntool"), Encoder: audio,
+		Inspector: audio, Tagger: audio, WAVInspector: wavduration.New(nil),
+		Preflight: &fakePreflight{},
+	}
+	finished, err := runner.RunJob(ctx, job, t.TempDir(), false)
+	if err != nil {
+		t.Fatalf("run job: %v (log=%q)", err, finished.Log)
+	}
+	entries, err := os.ReadDir(finished.OutDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, entry := range entries {
+		if strings.HasSuffix(entry.Name(), ".flac") {
+			names = append(names, entry.Name())
+		}
+	}
+	sort.Strings(names)
+	if strings.Join(names, ",") != "1-01 - Only One.flac,2-01 - Only Two.flac" {
+		t.Fatalf("files=%v log=%q", names, finished.Log)
+	}
+}
+
 func writeSilenceWAV(path string, seconds int) error {
 	const (
 		rate     = 44100

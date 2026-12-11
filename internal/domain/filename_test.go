@@ -1,6 +1,7 @@
 package domain_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/marcatos/cuearr/internal/domain"
@@ -103,6 +104,13 @@ func TestTrackFileNameKeepsUnicode(t *testing.T) {
 	got := domain.TrackFileName(domain.CueTrack{Number: 4, Title: "Café — 東京"})
 	if got != "04 - Café — 東京.flac" {
 		t.Fatalf("name=%q", got)
+	}
+}
+
+func TestSanitizeFileComponentTruncatesVeryLongNames(t *testing.T) {
+	got := domain.SanitizeFileComponent(strings.Repeat("a", 200))
+	if len([]rune(got)) != 80 {
+		t.Fatalf("len=%d name=%q", len([]rune(got)), got)
 	}
 }
 

@@ -31,8 +31,9 @@ func ParseCue(data []byte) (CueSheet, error) {
 	var sheet CueSheet
 	var cur *CueTrack
 	var pendingDisc int
+	decoded, _ := DecodeCueBytes(data)
 
-	sc := bufio.NewScanner(bytes.NewReader(data))
+	sc := bufio.NewScanner(bytes.NewReader(decoded))
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
 		if line == "" {
