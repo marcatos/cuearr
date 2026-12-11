@@ -70,4 +70,4 @@ When that job is `completed` and the two FLACs are in `out/`, wire Lidarr:
 
 **[Lidarr / Plex demo path](lidarr-plex-demo.md)** — folder layout, webhook URL, API key, custom script, and the optional Lidarr import (Path C). CI checks the webhook and the import-request payload. It does not run your Lidarr or Plex. The Plex step is [documented](plex-after-import.md), not automated.
 
-For other installers (Unraid, Helm, binary), see the [README](../README.md#homelab-install-paths). Unraid has a template; it is not a verified install path yet.
+For other installers (Unraid, Helm, binary), see the [README](../README.md#homelab-install-paths). Unraid has a template, checked on Unraid 7.4.0 Pro on 2026-12-11 ([live check](unraid-plex-live-2026-12-11.md)).

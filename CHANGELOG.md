@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The Unraid template now passes `--user 99:100`. The image runs as uid 1000, but Unraid creates the appdata share as `nobody:users`, so a container started from the old template stopped at `unable to open database file`. Checked on Unraid 7.4.0 Pro: the container runs, the web UI answers, and a CUE album splits and imports.
+
 ## [0.10.2] - 2026-12-11
 
 ### Fixed

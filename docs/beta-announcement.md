@@ -21,6 +21,6 @@ What you can try:
 
 Please use an album you are allowed to process. Do not attach the audio to a GitHub issue. A CUE sheet and the job log are enough.
 
-Not in this beta: the native Go splitter. The Unraid template parses on Unraid 7.4.0. The trial VM now uses a real USB flash that Lime Technology accepts, but that GUID is already registered as Pro and is not eligible for a new trial. An isolated Plex, not the live music server, accepted a library refresh from Cuearr without a Plex.tv claim.
+Not in this beta: the native Go splitter. The Unraid template was installed and run on Unraid 7.4.0 Pro: the container started, the web UI answered, and a CUE album split and imported. It needs `--user 99:100`, which the template now sets. An isolated Plex, not the live music server, accepted a library refresh from Cuearr without a Plex.tv claim.
 
 Signup: open a Beta tester issue from https://github.com/marcatos/cuearr/issues/new/choose

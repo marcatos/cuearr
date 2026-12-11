@@ -22,7 +22,7 @@
 
 **Shipped:** **B1**–**B3** (verified splits, [file reliability](docs/file-reliability.md), [assisted beta](docs/beta.md)) · **B4** Lidarr import state/connector + WAV+CUE · **B6** [competitive comparison](docs/competitive-comparison.md) · **B5** [corpus policies](docs/corpus-policies.md) and [SQLite backup](docs/sqlite-backup.md)
 
-**Later (B5):** [#29](https://github.com/marcatos/cuearr/issues/29) Unraid verified · [#10](https://github.com/marcatos/cuearr/issues/10) native engine (deferred).
+**Later (B5):** [#29](https://github.com/marcatos/cuearr/issues/29) Unraid verified (done 2026-12-11) · [#10](https://github.com/marcatos/cuearr/issues/10) native engine (deferred).
 
 **Roadmap:** [Project board](https://github.com/users/marcatos/projects/1) · [Milestones](https://github.com/marcatos/cuearr/milestones) · [product strategy](docs/product-strategy-2026-09-10.md) · [batches B1–B6](docs/roadmap-batches.md) · [Issues](https://github.com/marcatos/cuearr/issues)
 
@@ -59,7 +59,7 @@ verify → publish ready tracks where Lidarr looks.
 - **Auth** — local password, API key (`X-Api-Key`), optional **OIDC** (e.g. Authentik) with email-domain allow-list + `email_verified`. Redacted diagnostics export
 - **Engine** — shntool for 16-bit 44.1 kHz stereo, and `flac` sample offsets for every other layout (cuetools, flac, and ffmpeg are in the container). The native Go splitter is deferred; selecting it returns `400` ([#10](https://github.com/marcatos/cuearr/issues/10))
 - **Persistence** — SQLite jobs + settings; UI settings apply at runtime (watcher restart when watch dirs change); [job fingerprint](docs/fingerprint.md) includes the full image content hash. [Backup, restore, and migrations](docs/sqlite-backup.md)
-- **Packaging** — binary releases, Docker/Compose, Helm, Proxmox LXC script, Unraid template (Unraid is packaged, not a verified install path)
+- **Packaging** — binary releases, Docker/Compose, Helm, Proxmox LXC script, Unraid template (verified on Unraid 7.4.0 Pro with Docker, see [the live check](docs/unraid-plex-live-2026-12-11.md))
 
 ## Start here
 
@@ -101,6 +101,7 @@ Open **http://\<host\>:8787**. Volumes: `cuearr-data` → `/data`, `./watch` →
 1. Docker → Add Container → Template, or copy [`cuearr.xml`](deploy/unraid/cuearr.xml) into `/boot/config/plugins/dockerMan/templates-user/`.
 2. Map **appdata** → `/data`, incoming image+CUE → `/watch`, Lidarr-ready tracks → `/out`.
 3. Set `CUEARR_INITIAL_PASSWORD` on first boot.
+4. Leave **Extra Parameters** at `--user 99:100`. The image runs as uid 1000, and Unraid creates the share folders as `nobody:users` (99:100), so without it Cuearr stops with `unable to open database file`.
 
 Icon URL (CA / template):  
 `https://raw.githubusercontent.com/marcatos/cuearr/main/docs/branding/cuearr-icon.png`

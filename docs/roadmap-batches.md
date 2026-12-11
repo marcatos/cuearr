@@ -35,7 +35,7 @@ Project Status: **Todo** = active ready · **Blocked** = waiting on dependency �
 **B5 — Stability & community**, as of the [2026-12-11 checkpoint](checkpoint-2026-12-11.md):
 
 1. [#28](https://github.com/marcatos/cuearr/issues/28) corpus policies and SQLite backup are shipped in v0.7–v0.8. Pregap is not a separate track.
-2. [#29](https://github.com/marcatos/cuearr/issues/29) Unraid template is unverified.
+2. [#29](https://github.com/marcatos/cuearr/issues/29) Unraid template was verified on Unraid 7.4.0 Pro on 2026-12-11; the install needed `--user 99:100`.
 3. [#10](https://github.com/marcatos/cuearr/issues/10) native engine remains deferred.
 
 **Completed:** **B1**–**B4** and **B6** ([competitive comparison](competitive-comparison.md)). Lidarr Path C has one live proof. Plex playback does not.

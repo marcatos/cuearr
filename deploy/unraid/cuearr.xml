@@ -9,12 +9,12 @@
   <Privileged>false</Privileged>
   <Support>https://github.com/marcatos/cuearr/issues</Support>
   <Project>https://github.com/marcatos/cuearr</Project>
-  <Overview>Cuearr watches image+CUE albums (or Lidarr webhooks), splits them with shntool into per-track files, and drops them where Lidarr/Plex can import. Homelab *arr companion — password/API key/OIDC, SQLite queue, port 8787. The image includes ffmpeg and flac. 16-bit 44.1 kHz stereo is split with shntool. Other rates and bit depths are split at exact CUE sample offsets. APE and WavPack are decoded first. Lidarr command timeout and pregap are Settings values stored in SQLite (timeout default 10 minutes, pregap default drop). The image tag latest follows the newest release. On Unraid 7.4.0 the template parses (port 8787, three paths, masked password and API key). It has not been installed: the physical USB GUID is already registered as Pro and is not eligible for a new trial.</Overview>
+  <Overview>Cuearr watches image+CUE albums (or Lidarr webhooks), splits them with shntool into per-track files, and drops them where Lidarr/Plex can import. Homelab *arr companion — password/API key/OIDC, SQLite queue, port 8787. The image includes ffmpeg and flac. 16-bit 44.1 kHz stereo is split with shntool. Other rates and bit depths are split at exact CUE sample offsets. APE and WavPack are decoded first. Lidarr command timeout and pregap are Settings values stored in SQLite (timeout default 10 minutes, pregap default drop). The image tag latest follows the newest release. Verified on Unraid 7.4.0 Pro: the template parses and the container runs. The image user is uid 1000, so the template sets --user 99:100 (nobody:users); without it the container cannot open its database in the Unraid appdata share.</Overview>
   <Category>MediaApp:Music Tools:</Category>
   <WebUI>http://[IP]:[PORT:8787]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/marcatos/cuearr/main/deploy/unraid/cuearr.xml</TemplateURL>
   <Icon>https://raw.githubusercontent.com/marcatos/cuearr/main/docs/branding/cuearr-icon.png</Icon>
-  <ExtraParams/>
+  <ExtraParams>--user 99:100</ExtraParams>
   <PostArgs/>
   <Config Name="Web UI" Target="8787" Default="8787" Mode="tcp" Description="Cuearr HTTP UI and API" Type="Port" Display="always" Required="true" Mask="false">8787</Config>
   <Config Name="Appdata" Target="/data" Default="/mnt/user/appdata/cuearr" Mode="rw" Description="SQLite database and settings (/data)" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/cuearr</Config>
