@@ -91,6 +91,8 @@ Collect outcomes via voluntary beta and local diagnostics — no mandatory telem
 
 Keep investing if at least five users still run it and can name a concrete advantage over alternatives. If interest is episodic, maintain a small stable utility. Expand formats only where demand and tests justify support cost.
 
+The 2026-12-11 reading of this test is in [the checkpoint](checkpoint-2026-12-11.md): no cohort yet, so Cuearr stays a small utility. Lidarr import has one live proof. Plex and Unraid do not.
+
 ### Method and limits
 
 Static analysis of checkout `18629d4`, docs, UI source, and CI. `go test ./...` passes; the explicit E2E test skips when `shntool` is missing from PATH. Not verified: UI boot, container, real audio, Lidarr/Plex import, or adoption. Code observations are facts; priorities, targets, and positioning are recommendations.

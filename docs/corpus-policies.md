@@ -1,6 +1,6 @@
 # Corpus policies
 
-These are the albums Cuearr v0.8.0 accepts or rejects. The splitter is shntool. The native Go engine stays unimplemented ([#10](https://github.com/marcatos/cuearr/issues/10)).
+These are the albums Cuearr v0.8.1 accepts or rejects. The splitter is shntool. The native Go engine stays unimplemented ([#10](https://github.com/marcatos/cuearr/issues/10)).
 
 ## Accepted
 

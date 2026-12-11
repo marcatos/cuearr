@@ -13,6 +13,7 @@ type Server struct {
 	mux        *http.ServeMux
 	settingsMu sync.Mutex
 	scanWG     sync.WaitGroup
+	loginLimit *auth.LoginLimiter
 }
 
 // WaitScans joins background scans after HTTP handlers have been shut down.
@@ -25,7 +26,7 @@ func New(deps Deps) *Server {
 			return err
 		}
 	}
-	s := &Server{deps: deps, mux: http.NewServeMux()}
+	s := &Server{deps: deps, mux: http.NewServeMux(), loginLimit: auth.NewLoginLimiter()}
 	s.routes()
 	return s
 }

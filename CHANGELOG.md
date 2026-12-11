@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-11
+
+### Added
+
+- Login locks for ten minutes after eight failed passwords from the same TCP address.
+- Cookie-authenticated POST, PUT, and DELETE require `X-Cuearr-Request: 1`. The web UI sends it. API-key clients do not need it.
+- [Reverse proxy](docs/reverse-proxy.md) notes the public health check, the uid 1000 container user, and the session cookie.
+- [Checkpoint 2026-12-11](docs/checkpoint-2026-12-11.md) records the 90-day reading: Lidarr Path C is proved, Plex and Unraid are not, and there is no tester cohort yet.
+
 ### Added
 
 - CI runs a real shntool split of a two-`FILE` CUE (two tracks on each image). A live run of that shape is recorded in [the 2026-12-11 note](docs/multifile-live-2026-12-11.md).
@@ -65,7 +74,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - README, onboarding, and the competitive comparison describe this release, including PCM WAV+CUE and the separate Lidarr import state.
 
-[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/marcatos/cuearr/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/marcatos/cuearr/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/marcatos/cuearr/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/marcatos/cuearr/compare/v0.6.0...v0.6.1

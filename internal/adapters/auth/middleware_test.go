@@ -135,6 +135,41 @@ func TestMiddleware_BootstrapSettingsAuthDeniedWhenPasswordSet(t *testing.T) {
 	}
 }
 
+func TestMiddleware_SessionMutationRequiresRequestHeader(t *testing.T) {
+	secret := []byte("test-session-secret")
+	cookie, err := auth.NewSessionCookie(secret, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := testMiddleware(t, "$2a$10$hashed", testAPIKey)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/jobs/scan", nil)
+	req.AddCookie(cookie)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/jobs/scan", nil)
+	req.AddCookie(cookie)
+	req.Header.Set("X-Cuearr-Request", "1")
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestMiddleware_APIKeyMutationSkipsRequestHeader(t *testing.T) {
+	handler := testMiddleware(t, "$2a$10$hashed", testAPIKey)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/jobs/scan", nil)
+	req.Header.Set("X-Api-Key", testAPIKey)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status=%d", rec.Code)
+	}
+}
+
 func TestMiddleware_BootstrapSettingsAuthDeniedFromRemote(t *testing.T) {
 	handler := testMiddleware(t, "", testAPIKey)
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/settings/auth", nil)

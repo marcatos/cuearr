@@ -41,6 +41,12 @@ func (m *Middleware) Wrap(next http.Handler) http.Handler {
 			return
 		}
 		if c, err := r.Cookie(SessionCookieName); err == nil && ValidSessionCookie(m.cfg.SessionSecret, c) {
+			if isUnsafeMethod(r.Method) && r.Header.Get("X-Cuearr-Request") != "1" {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusForbidden)
+				_, _ = w.Write([]byte(`{"error":"missing X-Cuearr-Request header"}`))
+				return
+			}
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -48,6 +54,15 @@ func (m *Middleware) Wrap(next http.Handler) http.Handler {
 		w.WriteHeader(http.StatusUnauthorized)
 		_, _ = w.Write([]byte(`{"error":"unauthorized"}`))
 	})
+}
+
+func isUnsafeMethod(method string) bool {
+	switch method {
+	case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+		return true
+	default:
+		return false
+	}
 }
 
 func isPublicAPI(r *http.Request) bool {
