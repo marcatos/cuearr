@@ -18,6 +18,8 @@ func TestCueIndexSamples_CommonRates(t *testing.T) {
 		{48000, "00:01:00", 48000},
 		{88200, "00:00:01", 1176},
 		{44100, "00:01:00", 44100},
+		// 22050 is not a multiple of 75. One frame truncates: 22050/75 = 294.
+		{22050, "00:00:01", 294},
 	}
 	for _, tc := range cases {
 		got, err := CueIndexSamples(tc.index, tc.rate)

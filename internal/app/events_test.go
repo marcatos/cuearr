@@ -48,6 +48,17 @@ func TestEvents_CompletedAndImportedCanRefreshPlex(t *testing.T) {
 	}
 }
 
+func TestEvents_SkipsWebhookWhenURLEmpty(t *testing.T) {
+	hooks := &recordNotifier{}
+	events := app.Events{Webhook: hooks}
+	events.AfterJob(context.Background(), domain.Settings{}, domain.Job{
+		ID: "job-1", Status: domain.JobCompleted, ImportStatus: domain.ImportFailed, OutDir: "/out/Album",
+	})
+	if len(hooks.events) != 0 {
+		t.Fatalf("events=%v", hooks.events)
+	}
+}
+
 func TestEvents_SkipsPlexWhenDisabled(t *testing.T) {
 	plex := &recordPlex{}
 	events := app.Events{Plex: plex}
