@@ -15,6 +15,7 @@ These are the albums Cuearr v0.6 accepts or rejects. The splitter is shntool. Th
 | Album `PERFORMER` empty, every named track shares one performer | That performer is used |
 | Album `PERFORMER` empty, track performers differ | Artist component is `Various Artists` |
 | `REM DISCNUMBER` on a single image | One album folder. Track files are `D-NN - Title.flac` |
+| Several `FILE` lines, each a basename in the album folder | Each image is split. Tracks land in the same `Artist - Album (Year)` folder. Disc numbers come from `REM DISCNUMBER`, or from the file order when that tag is absent |
 | `INDEX 00` (pregap) | Stored only. Track length starts at `INDEX 01` |
 | Windows reserved names (`CON`, `AUX`, `COM1`, …) | A trailing `_` is added so the file can be created |
 
@@ -24,7 +25,8 @@ The published directory is one leaf, `Artist - Album` or `Artist - Album (Year)`
 
 | Case | Result |
 |---|---|
-| A second `FILE` in the same CUE | `ErrMultiFileCue`. Separate disc images are not split |
+| A `FILE` name that is a path (`disc1/album.flac` or `../other.flac`) | Rejected. The audio file must sit next to the CUE sheet |
+| A named `FILE` that is not in the album folder | Rejected before the job is queued |
 | A second `.cue` beside the image | Rejected at detection |
 | APE or other non-FLAC/PCM-WAV images | Unsupported |
 | Non-PCM WAV | Unsupported |

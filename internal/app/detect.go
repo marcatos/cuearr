@@ -57,14 +57,22 @@ func DetectAlbum(
 		return domain.SplitPlan{}, err
 	}
 
-	img, err := imageIdentity(plan.ImagePath, statFile, hashFile)
-	if err != nil {
-		return domain.SplitPlan{}, err
+	paths := plan.ImagePaths
+	if len(paths) == 0 {
+		paths = []string{plan.ImagePath}
+	}
+	images := make([]domain.ImageFingerprint, 0, len(paths))
+	for _, imagePath := range paths {
+		img, err := imageIdentity(imagePath, statFile, hashFile)
+		if err != nil {
+			return domain.SplitPlan{}, err
+		}
+		images = append(images, domain.ImageFingerprint{Path: imagePath, Identity: img})
 	}
 	if err := ctx.Err(); err != nil {
 		return domain.SplitPlan{}, err
 	}
-	plan.Fingerprint = domain.Fingerprint(plan.CuePath, plan.ImagePath, cueBytes, img)
+	plan.Fingerprint = domain.FingerprintAlbum(plan.CuePath, cueBytes, images)
 	return plan, nil
 }
 

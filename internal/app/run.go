@@ -85,14 +85,8 @@ func (r JobRunner) RunJob(ctx context.Context, job domain.Job, outDir string, in
 		return runErr
 	}
 
-	plan := domain.SplitPlan{
-		CuePath:   job.CuePath,
-		ImagePath: job.ImagePath,
-		WorkDir:   filepath.Dir(job.ImagePath),
-	}
-
 	splitStart := time.Now()
-	result, splitErr := r.Splitter.Split(ctx, plan, staging)
+	result, splitErr := r.splitJob(ctx, job, staging)
 	splitMs := time.Since(splitStart).Milliseconds()
 	log.Info("run job split finished", "job_id", job.ID, "duration_ms", splitMs, "ok", splitErr == nil)
 
@@ -108,27 +102,6 @@ func (r JobRunner) RunJob(ctx context.Context, job domain.Job, outDir string, in
 		runErr := cleanup(errors.New("split produced no output files"))
 		return r.failJob(ctx, finished, result, runErr, log)
 	}
-
-	imageInfo, err := r.inspectSource(ctx, job.ImagePath)
-	if err != nil {
-		runErr := cleanup(fmt.Errorf("inspect source image %q: %w", job.ImagePath, err))
-		return r.failJob(ctx, finished, result, runErr, log)
-	}
-	if err := r.VerifySplit(ctx, job.CuePath, result.OutputFiles, imageInfo.Duration); err != nil {
-		runErr := cleanup(err)
-		return r.failJob(ctx, finished, result, runErr, log)
-	}
-	sheet, err := r.cueSheet(job.CuePath)
-	if err != nil {
-		runErr := cleanup(err)
-		return r.failJob(ctx, finished, result, runErr, log)
-	}
-	renamed, err := RenameSplitTracks(result.OutputFiles, sheet)
-	if err != nil {
-		runErr := cleanup(err)
-		return r.failJob(ctx, finished, result, runErr, log)
-	}
-	result.OutputFiles = renamed
 
 	stagedFiles := result.OutputFiles
 	result.OutputFiles = publishedPaths(finalOut, stagedFiles)

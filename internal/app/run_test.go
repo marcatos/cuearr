@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -540,6 +541,113 @@ func TestRunJob_VerificationFailureMarksFailed(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRunJob_SplitsEveryFileInTheCue(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	album := filepath.Join(root, "album")
+	if err := os.MkdirAll(album, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"disc1.flac", "disc2.flac"} {
+		if err := os.WriteFile(filepath.Join(album, name), []byte(name), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cue := `PERFORMER "Ada Lovelace"
+TITLE "Notes"
+FILE "disc1.flac" WAVE
+  TRACK 01 AUDIO
+    TITLE "One"
+    INDEX 01 00:00:00
+FILE "disc2.flac" WAVE
+  TRACK 01 AUDIO
+    TITLE "Two"
+    INDEX 01 00:00:00
+`
+	job := domain.Job{
+		ID: "job-multi", Fingerprint: "fp-multi",
+		CuePath: writeCueIn(t, album, cue), ImagePath: filepath.Join(album, "disc1.flac"),
+		Status: domain.JobQueued,
+	}
+	store := &fakeJobStore{}
+	if _, err := store.Create(ctx, job); err != nil {
+		t.Fatal(err)
+	}
+	splitter := &sequenceSplitter{outputs: [][]string{{"d1.flac"}, {"d2.flac"}}}
+	inspector := &fakeFLACInspector{info: map[string]ports.FLACInfo{
+		"disc1.flac": {Duration: 3 * time.Second},
+		"disc2.flac": {Duration: 3 * time.Second},
+		"d1.flac":    {Duration: 3 * time.Second},
+		"d2.flac":    {Duration: 3 * time.Second},
+	}}
+	runner := app.JobRunner{
+		Store: store, Splitter: splitter, Inspector: inspector,
+		Tagger: &fakeFLACTagger{}, Preflight: &fakePreflight{}, ReadFile: os.ReadFile,
+	}
+	got, err := runner.RunJob(ctx, job, filepath.Join(root, "out"), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != domain.JobCompleted {
+		t.Fatalf("status=%q error=%q", got.Status, got.Error)
+	}
+	if len(splitter.plans) != 2 {
+		t.Fatalf("splits=%d", len(splitter.plans))
+	}
+	if filepath.Base(splitter.plans[0].ImagePath) != "disc1.flac" || filepath.Base(splitter.plans[1].ImagePath) != "disc2.flac" {
+		t.Fatalf("images=%s %s", splitter.plans[0].ImagePath, splitter.plans[1].ImagePath)
+	}
+	entries, err := os.ReadDir(got.OutDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		if strings.HasSuffix(entry.Name(), ".flac") {
+			names = append(names, entry.Name())
+		}
+	}
+	sort.Strings(names)
+	if strings.Join(names, ",") != "1-01 - One.flac,2-01 - Two.flac" {
+		t.Fatalf("files=%v", names)
+	}
+}
+
+type sequenceSplitter struct {
+	outputs [][]string
+	plans   []domain.SplitPlan
+}
+
+func (s *sequenceSplitter) Name() string { return "fake" }
+
+func (s *sequenceSplitter) Available(context.Context) error { return nil }
+
+func (s *sequenceSplitter) Split(_ context.Context, plan domain.SplitPlan, outDir string) (ports.SplitResult, error) {
+	s.plans = append(s.plans, plan)
+	names := s.outputs[len(s.plans)-1]
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		return ports.SplitResult{}, err
+	}
+	files := make([]string, 0, len(names))
+	for _, name := range names {
+		path := filepath.Join(outDir, name)
+		if err := os.WriteFile(path, []byte(name), 0o644); err != nil {
+			return ports.SplitResult{}, err
+		}
+		files = append(files, path)
+	}
+	return ports.SplitResult{OutputFiles: files, Log: "split " + filepath.Base(plan.ImagePath)}, nil
+}
+
+func writeCueIn(t *testing.T, dir, content string) string {
+	t.Helper()
+	path := filepath.Join(dir, "album.cue")
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return path
 }
 
 const oneTrackCue = `PERFORMER "Artist"
