@@ -28,7 +28,7 @@
 
 **Verified integration (B1 + B4):** [Lidarr/Plex demo path](docs/lidarr-plex-demo.md) (incl. Path C import request) · [compatibility matrix](docs/compatibility-matrix.md) (automated tests; Docker smoke [succeeded](https://github.com/marcatos/cuearr/actions/runs/48550641879) on 2026-12-10). One live Lidarr import is recorded in the [Path C proof](docs/lidarr-pathc-proof-2026-12-10.md). Plex playback stays an operator check.
 
-**Beta:** [10-minute onboarding](docs/onboarding.md) first (synthetic album, no Lidarr) · then [recruitment + reporting](docs/beta.md).
+**Beta:** [10-minute onboarding](docs/onboarding.md) first (synthetic album, no Lidarr) · then [recruitment + reporting](docs/beta.md). Settings are listed in [settings](docs/settings.md). The overnight review is in [review 2026-12-11](docs/review-2026-12-11.md).
 
 ## Why choose Cuearr
 

@@ -51,7 +51,7 @@ install_packages() {
   msg_info "Installing dependencies…"
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq
-  # ffmpeg decodes APE and WavPack before shntool splits. Extensible WAV is rewritten in process.
+  # flac splits non-CD audio. ffmpeg decodes APE and WavPack. shntool splits 16-bit 44.1 kHz stereo.
   apt-get install -y -qq shntool cuetools flac ffmpeg curl ca-certificates tar
   msg_ok "Packages installed"
 }
