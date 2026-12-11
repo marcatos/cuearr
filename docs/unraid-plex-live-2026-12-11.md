@@ -9,7 +9,7 @@ Production Lidarr (CT136) and production Plex (CT114, `10.100.30.52`) were not c
 | Unraid 7.4.0 trial | pve03 | VM **185** `unraid-test` | `http://10.100.30.185/` | `onboot=0` |
 | Isolated Plex 1.43.6.11212 | pve03 | CT **186** `plex-test` | `http://10.100.30.186:32400/web` | `onboot=0` |
 
-Both addresses were free in Kea and did not answer ping before the guests were created. The Unraid boot disk is the official `unraid-vm-7.4.0.qcow2` (sha256 `5d2c32c89ac0e40ef72c6c869b85fb97b89af8b033d37a44063d92c562920ad0`), attached as NVMe (`serial=UNRAIDBOOT0001`). Two data disks are 4 GB thin volumes on `vmdata` (`serial=unraid-test-185-data1` and `unraid-test-185-data2`). A 256 MB sparse FAT image, partitioned and labeled `UNRAID`, is attached as QEMU `usb-storage` with the default id `46f4:0001` and `serial=qemu-unraid-test-185`. The root password for VM 185 is only in `/root/unraid-test-root.txt` on pve03, mode 600.
+Both addresses were free in Kea and did not answer ping before the guests were created. The Unraid boot disk is the official `unraid-vm-7.4.0.qcow2` (sha256 `5d2c32c89ac0e40ef72c6c869b85fb97b89af8b033d37a44063d92c562920ad0`), attached as NVMe (`serial=UNRAIDBOOT0001`). Two data disks are 4 GB thin volumes on `vmdata` (`serial=unraid-test-185-data1` and `unraid-test-185-data2`). The QEMU USB image was removed after Lime Technology blacklisted vendor `46f4`. The license device is now the physical Silicon Power stick passed through as `usb0`. The root password for VM 185 is only in `/root/unraid-test-root.txt` on pve03, mode 600.
 
 Cleanup, from pve03:
 
@@ -31,7 +31,7 @@ The two 4 GB disks are thin on `vmdata` and allocate 0% after boot. They are onl
 
 Unraid's dockerMan parser (`xmlToVar` / `xmlToCommand` in `dynamix.docker.manager`) accepts `deploy/unraid/cuearr.xml`. With the bridge driver table filled in, the generated command publishes `8787:8787/tcp`, mounts `/data`, `/watch`, and `/out`, sets the masked password and API key variables, and uses `ghcr.io/marcatos/cuearr:latest`. The icon URL returns HTTP 200. Issue [#29](https://github.com/marcatos/cuearr/issues/29) stays open until the container actually runs.
 
-What is still needed: a USB flash device whose GUID Lime Technology accepts, passed through to this VM, then Start Trial in Unraid Connect. Official 7.4 internal boot does not replace that. It separates boot from licensing: the license stays on a flash device, or on a motherboard TPM when the hardware has one. This QEMU machine has no TPM, and the QEMU USB vendor `46f4` is blacklisted by the key server. Do not point this VM at the production array.
+The QEMU USB device and the 256 MB sparse image were removed. A Silicon Power 32 GB stick (`/dev/sdv` on pve03, `13fe:6300`, model `Silicon-Power32G`) is passed through as `usb0`. It was reformatted as MBR with one FAT32 partition labeled `UNRAID` and was unmounted on the host before the VM started. Local registration is `regCheck="ENOKEYFILE"`, `regTy="Unregistered"`, `flashVendor="UFD_3.0"`, `flashProduct="Silicon-Power32G"`, `flashGUID="13FE-6300-0721-08BD8305B508"`. `https://keys.lime-technology.com/validate/guid` returns HTTP 200. The body says `registered=true`, `trialEligible=false`, `highestRegType=Pro`, `replaceable=true`, `keyfileVerified=false`. It is not blacklisted, and it is not eligible for a new 30-day trial. The WebGUI at `http://10.100.30.185/` redirects to Tools → Registration. Do not point this VM at the production array.
 
 ## Isolated Plex
 
