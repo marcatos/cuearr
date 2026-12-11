@@ -560,6 +560,26 @@
       '<div class="form-row"><label for="min_free_mb">Min free space (MB; refuse a split when the output volume has less)</label><input type="number" min="1" id="min_free_mb" name="min_free_mb" value="' +
       esc(String(s.min_free_mb != null ? s.min_free_mb : 256)) +
       '" /></div>' +
+      "<h2>Notifications</h2>" +
+      '<div class="form-row"><label for="webhook_url">Webhook URL (empty disables it)</label><input type="url" id="webhook_url" name="webhook_url" value="' +
+      esc(s.webhook_url || "") +
+      '" /></div>' +
+      '<div class="checkbox-row"><input type="checkbox" name="plex_refresh_enabled" id="plex_refresh_enabled"' +
+      (s.plex_refresh_enabled ? " checked" : "") +
+      ' /><label for="plex_refresh_enabled">Refresh a Plex library path after a successful import</label></div>' +
+      '<div class="form-row"><label for="plex_url">Plex URL</label><input type="url" id="plex_url" name="plex_url" value="' +
+      esc(s.plex_url || "") +
+      '" /></div>' +
+      '<div class="form-row"><label for="plex_token">Plex token (leave blank to keep)</label><input type="password" id="plex_token" name="plex_token" autocomplete="new-password" /></div>' +
+      '<div class="form-row"><label for="plex_section">Plex library section id</label><input type="text" id="plex_section" name="plex_section" value="' +
+      esc(s.plex_section || "") +
+      '" /></div>' +
+      '<div class="form-row"><label for="plex_path_from">Path Cuearr publishes</label><input type="text" id="plex_path_from" name="plex_path_from" value="' +
+      esc(s.plex_path_from || "") +
+      '" /></div>' +
+      '<div class="form-row"><label for="plex_path_to">Same path as Plex sees it</label><input type="text" id="plex_path_to" name="plex_path_to" value="' +
+      esc(s.plex_path_to || "") +
+      '" /></div>' +
       "<h2>Lidarr connector</h2>" +
       '<p class="muted">After a verified split, Cuearr can ask Lidarr to scan the album folder. Save the URL and API key before testing the connection.</p>' +
       '<div class="checkbox-row"><input type="checkbox" name="lidarr_import_enabled" id="lidarr_import_enabled"' +
@@ -700,6 +720,12 @@
         max_retries: parseInt(f.max_retries.value, 10) || 3,
         retry_backoff_sec: parseInt(f.retry_backoff_sec.value, 10) || 15,
         min_free_mb: parseInt(f.min_free_mb.value, 10) || 256,
+        webhook_url: f.webhook_url.value.trim(),
+        plex_refresh_enabled: f.plex_refresh_enabled.checked,
+        plex_url: f.plex_url.value.trim(),
+        plex_section: f.plex_section.value.trim(),
+        plex_path_from: f.plex_path_from.value.trim(),
+        plex_path_to: f.plex_path_to.value.trim(),
         lidarr_url: f.lidarr_url.value.trim(),
         lidarr_import_enabled: f.lidarr_import_enabled.checked,
         lidarr_poll_interval_sec: lidarrPollInterval,
@@ -725,6 +751,9 @@
       }
       if (f.lidarr_api_key.value) {
         body.lidarr_api_key = f.lidarr_api_key.value;
+      }
+      if (f.plex_token.value) {
+        body.plex_token = f.plex_token.value;
       }
       try {
         await api("/api/v1/settings", { method: "PUT", body: body });

@@ -57,7 +57,18 @@ type Settings struct {
 	// MinFreeMB is the free-space floor on the output volume before a split.
 	// Values below 1 use DefaultMinFreeMB.
 	MinFreeMB int
-	Auth      AuthSettings
+	// WebhookURL receives JSON when a job completes, fails, or imports.
+	// Empty disables outbound webhooks.
+	WebhookURL string
+	// PlexRefreshEnabled asks Plex to refresh one path after a successful import.
+	PlexRefreshEnabled bool
+	PlexURL            string
+	PlexToken          string
+	PlexSection        string
+	// PlexPathFrom/To rewrite the published directory into the path Plex sees.
+	PlexPathFrom string
+	PlexPathTo   string
+	Auth         AuthSettings
 }
 
 func (s Settings) CommandTimeoutSeconds() int {
@@ -87,6 +98,15 @@ func (s Settings) MaxAttempts() int {
 		return DefaultMaxRetries
 	}
 	return s.MaxRetries
+}
+
+func (s Settings) PlexPath(published string) string {
+	from := strings.TrimRight(s.PlexPathFrom, `/\`)
+	if from == "" || !strings.HasPrefix(published, from) {
+		return published
+	}
+	rest := published[len(from):]
+	return strings.TrimRight(s.PlexPathTo, `/\`) + rest
 }
 
 func (s Settings) MinFreeBytes() uint64 {

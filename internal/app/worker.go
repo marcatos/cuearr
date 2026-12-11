@@ -23,6 +23,7 @@ type Worker struct {
 	ReadFile       func(string) ([]byte, error)
 	Runtime        *RuntimeConfig
 	Importer       *ImportService
+	Events         *Events
 	OutDir         string
 	InPlace        bool
 	Log            *slog.Logger
@@ -150,8 +151,17 @@ func (w *Worker) runOnce(ctx context.Context) (err error) {
 			"total_ms", totalMs,
 			"error", runErr.Error(),
 		)
+		w.emit(ctx, settings, finished)
 		return nil
 	}
 	log.Info("worker job finished", "job_id", job.ID, "total_ms", totalMs)
+	w.emit(ctx, settings, finished)
 	return nil
+}
+
+func (w *Worker) emit(ctx context.Context, settings domain.Settings, job domain.Job) {
+	if w.Events == nil {
+		return
+	}
+	w.Events.AfterJob(ctx, settings, job)
 }

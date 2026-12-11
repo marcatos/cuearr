@@ -28,6 +28,7 @@ import (
 	httpapi "github.com/marcatos/cuearr/internal/adapters/http"
 	"github.com/marcatos/cuearr/internal/adapters/lidarr"
 	"github.com/marcatos/cuearr/internal/adapters/logging"
+	"github.com/marcatos/cuearr/internal/adapters/notify"
 	"github.com/marcatos/cuearr/internal/adapters/splitter/native"
 	"github.com/marcatos/cuearr/internal/adapters/splitter/shntool"
 	"github.com/marcatos/cuearr/internal/adapters/store/sqlite"
@@ -183,7 +184,12 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, scanAll fun
 		ReadFile:       os.ReadFile,
 		Runtime:        runtimeCfg,
 		Importer:       importService,
-		Log:            log,
+		Events: &app.Events{
+			Webhook: notify.Webhook{Client: &http.Client{Timeout: 5 * time.Second}, Log: log},
+			Plex:    notify.Plex{Client: &http.Client{Timeout: 5 * time.Second}, Log: log},
+			Log:     log,
+		},
+		Log: log,
 	}
 	wg.Add(1)
 	go func() {

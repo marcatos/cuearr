@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A failed attempt waits **Retry backoff** seconds (default 15) and is not claimed while that time remains. Other queued jobs run first. The worker is still one job at a time.
 - Stale login-failure entries are dropped after 10 minutes, and the map stops growing past 1024 addresses.
 - A split is refused when the output volume has less than **Min free space** free (default 256 MB). The job error names that minimum.
+- An optional webhook URL receives JSON when a job completes, fails terminally, or imports. Delivery retries on network errors and HTTP 5xx.
+- An optional Plex library refresh runs after a successful import. It is off unless enabled, and the token stays off the wire log.
 
 ## [0.9.0] - 2026-12-11
 

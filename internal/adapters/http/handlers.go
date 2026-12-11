@@ -60,6 +60,13 @@ type settingsJSON struct {
 	MaxRetries              int                  `json:"max_retries"`
 	RetryBackoffSec         int                  `json:"retry_backoff_sec"`
 	MinFreeMB               int                  `json:"min_free_mb"`
+	WebhookURL              string               `json:"webhook_url"`
+	PlexRefreshEnabled      bool                 `json:"plex_refresh_enabled"`
+	PlexURL                 string               `json:"plex_url"`
+	PlexTokenSet            bool                 `json:"plex_token_set"`
+	PlexSection             string               `json:"plex_section"`
+	PlexPathFrom            string               `json:"plex_path_from"`
+	PlexPathTo              string               `json:"plex_path_to"`
 	LidarrURL               string               `json:"lidarr_url"`
 	LidarrAPIKey            string               `json:"lidarr_api_key"`
 	LidarrAPIKeySet         bool                 `json:"lidarr_api_key_set"`
@@ -80,6 +87,13 @@ type settingsPutJSON struct {
 	MaxRetries              int                  `json:"max_retries"`
 	RetryBackoffSec         int                  `json:"retry_backoff_sec"`
 	MinFreeMB               int                  `json:"min_free_mb"`
+	WebhookURL              string               `json:"webhook_url"`
+	PlexRefreshEnabled      bool                 `json:"plex_refresh_enabled"`
+	PlexURL                 string               `json:"plex_url"`
+	PlexToken               string               `json:"plex_token"`
+	PlexSection             string               `json:"plex_section"`
+	PlexPathFrom            string               `json:"plex_path_from"`
+	PlexPathTo              string               `json:"plex_path_to"`
 	LidarrURL               string               `json:"lidarr_url"`
 	LidarrAPIKey            string               `json:"lidarr_api_key"`
 	LidarrImportEnabled     bool                 `json:"lidarr_import_enabled"`
@@ -138,6 +152,13 @@ func settingsToJSON(s domain.Settings) settingsJSON {
 		MaxRetries:              s.MaxAttempts(),
 		RetryBackoffSec:         int(s.RetryBackoff() / time.Second),
 		MinFreeMB:               int(s.MinFreeBytes() >> 20),
+		WebhookURL:              s.WebhookURL,
+		PlexRefreshEnabled:      s.PlexRefreshEnabled,
+		PlexURL:                 s.PlexURL,
+		PlexTokenSet:            s.PlexToken != "",
+		PlexSection:             s.PlexSection,
+		PlexPathFrom:            s.PlexPathFrom,
+		PlexPathTo:              s.PlexPathTo,
 		LidarrURL:               s.LidarrURL,
 		LidarrAPIKey:            "",
 		LidarrAPIKeySet:         s.LidarrAPIKey != "",
@@ -467,6 +488,12 @@ func (s *Server) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 		MaxRetries:              body.MaxRetries,
 		RetryBackoffSec:         body.RetryBackoffSec,
 		MinFreeMB:               body.MinFreeMB,
+		WebhookURL:              body.WebhookURL,
+		PlexRefreshEnabled:      body.PlexRefreshEnabled,
+		PlexURL:                 body.PlexURL,
+		PlexSection:             body.PlexSection,
+		PlexPathFrom:            body.PlexPathFrom,
+		PlexPathTo:              body.PlexPathTo,
 		LidarrURL:               body.LidarrURL,
 		LidarrImportEnabled:     body.LidarrImportEnabled,
 		LidarrPathMap:           append([]domain.PathMapRule(nil), body.LidarrPathMap...),
@@ -484,6 +511,10 @@ func (s *Server) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 	settings.LidarrAPIKey = existing.LidarrAPIKey
 	if body.LidarrAPIKey != "" {
 		settings.LidarrAPIKey = body.LidarrAPIKey
+	}
+	settings.PlexToken = existing.PlexToken
+	if body.PlexToken != "" {
+		settings.PlexToken = body.PlexToken
 	}
 	if body.Auth != nil {
 		settings.Auth, err = mergeAuthSettings(existing.Auth, *body.Auth)
