@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.3] - 2026-12-12
+
 ### Documentation
 - **Unraid Community Applications (#42):** README makes the CA catalog the primary Unraid install path and links the support thread; the manual template URL and Compose stay as alternatives. `docs/unraid-ca-install-2026-12-12.md` records a fresh install from the live CA feed on Unraid 7.4.1 Pro (healthy, synthetic album split, database kept across a restart).
 
@@ -265,7 +267,8 @@ These are the behavior changes an existing install must notice.
 
 - README, onboarding, and the competitive comparison describe this release, including PCM WAV+CUE and the separate Lidarr import state.
 
-[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.12.2...HEAD
+[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.12.3...HEAD
+[0.12.3]: https://github.com/marcatos/cuearr/compare/v0.12.2...v0.12.3
 [0.12.2]: https://github.com/marcatos/cuearr/compare/v0.12.1...v0.12.2
 [0.12.1]: https://github.com/marcatos/cuearr/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/marcatos/cuearr/compare/v0.11.0...v0.12.0
