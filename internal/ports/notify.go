@@ -25,3 +25,13 @@ type JobNotifier interface {
 type LibraryRefresher interface {
 	RefreshPath(ctx context.Context, baseURL, token, section, path string) error
 }
+
+// MediaPathRefresher asks a media server (Jellyfin) to pick up one folder.
+type MediaPathRefresher interface {
+	RefreshPath(ctx context.Context, baseURL, apiKey, path string) error
+}
+
+// LibraryScanner starts a full library scan on a Subsonic server (Navidrome).
+type LibraryScanner interface {
+	StartScan(ctx context.Context, baseURL, username, password string) error
+}

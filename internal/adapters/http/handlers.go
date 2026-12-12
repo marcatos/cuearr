@@ -9,9 +9,11 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/marcatos/cuearr/internal/adapters/auth"
+	"github.com/marcatos/cuearr/internal/adapters/notify"
 	"github.com/marcatos/cuearr/internal/domain"
 )
 
@@ -69,6 +71,15 @@ type settingsJSON struct {
 	PlexSection             string               `json:"plex_section"`
 	PlexPathFrom            string               `json:"plex_path_from"`
 	PlexPathTo              string               `json:"plex_path_to"`
+	JellyfinRefreshEnabled  bool                 `json:"jellyfin_refresh_enabled"`
+	JellyfinURL             string               `json:"jellyfin_url"`
+	JellyfinAPIKeySet       bool                 `json:"jellyfin_api_key_set"`
+	JellyfinPathFrom        string               `json:"jellyfin_path_from"`
+	JellyfinPathTo          string               `json:"jellyfin_path_to"`
+	NavidromeRefreshEnabled bool                 `json:"navidrome_refresh_enabled"`
+	NavidromeURL            string               `json:"navidrome_url"`
+	NavidromeUsername       string               `json:"navidrome_username"`
+	NavidromePasswordSet    bool                 `json:"navidrome_password_set"`
 	LidarrURL               string               `json:"lidarr_url"`
 	LidarrAPIKey            string               `json:"lidarr_api_key"`
 	LidarrAPIKeySet         bool                 `json:"lidarr_api_key_set"`
@@ -99,6 +110,15 @@ type settingsPutJSON struct {
 	PlexSection             string               `json:"plex_section"`
 	PlexPathFrom            string               `json:"plex_path_from"`
 	PlexPathTo              string               `json:"plex_path_to"`
+	JellyfinRefreshEnabled  bool                 `json:"jellyfin_refresh_enabled"`
+	JellyfinURL             string               `json:"jellyfin_url"`
+	JellyfinAPIKey          string               `json:"jellyfin_api_key"`
+	JellyfinPathFrom        string               `json:"jellyfin_path_from"`
+	JellyfinPathTo          string               `json:"jellyfin_path_to"`
+	NavidromeRefreshEnabled bool                 `json:"navidrome_refresh_enabled"`
+	NavidromeURL            string               `json:"navidrome_url"`
+	NavidromeUsername       string               `json:"navidrome_username"`
+	NavidromePassword       string               `json:"navidrome_password"`
 	LidarrURL               string               `json:"lidarr_url"`
 	LidarrAPIKey            string               `json:"lidarr_api_key"`
 	LidarrImportEnabled     bool                 `json:"lidarr_import_enabled"`
@@ -168,6 +188,15 @@ func settingsToJSON(s domain.Settings) settingsJSON {
 		PlexSection:             s.PlexSection,
 		PlexPathFrom:            s.PlexPathFrom,
 		PlexPathTo:              s.PlexPathTo,
+		JellyfinRefreshEnabled:  s.JellyfinRefreshEnabled,
+		JellyfinURL:             s.JellyfinURL,
+		JellyfinAPIKeySet:       s.JellyfinAPIKey != "",
+		JellyfinPathFrom:        s.JellyfinPathFrom,
+		JellyfinPathTo:          s.JellyfinPathTo,
+		NavidromeRefreshEnabled: s.NavidromeRefreshEnabled,
+		NavidromeURL:            s.NavidromeURL,
+		NavidromeUsername:       s.NavidromeUsername,
+		NavidromePasswordSet:    s.NavidromePassword != "",
 		LidarrURL:               s.LidarrURL,
 		LidarrAPIKey:            "",
 		LidarrAPIKeySet:         s.LidarrAPIKey != "",
@@ -495,6 +524,18 @@ func (s *Server) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	for _, server := range []struct{ name, url string }{
+		{"jellyfin_url", body.JellyfinURL},
+		{"navidrome_url", body.NavidromeURL},
+	} {
+		if strings.TrimSpace(server.url) == "" {
+			continue
+		}
+		if err := notify.ValidateServerURL(server.url); err != nil {
+			writeError(w, http.StatusBadRequest, server.name+": "+err.Error())
+			return
+		}
+	}
 	settings := domain.Settings{
 		WatchDirs:                  body.WatchDirs,
 		OutDir:                     body.OutDir,
@@ -511,6 +552,13 @@ func (s *Server) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 		PlexSection:                body.PlexSection,
 		PlexPathFrom:               body.PlexPathFrom,
 		PlexPathTo:                 body.PlexPathTo,
+		JellyfinRefreshEnabled:     body.JellyfinRefreshEnabled,
+		JellyfinURL:                strings.TrimSpace(body.JellyfinURL),
+		JellyfinPathFrom:           body.JellyfinPathFrom,
+		JellyfinPathTo:             body.JellyfinPathTo,
+		NavidromeRefreshEnabled:    body.NavidromeRefreshEnabled,
+		NavidromeURL:               strings.TrimSpace(body.NavidromeURL),
+		NavidromeUsername:          strings.TrimSpace(body.NavidromeUsername),
 		LidarrURL:                  body.LidarrURL,
 		LidarrImportEnabled:        body.LidarrImportEnabled,
 		LidarrPathMap:              append([]domain.PathMapRule(nil), body.LidarrPathMap...),
@@ -533,6 +581,14 @@ func (s *Server) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 	settings.PlexToken = existing.PlexToken
 	if body.PlexToken != "" {
 		settings.PlexToken = body.PlexToken
+	}
+	settings.JellyfinAPIKey = existing.JellyfinAPIKey
+	if body.JellyfinAPIKey != "" {
+		settings.JellyfinAPIKey = body.JellyfinAPIKey
+	}
+	settings.NavidromePassword = existing.NavidromePassword
+	if body.NavidromePassword != "" {
+		settings.NavidromePassword = body.NavidromePassword
 	}
 	if body.Auth != nil {
 		settings.Auth, err = mergeAuthSettings(existing.Auth, *body.Auth)

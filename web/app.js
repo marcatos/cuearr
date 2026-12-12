@@ -586,6 +586,33 @@
       '<div class="form-row"><label for="plex_path_to">Same path as Plex sees it</label><input type="text" id="plex_path_to" name="plex_path_to" value="' +
       esc(s.plex_path_to || "") +
       '" /></div>' +
+      '<div class="checkbox-row"><input type="checkbox" name="jellyfin_refresh_enabled" id="jellyfin_refresh_enabled"' +
+      (s.jellyfin_refresh_enabled ? " checked" : "") +
+      ' /><label for="jellyfin_refresh_enabled">Tell Jellyfin about the album folder after a successful import</label></div>' +
+      '<div class="form-row"><label for="jellyfin_url">Jellyfin URL</label><input type="url" id="jellyfin_url" name="jellyfin_url" value="' +
+      esc(s.jellyfin_url || "") +
+      '" /></div>' +
+      '<div class="form-row"><label for="jellyfin_api_key">Jellyfin API key (leave blank to keep)</label><input type="password" id="jellyfin_api_key" name="jellyfin_api_key" autocomplete="new-password" placeholder="' +
+      (s.jellyfin_api_key_set ? "••••••••" : "") +
+      '" /></div>' +
+      '<div class="form-row"><label for="jellyfin_path_from">Path Cuearr publishes</label><input type="text" id="jellyfin_path_from" name="jellyfin_path_from" value="' +
+      esc(s.jellyfin_path_from || "") +
+      '" /></div>' +
+      '<div class="form-row"><label for="jellyfin_path_to">Same path as Jellyfin sees it</label><input type="text" id="jellyfin_path_to" name="jellyfin_path_to" value="' +
+      esc(s.jellyfin_path_to || "") +
+      '" /></div>' +
+      '<div class="checkbox-row"><input type="checkbox" name="navidrome_refresh_enabled" id="navidrome_refresh_enabled"' +
+      (s.navidrome_refresh_enabled ? " checked" : "") +
+      ' /><label for="navidrome_refresh_enabled">Start a Navidrome library scan after a successful import</label></div>' +
+      '<div class="form-row"><label for="navidrome_url">Navidrome URL</label><input type="url" id="navidrome_url" name="navidrome_url" value="' +
+      esc(s.navidrome_url || "") +
+      '" /></div>' +
+      '<div class="form-row"><label for="navidrome_username">Navidrome username</label><input type="text" id="navidrome_username" name="navidrome_username" value="' +
+      esc(s.navidrome_username || "") +
+      '" /></div>' +
+      '<div class="form-row"><label for="navidrome_password">Navidrome password (leave blank to keep)</label><input type="password" id="navidrome_password" name="navidrome_password" autocomplete="new-password" placeholder="' +
+      (s.navidrome_password_set ? "••••••••" : "") +
+      '" /></div>' +
       "<h2>Lidarr connector</h2>" +
       '<p class="muted">After a verified split, Cuearr can ask Lidarr to scan the album folder. Save the URL and API key before testing the connection.</p>' +
       '<div class="checkbox-row"><input type="checkbox" name="lidarr_import_enabled" id="lidarr_import_enabled"' +
@@ -744,6 +771,13 @@
         plex_section: f.plex_section.value.trim(),
         plex_path_from: f.plex_path_from.value.trim(),
         plex_path_to: f.plex_path_to.value.trim(),
+        jellyfin_refresh_enabled: !!(f.jellyfin_refresh_enabled && f.jellyfin_refresh_enabled.checked),
+        jellyfin_url: f.jellyfin_url ? f.jellyfin_url.value.trim() : "",
+        jellyfin_path_from: f.jellyfin_path_from ? f.jellyfin_path_from.value.trim() : "",
+        jellyfin_path_to: f.jellyfin_path_to ? f.jellyfin_path_to.value.trim() : "",
+        navidrome_refresh_enabled: !!(f.navidrome_refresh_enabled && f.navidrome_refresh_enabled.checked),
+        navidrome_url: f.navidrome_url ? f.navidrome_url.value.trim() : "",
+        navidrome_username: f.navidrome_username ? f.navidrome_username.value.trim() : "",
         lidarr_url: f.lidarr_url.value.trim(),
         lidarr_import_enabled: f.lidarr_import_enabled.checked,
         lidarr_poll_interval_sec: lidarrPollInterval,
@@ -774,6 +808,12 @@
       if (f.plex_token.value) {
         body.plex_token = f.plex_token.value;
       }
+      if (f.jellyfin_api_key && f.jellyfin_api_key.value) {
+        body.jellyfin_api_key = f.jellyfin_api_key.value;
+      }
+      if (f.navidrome_password && f.navidrome_password.value) {
+        body.navidrome_password = f.navidrome_password.value;
+      }
       try {
         await api("/api/v1/settings", { method: "PUT", body: body });
         msg.innerHTML = '<p class="msg ok">Saved.</p>';
@@ -781,6 +821,12 @@
         f.api_key.value = "";
         f.oidc_client_secret.value = "";
         f.lidarr_api_key.value = "";
+        if (f.jellyfin_api_key) {
+          f.jellyfin_api_key.value = "";
+        }
+        if (f.navidrome_password) {
+          f.navidrome_password.value = "";
+        }
         if (f.lidarr_api_key.placeholder || body.lidarr_api_key) {
           f.lidarr_api_key.placeholder = "••••••••";
         }

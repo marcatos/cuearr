@@ -206,7 +206,7 @@ test("settings submission preserves zero polling and sends connector values", as
   assert.match(browser.element("view").innerHTML, /id="lidarr_poll_interval_sec" name="lidarr_poll_interval_sec" value="0"/);
   const form = {};
   for (const name of ["watch_dirs", "out_dir", "in_place", "max_retries", "retry_backoff_sec", "min_free_mb",
-    "metrics_enabled", "trusted_proxies", "webhook_url", "plex_refresh_enabled", "plex_url", "plex_token", "plex_section", "plex_path_from", "plex_path_to", "lidarr_url",
+    "metrics_enabled", "trusted_proxies", "webhook_url", "plex_refresh_enabled", "plex_url", "plex_token", "plex_section", "plex_path_from", "plex_path_to", "jellyfin_refresh_enabled", "jellyfin_url", "jellyfin_api_key", "jellyfin_path_from", "jellyfin_path_to", "navidrome_refresh_enabled", "navidrome_url", "navidrome_username", "navidrome_password", "lidarr_url",
     "lidarr_import_enabled", "lidarr_poll_interval_sec", "lidarr_queue_poll_interval_sec", "lidarr_command_timeout_sec", "lidarr_path_map", "keep_pregap", "oidc_domains",
     "browser_api_key", "oidc_enabled", "oidc_issuer", "oidc_client_id", "oidc_redirect_url",
     "password", "api_key", "oidc_client_secret", "lidarr_api_key"]) {
@@ -220,6 +220,12 @@ test("settings submission preserves zero polling and sends connector values", as
   form.lidarr_poll_interval_sec.value = "0";
   form.lidarr_queue_poll_interval_sec.value = "120";
   form.lidarr_path_map.value = "/out=>/imports";
+  form.jellyfin_refresh_enabled.checked = true;
+  form.jellyfin_url.value = " http://jellyfin:8096 ";
+  form.jellyfin_api_key.value = "jf-secret";
+  form.navidrome_refresh_enabled.checked = true;
+  form.navidrome_url.value = "http://navidrome:4533";
+  form.navidrome_username.value = "admin";
   const submit = browser.element("settings-form").onsubmit({ preventDefault() {}, target: form });
   assert.equal(browser.requests[1].url, "/api/v1/settings");
   assert.equal(browser.requests[1].options.method, "PUT");
@@ -233,6 +239,12 @@ test("settings submission preserves zero polling and sends connector values", as
   assert.deepEqual(body.trusted_proxies, ["10.0.0.0/8"]);
   assert.deepEqual(body.lidarr_path_map, [{ from: "/out", to: "/imports" }]);
   assert.equal(Object.hasOwn(body, "lidarr_api_key"), false);
+  assert.equal(body.jellyfin_refresh_enabled, true);
+  assert.equal(body.jellyfin_url, "http://jellyfin:8096");
+  assert.equal(body.jellyfin_api_key, "jf-secret");
+  assert.equal(body.navidrome_refresh_enabled, true);
+  assert.equal(body.navidrome_username, "admin");
+  assert.equal(Object.hasOwn(body, "navidrome_password"), false);
   browser.respond(1, {});
   await submit;
   assert.match(browser.element("settings-msg").innerHTML, /Saved/);

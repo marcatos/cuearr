@@ -174,6 +174,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, scanAll fun
 		wg.Wait()
 	}()
 
+	mediaCounts := &app.MediaRefreshCounter{}
 	audioMetadata := metaflac.New(&execRunner{}, "metaflac")
 	wavMetadata := wavduration.New(log)
 	preflight := &app.Preflight{Probe: fsadapter.NewFileSafetyProbe(), Log: log}
@@ -190,9 +191,12 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, scanAll fun
 		Runtime:        runtimeCfg,
 		Importer:       importService,
 		Events: &app.Events{
-			Webhook: notify.Webhook{Client: &http.Client{Timeout: 5 * time.Second}, Log: log},
-			Plex:    notify.Plex{Client: &http.Client{Timeout: 5 * time.Second}, Log: log},
-			Log:     log,
+			Webhook:   notify.Webhook{Client: &http.Client{Timeout: 5 * time.Second}, Log: log},
+			Plex:      notify.Plex{Client: &http.Client{Timeout: 5 * time.Second}, Log: log},
+			Jellyfin:  notify.Jellyfin{Client: &http.Client{Timeout: 10 * time.Second}, Log: log},
+			Navidrome: notify.Navidrome{Client: &http.Client{Timeout: 10 * time.Second}, Log: log},
+			Counts:    mediaCounts,
+			Log:       log,
 		},
 		Log: log,
 	}
@@ -254,7 +258,8 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, scanAll fun
 			settings, _ := runtimeCfg.Snapshot()
 			return settings
 		},
-		QueuePollStatus: queuePoller.Status,
+		QueuePollStatus:    queuePoller.Status,
+		MediaRefreshCounts: mediaCounts.Snapshot,
 		ApplySettings: func(_ context.Context, next domain.Settings) error {
 			nextSplitter, err := newSplitter(next.Engine)
 			if err != nil {

@@ -128,16 +128,18 @@ func (s *Server) handleDiagnostics(w http.ResponseWriter, r *http.Request) {
 		Tools: tools,
 		Jobs:  make([]diagnosticsJobJSON, 0, len(jobs)),
 		MediaServers: diagnosticsMediaJSON{
-			Plex: diagnosticsMediaServerJSON{Enabled: settings.PlexRefreshEnabled, Host: redactedLidarrHost(settings.PlexURL)},
+			Plex:      diagnosticsMediaServerJSON{Enabled: settings.PlexRefreshEnabled, Host: redactedLidarrHost(settings.PlexURL)},
+			Jellyfin:  diagnosticsMediaServerJSON{Enabled: settings.JellyfinRefreshEnabled, Host: redactedLidarrHost(settings.JellyfinURL)},
+			Navidrome: diagnosticsMediaServerJSON{Enabled: settings.NavidromeRefreshEnabled, Host: redactedLidarrHost(settings.NavidromeURL)},
 		},
 	}
 	if s.deps.QueuePollStatus != nil {
 		status := s.deps.QueuePollStatus()
-		status.LastError = redactKnownSecrets(status.LastError, settings.Auth, settings.LidarrAPIKey)
+		status.LastError = redactKnownSecrets(status.LastError, settings.Auth, settings.LidarrAPIKey, settings.PlexToken, settings.JellyfinAPIKey, settings.NavidromePassword)
 		out.LidarrQueuePoller = &status
 	}
 	for _, job := range jobs {
-		out.Jobs = append(out.Jobs, diagnosticsJobToJSON(job, settings.Auth, settings.LidarrAPIKey, settings.PlexToken))
+		out.Jobs = append(out.Jobs, diagnosticsJobToJSON(job, settings.Auth, settings.LidarrAPIKey, settings.PlexToken, settings.JellyfinAPIKey, settings.NavidromePassword))
 	}
 
 	writeJSON(w, http.StatusOK, out)

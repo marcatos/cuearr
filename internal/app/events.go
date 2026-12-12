@@ -4,17 +4,30 @@ import (
 	"context"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/marcatos/cuearr/internal/domain"
 	"github.com/marcatos/cuearr/internal/ports"
 )
 
-// Events sends optional webhook and Plex notices. Failures are logged only.
+// Media refresh results counted by MediaRefreshCounter.
+const (
+	RefreshOK      = "ok"
+	RefreshFailed  = "failed"
+	RefreshSkipped = "skipped"
+)
+
+// Events sends optional webhook and media-server notices (Plex, Jellyfin,
+// Navidrome). Failures are logged and counted only; they never change the
+// job's split or import status.
 type Events struct {
-	Webhook ports.JobNotifier
-	Plex    ports.LibraryRefresher
-	Log     *slog.Logger
+	Webhook   ports.JobNotifier
+	Plex      ports.LibraryRefresher
+	Jellyfin  ports.MediaPathRefresher
+	Navidrome ports.LibraryScanner
+	Counts    *MediaRefreshCounter
+	Log       *slog.Logger
 }
 
 func (e Events) AfterJob(ctx context.Context, settings domain.Settings, job domain.Job) {
@@ -28,20 +41,62 @@ func (e Events) AfterJob(ctx context.Context, settings domain.Settings, job doma
 		return
 	}
 	e.webhook(ctx, settings, "imported", job)
+	e.refreshPlex(ctx, settings, job)
+	e.refreshJellyfin(ctx, settings, job)
+	e.refreshNavidrome(ctx, settings, job)
+}
+
+func (e Events) refreshPlex(ctx context.Context, settings domain.Settings, job domain.Job) {
 	if !settings.PlexRefreshEnabled || e.Plex == nil {
 		return
 	}
 	if strings.TrimSpace(settings.PlexURL) == "" || strings.TrimSpace(settings.PlexSection) == "" {
 		e.logger().Warn("plex refresh skipped", "job_id", job.ID, "reason", "url or section empty")
+		e.Counts.Add("plex", RefreshSkipped)
 		return
 	}
+	e.run("plex", job, func() error {
+		return e.Plex.RefreshPath(ctx, settings.PlexURL, settings.PlexToken, settings.PlexSection, settings.PlexPath(job.OutDir))
+	})
+}
+
+func (e Events) refreshJellyfin(ctx context.Context, settings domain.Settings, job domain.Job) {
+	if !settings.JellyfinRefreshEnabled || e.Jellyfin == nil {
+		return
+	}
+	if strings.TrimSpace(settings.JellyfinURL) == "" || settings.JellyfinAPIKey == "" {
+		e.logger().Warn("jellyfin refresh skipped", "job_id", job.ID, "reason", "url or api key empty")
+		e.Counts.Add("jellyfin", RefreshSkipped)
+		return
+	}
+	e.run("jellyfin", job, func() error {
+		return e.Jellyfin.RefreshPath(ctx, settings.JellyfinURL, settings.JellyfinAPIKey, settings.JellyfinPath(job.OutDir))
+	})
+}
+
+func (e Events) refreshNavidrome(ctx context.Context, settings domain.Settings, job domain.Job) {
+	if !settings.NavidromeRefreshEnabled || e.Navidrome == nil {
+		return
+	}
+	if strings.TrimSpace(settings.NavidromeURL) == "" || settings.NavidromeUsername == "" || settings.NavidromePassword == "" {
+		e.logger().Warn("navidrome scan skipped", "job_id", job.ID, "reason", "url or credentials empty")
+		e.Counts.Add("navidrome", RefreshSkipped)
+		return
+	}
+	e.run("navidrome", job, func() error {
+		return e.Navidrome.StartScan(ctx, settings.NavidromeURL, settings.NavidromeUsername, settings.NavidromePassword)
+	})
+}
+
+func (e Events) run(server string, job domain.Job, call func() error) {
 	start := time.Now()
-	err := e.Plex.RefreshPath(ctx, settings.PlexURL, settings.PlexToken, settings.PlexSection, settings.PlexPath(job.OutDir))
-	if err != nil {
-		e.logger().Error("plex refresh failed", "job_id", job.ID, "duration_ms", time.Since(start).Milliseconds(), "error", err.Error())
+	if err := call(); err != nil {
+		e.logger().Error(server+" refresh failed", "job_id", job.ID, "duration_ms", time.Since(start).Milliseconds(), "error", err.Error())
+		e.Counts.Add(server, RefreshFailed)
 		return
 	}
-	e.logger().Info("plex refresh finished", "job_id", job.ID, "duration_ms", time.Since(start).Milliseconds())
+	e.logger().Info(server+" refresh finished", "job_id", job.ID, "duration_ms", time.Since(start).Milliseconds())
+	e.Counts.Add(server, RefreshOK)
 }
 
 func (e Events) webhook(ctx context.Context, settings domain.Settings, event string, job domain.Job) {
@@ -71,4 +126,43 @@ func (e Events) logger() *slog.Logger {
 		return e.Log
 	}
 	return slog.Default()
+}
+
+// MediaRefreshCounter counts media-server refresh outcomes since start.
+// A nil counter ignores Add.
+type MediaRefreshCounter struct {
+	mu     sync.Mutex
+	counts map[string]map[string]int64
+}
+
+func (c *MediaRefreshCounter) Add(server, result string) {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.counts == nil {
+		c.counts = map[string]map[string]int64{}
+	}
+	if c.counts[server] == nil {
+		c.counts[server] = map[string]int64{}
+	}
+	c.counts[server][result]++
+}
+
+// Snapshot returns a copy of the counters.
+func (c *MediaRefreshCounter) Snapshot() map[string]map[string]int64 {
+	if c == nil {
+		return nil
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	out := make(map[string]map[string]int64, len(c.counts))
+	for server, results := range c.counts {
+		out[server] = make(map[string]int64, len(results))
+		for result, n := range results {
+			out[server][result] = n
+		}
+	}
+	return out
 }

@@ -77,7 +77,20 @@ type Settings struct {
 	// PlexPathFrom/To rewrite the published directory into the path Plex sees.
 	PlexPathFrom string
 	PlexPathTo   string
-	Auth         AuthSettings
+	// JellyfinRefreshEnabled posts the published folder to Jellyfin after a
+	// successful import. JellyfinPathFrom/To rewrite it into Jellyfin's view.
+	JellyfinRefreshEnabled bool
+	JellyfinURL            string
+	JellyfinAPIKey         string
+	JellyfinPathFrom       string
+	JellyfinPathTo         string
+	// NavidromeRefreshEnabled starts a Navidrome (Subsonic) library scan after
+	// a successful import. Navidrome has no per-folder refresh.
+	NavidromeRefreshEnabled bool
+	NavidromeURL            string
+	NavidromeUsername       string
+	NavidromePassword       string
+	Auth                    AuthSettings
 }
 
 func (s Settings) CommandTimeoutSeconds() int {
@@ -110,12 +123,21 @@ func (s Settings) MaxAttempts() int {
 }
 
 func (s Settings) PlexPath(published string) string {
-	from := strings.TrimRight(s.PlexPathFrom, `/\`)
+	return rewritePrefix(published, s.PlexPathFrom, s.PlexPathTo)
+}
+
+// JellyfinPath rewrites the published directory into the path Jellyfin sees.
+func (s Settings) JellyfinPath(published string) string {
+	return rewritePrefix(published, s.JellyfinPathFrom, s.JellyfinPathTo)
+}
+
+func rewritePrefix(published, fromPrefix, toPrefix string) string {
+	from := strings.TrimRight(fromPrefix, `/\`)
 	if from == "" || !strings.HasPrefix(published, from) {
 		return published
 	}
 	rest := published[len(from):]
-	return strings.TrimRight(s.PlexPathTo, `/\`) + rest
+	return strings.TrimRight(toPrefix, `/\`) + rest
 }
 
 func (s Settings) MinFreeBytes() uint64 {
