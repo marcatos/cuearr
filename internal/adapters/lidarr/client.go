@@ -26,8 +26,38 @@ type Client struct {
 }
 
 func (c Client) Ping(ctx context.Context) error {
-	_, err := c.do(ctx, http.MethodGet, "/api/v1/system/status", nil, "lidarr_ping")
+	_, err := c.Version(ctx)
 	return err
+}
+
+// Version checks the URL and API key with GET /api/v1/system/status and
+// returns the Lidarr version it reports ("" when the body has none).
+func (c Client) Version(ctx context.Context) (string, error) {
+	body, err := c.do(ctx, http.MethodGet, "/api/v1/system/status", nil, "lidarr_ping")
+	if err != nil {
+		return "", err
+	}
+	var status struct {
+		Version string `json:"version"`
+	}
+	if json.Unmarshal(body, &status) != nil {
+		return "", nil
+	}
+	return sanitizeVersion(status.Version), nil
+}
+
+// sanitizeVersion keeps a short, printable version string for the UI.
+func sanitizeVersion(v string) string {
+	v = strings.TrimSpace(v)
+	if len(v) > 64 {
+		v = v[:64]
+	}
+	for _, r := range v {
+		if !(r == '.' || r == '-' || r == '+' || (r >= '0' && r <= '9') || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')) {
+			return ""
+		}
+	}
+	return v
 }
 
 func (c Client) RequestImport(ctx context.Context, albumPath string) error {

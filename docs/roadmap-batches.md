@@ -45,7 +45,7 @@ Project Status: **Todo** = active ready · **Blocked** = waiting on dependency �
 
 **B8 — Operator experience & media ecosystem** (shipped in v0.12.0, tested against fake servers and synthetic FLACs; each still needs its live proof):
 
-1. [#43](https://github.com/marcatos/cuearr/issues/43) Lidarr queue poller (`lidarr_queue_poll_interval_sec`, off by default). **Left:** one live run on the Lidarr test instance.
+1. [#43](https://github.com/marcatos/cuearr/issues/43) Lidarr queue poller (`lidarr_queue_poll_interval_sec`, off by default). **Done:** live proof with Lidarr 3.1.6 + Transmission on 2026-12-12 ([report](lidarr-queue-proof-2026-12-12.md)).
 2. [#44](https://github.com/marcatos/cuearr/issues/44) Jellyfin and Navidrome refresh after import ([media servers](media-servers.md)). Settings **Test** buttons per server are on `main` (`POST /api/v1/jellyfin/test`, `/api/v1/navidrome/test`). **Left:** one live check per server on an isolated instance.
 3. [#45](https://github.com/marcatos/cuearr/issues/45) FLACs with an embedded CUE sheet ([corpus policies](corpus-policies.md)); the CI e2e splits a `CUESHEET` block and a `CUESHEET` tag fixture. The declared corpus now has 8 `embedded` cases (tag, block, tag+block, sidecar wins, accents/CRLF; plain FLAC, one-track sheet and data track rejected). **Left:** a real foobar2000/EAC rip.
 

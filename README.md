@@ -186,7 +186,7 @@ Triggers: On Download / On Import. Full walkthrough: [Lidarr/Plex demo path](doc
 
 **Custom script:** [`scripts/lidarr-custom-script.sh`](scripts/lidarr-custom-script.sh) with `CUEARR_URL` + `CUEARR_API_KEY` (same endpoint as the webhook).
 
-**Queue poller (no webhook):** Settings → Lidarr connector → *Queue poller interval* (`lidarr_queue_poll_interval_sec`, off by default, minimum 30 s). Cuearr reads Lidarr's `GET /api/v1/queue`, keeps only finished downloads in `importPending`, `importBlocked` or `importFailed`, maps `outputPath` back through the path map, and enqueues the folder when it holds a CUE+image album. Items Lidarr can already import are never touched, and the same folder is enqueued once (fingerprint dedup).
+**Queue poller (no webhook):** Settings → Lidarr connector → *Queue poller interval* (`lidarr_queue_poll_interval_sec`, off by default, minimum 30 s). Cuearr reads Lidarr's `GET /api/v1/queue`, keeps only finished downloads in `importPending`, `importBlocked` or `importFailed`, maps `outputPath` back through the path map, and enqueues the folder when it holds a CUE+image album. Items Lidarr can already import are never touched, and the same folder is enqueued once (fingerprint dedup). After the split is imported, Lidarr still shows its original download as `importFailed`; Cuearr never edits Lidarr's queue, so remove that item from Activity yourself. Live proof: [docs/lidarr-queue-proof-2026-12-12.md](docs/lidarr-queue-proof-2026-12-12.md).
 
 | | Webhook / custom script | Queue poller |
 |---|---|---|

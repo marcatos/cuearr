@@ -311,13 +311,13 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, scanAll fun
 		CheckShntool: func(c context.Context) error {
 			return shntool.New(&execRunner{}, "shntool").Available(c)
 		},
-		TestLidarr: func(c context.Context, rawURL, apiKey string) error {
+		TestLidarr: func(c context.Context, rawURL, apiKey string) (string, error) {
 			client := lidarr.Client{
 				BaseURL:    rawURL,
 				APIKey:     apiKey,
 				HTTPClient: &http.Client{Timeout: 10 * time.Second},
 			}
-			return client.Ping(c)
+			return client.Version(c)
 		},
 		TestJellyfin: func(c context.Context, rawURL, apiKey string) (string, error) {
 			return notify.Jellyfin{Client: &http.Client{Timeout: 10 * time.Second}, Log: log}.Ping(c, rawURL, apiKey)

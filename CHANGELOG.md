@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Lidarr connection test reports the version:** `POST /api/v1/lidarr/test` now answers "Lidarr accepted the API key (Lidarr x.y.z)." and adds a `version` field, like the Jellyfin test.
+
+### Documentation
+- **Lidarr queue poller live proof (#43):** `docs/lidarr-queue-proof-2026-12-12.md` records a real Transmission download that Lidarr 3.1.6 left in `importPending` then `importFailed`; the poller enqueued it once, split it and Lidarr imported the 4 tracks, with no webhook configured. README notes that Lidarr keeps its own `importFailed` queue item afterwards.
+
 ## [0.12.3] - 2026-12-12
 
 ### Documentation
