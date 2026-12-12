@@ -60,3 +60,9 @@ func renderMediaRefreshMetrics(counts map[string]map[string]int64) string {
 	}
 	return b.String()
 }
+
+func renderPCMMismatchMetrics(count int64) string {
+	return "# HELP cuearr_verify_pcm_mismatches_total Split jobs rejected since start because track PCM was not bit-exact with the image.\n" +
+		"# TYPE cuearr_verify_pcm_mismatches_total counter\n" +
+		fmt.Sprintf("cuearr_verify_pcm_mismatches_total %d\n", count)
+}

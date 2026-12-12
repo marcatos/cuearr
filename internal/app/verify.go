@@ -33,6 +33,9 @@ type JobRunner struct {
 	Log            *slog.Logger
 	Importer       *ImportService
 	Settings       func() domain.Settings
+	// PCM enables bit-exact verification of split tracks against the image.
+	PCM           ports.PCMReader
+	PCMMismatches *PCMMismatchCounter
 }
 
 func (r JobRunner) VerifySplit(

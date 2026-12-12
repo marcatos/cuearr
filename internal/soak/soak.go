@@ -25,6 +25,7 @@ import (
 	"github.com/marcatos/cuearr/internal/adapters/audio/ffmpeg"
 	"github.com/marcatos/cuearr/internal/adapters/audio/flacsplit"
 	"github.com/marcatos/cuearr/internal/adapters/audio/metaflac"
+	"github.com/marcatos/cuearr/internal/adapters/audio/pcm"
 	"github.com/marcatos/cuearr/internal/adapters/audio/wavduration"
 	fsadapter "github.com/marcatos/cuearr/internal/adapters/fs"
 	"github.com/marcatos/cuearr/internal/adapters/splitter/shntool"
@@ -326,6 +327,7 @@ func (h *harness) runner() app.JobRunner {
 		Store:          h.store,
 		Splitter:       shntool.New(cmd, "shntool"),
 		SampleSplitter: flacsplit.New(cmd, "flac"),
+		PCM:            pcm.New("flac"),
 		Encoder:        audio,
 		Transcoder:     ffmpeg.New(cmd, "ffmpeg"),
 		Inspector:      audio,

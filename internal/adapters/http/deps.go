@@ -35,4 +35,6 @@ type Deps struct {
 	// MediaRefreshCounts reports media-server refresh outcomes by server and
 	// result ("ok", "failed", "skipped"). Nil hides them.
 	MediaRefreshCounts func() map[string]map[string]int64
+	// PCMMismatches reports bit-exact split verification failures since start.
+	PCMMismatches func() int64
 }

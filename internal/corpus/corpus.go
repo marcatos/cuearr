@@ -372,7 +372,9 @@ func writeAudio(dir string, a Audio) error {
 	return nil
 }
 
-// silenceWAV is a deterministic PCM image: low-level noise-free silence.
+// silenceWAV is a deterministic PCM image. The samples are seeded pseudo-random
+// noise rather than zeros so bit-exact PCM verification proves every sample
+// lands in the right track (a zero image would hide an offset).
 func silenceWAV(a Audio, extensible bool) []byte {
 	block := a.Channels * a.Bits / 8
 	data := a.Rate * a.Seconds * block
@@ -409,8 +411,19 @@ func silenceWAV(a Audio, extensible bool) []byte {
 	}
 	b.WriteString("data")
 	w(uint32(data))
-	b.Write(make([]byte, data))
+	b.Write(noisePCM(data, uint32(a.Rate)^uint32(a.Seconds)<<8^uint32(a.Bits)<<16^uint32(a.Channels)<<24))
 	return b.Bytes()
+}
+
+// noisePCM returns n deterministic bytes from a 32-bit LCG.
+func noisePCM(n int, seed uint32) []byte {
+	out := make([]byte, n)
+	x := seed | 1
+	for i := range out {
+		x = x*1664525 + 1013904223
+		out[i] = byte(x >> 24)
+	}
+	return out
 }
 
 // Result is one case outcome. Detail is for logs only and is not in the report.

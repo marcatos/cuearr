@@ -2,6 +2,7 @@ package ports
 
 import (
 	"context"
+	"io"
 	"time"
 )
 
@@ -53,4 +54,11 @@ type TrackTags struct {
 
 type FLACTagger interface {
 	ApplyTags(ctx context.Context, path string, tags TrackTags) error
+}
+
+// PCMReader opens the decoded samples of an audio file as interleaved,
+// signed, little-endian PCM bytes. Close reports a decoder failure once the
+// stream has been read to EOF.
+type PCMReader interface {
+	OpenPCM(ctx context.Context, path string) (io.ReadCloser, error)
 }

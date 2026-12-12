@@ -57,6 +57,11 @@ func (r JobRunner) cutImage(
 	if err := r.VerifySplit(ctx, cuePath, result.OutputFiles, info.Duration); err != nil {
 		return result, err
 	}
+	digest, err := r.verifySplitPCM(ctx, imagePath, source, cuePath, group, result.OutputFiles, info)
+	if err != nil {
+		return result, err
+	}
+	result.Log = joinLogs(result.Log, pcmLogLine(pcmSourcePath(imagePath, source), digest))
 	sheet := group
 	if len(sheet.Tracks) == 0 {
 		loaded, loadErr := r.cueSheet(cuePath)
@@ -73,7 +78,7 @@ func (r JobRunner) cutImage(
 	return result, nil
 }
 
-func (r JobRunner) finishEncoded(ctx context.Context, imagePath, cuePath string, group domain.CueSheet, outDir string) (ports.SplitResult, error) {
+func (r JobRunner) finishEncoded(ctx context.Context, original, imagePath, cuePath string, group domain.CueSheet, outDir string) (ports.SplitResult, error) {
 	result, err := r.encodeWholeTrack(ctx, imagePath, outDir)
 	if err != nil {
 		return result, err
@@ -85,6 +90,12 @@ func (r JobRunner) finishEncoded(ctx context.Context, imagePath, cuePath string,
 	if err := r.VerifySplit(ctx, cuePath, result.OutputFiles, info.Duration); err != nil {
 		return result, err
 	}
+	// The whole image is encoded, so the output must be every source sample.
+	digest, err := r.verifyPCM(ctx, pcmSourcePath(original, imagePath), result.OutputFiles, info, 0, info.TotalSamples)
+	if err != nil {
+		return result, err
+	}
+	result.Log = joinLogs(result.Log, pcmLogLine(pcmSourcePath(original, imagePath), digest))
 	renamed, err := RenameSplitTracks(result.OutputFiles, group)
 	if err != nil {
 		return result, err

@@ -21,6 +21,7 @@ import (
 	"github.com/marcatos/cuearr/internal/adapters/audio/ffmpeg"
 	"github.com/marcatos/cuearr/internal/adapters/audio/flacsplit"
 	"github.com/marcatos/cuearr/internal/adapters/audio/metaflac"
+	"github.com/marcatos/cuearr/internal/adapters/audio/pcm"
 	"github.com/marcatos/cuearr/internal/adapters/audio/wavduration"
 	"github.com/marcatos/cuearr/internal/adapters/auth"
 	"github.com/marcatos/cuearr/internal/adapters/config"
@@ -177,12 +178,15 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, scanAll fun
 	}()
 
 	mediaCounts := &app.MediaRefreshCounter{}
+	pcmMismatches := &app.PCMMismatchCounter{}
 	audioMetadata := metaflac.New(&execRunner{}, "metaflac")
 	wavMetadata := wavduration.New(log)
 	preflight := &app.Preflight{Probe: fsadapter.NewFileSafetyProbe(), Log: log}
 	worker := &app.Worker{
 		Store:          store,
 		SampleSplitter: flacsplit.New(&execRunner{}, "flac"),
+		PCM:            pcm.New("flac"),
+		PCMMismatches:  pcmMismatches,
 		Encoder:        audioMetadata,
 		Transcoder:     ffmpeg.New(&execRunner{}, "ffmpeg"),
 		Inspector:      audioMetadata,
@@ -262,6 +266,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, scanAll fun
 		},
 		QueuePollStatus:    queuePoller.Status,
 		MediaRefreshCounts: mediaCounts.Snapshot,
+		PCMMismatches:      pcmMismatches.Load,
 		ApplySettings: func(_ context.Context, next domain.Settings) error {
 			nextSplitter, err := newSplitter(next.Engine)
 			if err != nil {

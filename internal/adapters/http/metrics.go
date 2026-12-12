@@ -32,6 +32,9 @@ func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
 	if s.deps.MediaRefreshCounts != nil {
 		out += renderMediaRefreshMetrics(s.deps.MediaRefreshCounts())
 	}
+	if s.deps.PCMMismatches != nil {
+		out += renderPCMMismatchMetrics(s.deps.PCMMismatches())
+	}
 	_, _ = w.Write([]byte(out))
 }
 

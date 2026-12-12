@@ -67,7 +67,7 @@ func (r JobRunner) splitFileGroups(ctx context.Context, job domain.Job, staging 
 			if prepErr != nil {
 				return combined, prepErr
 			}
-			result, err = r.finishEncoded(ctx, imagePath, cuePath, group, outDir)
+			result, err = r.finishEncoded(ctx, filepath.Join(dir, imageName), imagePath, cuePath, group, outDir)
 		} else {
 			result, err = r.cutImage(ctx, filepath.Join(dir, imageName), cuePath, group, outDir, dir)
 		}
