@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-12-12
+
+### Fixed
+- **Jellyfin 12.4+ authentication (#44):** Jellyfin 12.4 ships with `EnableLegacyAuthorization` off, so the `X-Emby-Token` header got HTTP 401 on the Test button and on every refresh. Cuearr now sends `Authorization: MediaBrowser Token="<key>"` (refresh and `POST /api/v1/jellyfin/test`). A key with quotes, commas, spaces or control characters is refused before any request; the key never reaches logs or errors.
+- **Jellyfin refresh after a Lidarr import (#44):** Lidarr moves the tracks out of `/out/<album>`, so the targeted `/Library/Media/Updated` for that folder made Jellyfin scan an empty path and index nothing. A Lidarr-imported job now triggers `POST /Library/Refresh`; the targeted update (with `jellyfin_path_from/to` and the `/Library/Refresh` fallback) is kept for jobs Lidarr did not import.
+- **`watch_dirs` lost on the first settings save:** `PUT /api/v1/settings` without `watch_dirs` stored an empty list and stopped the watcher, even with `CUEARR_WATCH_DIRS` set. An omitted or `null` `watch_dirs` now keeps the current list (or the `CUEARR_WATCH_DIRS` / YAML list on a fresh database); an explicit `[]` still clears it.
+
 ## [0.12.1] - 2026-12-12
 
 ### Fixed
@@ -252,7 +259,8 @@ These are the behavior changes an existing install must notice.
 
 - README, onboarding, and the competitive comparison describe this release, including PCM WAV+CUE and the separate Lidarr import state.
 
-[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.12.1...HEAD
+[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.12.2...HEAD
+[0.12.2]: https://github.com/marcatos/cuearr/compare/v0.12.1...v0.12.2
 [0.12.1]: https://github.com/marcatos/cuearr/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/marcatos/cuearr/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/marcatos/cuearr/compare/v0.10.4...v0.11.0
