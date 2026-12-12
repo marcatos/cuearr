@@ -114,3 +114,21 @@ func TestJellyfinRefreshPathWithoutLidarrImportIsTargeted(t *testing.T) {
 		}
 	}
 }
+
+func TestPlexRefreshPathAfterLidarrImportIsSectionRefresh(t *testing.T) {
+	settings := domain.Settings{PlexPathFrom: "/out", PlexPathTo: "/data/music"}
+	imported := domain.Job{ID: "j", Status: domain.JobCompleted, ImportStatus: domain.ImportImported, OutDir: "/out/A/B"}
+	if got := app.PlexRefreshPath(settings, imported); got != "" {
+		t.Fatalf("lidarr-imported job: path=%q, want empty (full section refresh)", got)
+	}
+}
+
+func TestPlexRefreshPathWithoutLidarrImportIsTargeted(t *testing.T) {
+	settings := domain.Settings{PlexPathFrom: "/out", PlexPathTo: "/data/music"}
+	for _, status := range []string{domain.ImportNone, domain.ImportSkipped} {
+		job := domain.Job{ID: "j", Status: domain.JobCompleted, ImportStatus: status, OutDir: "/out/A/B"}
+		if got := app.PlexRefreshPath(settings, job); got != "/data/music/A/B" {
+			t.Fatalf("import=%s: path=%q, want rewritten /data/music/A/B", status, got)
+		}
+	}
+}

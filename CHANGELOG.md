@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Plex refresh after a Lidarr import:** Lidarr moves the tracks out of `/out/<album>`, so `GET /library/sections/<id>/refresh?path=<old folder>` made Plex scan an empty path. A Lidarr-imported job now requests a full section refresh (`GET /library/sections/<id>/refresh`, no `path` query), the same fix Jellyfin got in 0.12.2. The targeted `?path=` scan (with `plex_path_from/to`) is kept for jobs Lidarr did not import. The `plex refresh requested` log line now carries `mode=section` or `mode=path`.
+
 ## [0.12.2] - 2026-12-12
 
 ### Fixed

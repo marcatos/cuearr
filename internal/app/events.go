@@ -58,8 +58,24 @@ func (e Events) refreshPlex(ctx context.Context, settings domain.Settings, job d
 		return
 	}
 	e.run("plex", job, func() error {
-		return e.Plex.RefreshPath(ctx, settings.PlexURL, settings.PlexToken, settings.PlexSection, settings.PlexPath(job.OutDir))
+		return e.Plex.RefreshPath(ctx, settings.PlexURL, settings.PlexToken, settings.PlexSection, PlexRefreshPath(settings, job))
 	})
+}
+
+// PlexRefreshPath picks the folder Cuearr reports to Plex. An empty result
+// means "scan the whole section" (GET /library/sections/<id>/refresh with no
+// path query).
+//
+// After a Lidarr import the published folder is stale: Lidarr moved the tracks
+// out of the Cuearr output folder into its own root folder, so a targeted scan
+// of the old path finds nothing. A Lidarr-imported job therefore asks for a
+// full section refresh. Any other job keeps the targeted scan, rewritten by
+// plex_path_from/to.
+func PlexRefreshPath(settings domain.Settings, job domain.Job) string {
+	if job.ImportStatus == domain.ImportImported {
+		return ""
+	}
+	return settings.PlexPath(job.OutDir)
 }
 
 func (e Events) refreshJellyfin(ctx context.Context, settings domain.Settings, job domain.Job) {
