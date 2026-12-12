@@ -79,7 +79,7 @@ Pick what you already run:
 | Platform | Start here |
 |----------|------------|
 | **Docker Compose** | [`deploy/docker`](deploy/docker) |
-| **Unraid** | [`deploy/unraid/cuearr.xml`](deploy/unraid/cuearr.xml) · [CA submission checklist](docs/unraid-ca-submission.md) |
+| **Unraid** | [Community Applications](https://ca.unraid.net/apps?category=all&q=Cuearr) · [support thread](https://forums.unraid.net/topic/201591-support-cuearr-split-imagecue-albums-for-lidarrplex/) · [`deploy/unraid/cuearr.xml`](deploy/unraid/cuearr.xml) · [CA install check](docs/unraid-ca-install-2026-12-12.md) |
 | **Proxmox VE** | [`deploy/proxmox/cuearr-install.sh`](deploy/proxmox/cuearr-install.sh) |
 | **Kubernetes** | [`deploy/helm/cuearr`](deploy/helm/cuearr) |
 | **Bare metal / LXC binary** | [Releases](https://github.com/marcatos/cuearr/releases) or build below |
@@ -98,10 +98,17 @@ Open **http://\<host\>:8787**. Volumes: `cuearr-data` → `/data`, `./watch` →
 
 ### Unraid
 
-1. Docker → Add Container → Template, or copy [`cuearr.xml`](deploy/unraid/cuearr.xml) into `/boot/config/plugins/dockerMan/templates-user/`.
-2. Map **appdata** → `/data`, incoming image+CUE → `/watch`, Lidarr-ready tracks → `/out`.
-3. Set `CUEARR_INITIAL_PASSWORD` on first boot.
+**Recommended: Community Applications.** Cuearr is in the [Unraid Community Applications catalog](https://ca.unraid.net/apps?category=all&q=Cuearr) (marcatos' Repository). Support thread: [[Support] Cuearr](https://forums.unraid.net/topic/201591-support-cuearr-split-imagecue-albums-for-lidarrplex/).
+
+1. **Apps** tab → search `Cuearr` → **Install**.
+2. Map **appdata** → `/data` (default `/mnt/user/appdata/cuearr`), incoming image+CUE → `/watch`, Lidarr-ready tracks → `/out`.
+3. Set `CUEARR_INITIAL_PASSWORD` (required on first boot unless you set `CUEARR_API_KEY`).
 4. Leave **Extra Parameters** at `--user 99:100`. The image runs as uid 1000, and Unraid creates the share folders as `nobody:users` (99:100), so without it Cuearr stops with `unable to open database file`.
+5. **Apply**. The container reports `healthy` within a minute; the Web UI is on port 8787.
+
+A fresh install from the live CA feed was checked on Unraid 7.4.1 Pro on 2026-12-12 ([record](docs/unraid-ca-install-2026-12-12.md)).
+
+**Manual template (without CA):** Docker → Add Container → Template URL `https://raw.githubusercontent.com/marcatos/cuearr/main/deploy/unraid/cuearr.xml`, or copy [`cuearr.xml`](deploy/unraid/cuearr.xml) into `/boot/config/plugins/dockerMan/templates-user/`, then follow steps 2–5. Docker Compose (above) also works on Unraid.
 
 Icon URL (CA / template):  
 `https://raw.githubusercontent.com/marcatos/cuearr/main/docs/branding/cuearr-icon.png`
