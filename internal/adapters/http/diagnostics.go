@@ -139,7 +139,7 @@ func (s *Server) handleDiagnostics(w http.ResponseWriter, r *http.Request) {
 		out.LidarrQueuePoller = &status
 	}
 	for _, job := range jobs {
-		out.Jobs = append(out.Jobs, diagnosticsJobToJSON(job, settings.Auth, settings.LidarrAPIKey, settings.PlexToken, settings.JellyfinAPIKey, settings.NavidromePassword))
+		out.Jobs = append(out.Jobs, diagnosticsJobToJSON(job, settings.Auth, settings.SecretValues()...))
 	}
 
 	writeJSON(w, http.StatusOK, out)
@@ -231,6 +231,8 @@ func redactJobText(text string, job domain.Job, auth domain.AuthSettings, extraS
 	return text
 }
 
+// redactKnownSecrets scrubs auth secrets plus extraSecrets. Callers pass
+// domain.Settings.SecretValues so this list and the support bundle's stay in step.
 func redactKnownSecrets(text string, auth domain.AuthSettings, extraSecrets ...string) string {
 	secrets := []string{auth.PasswordHash, auth.APIKey, auth.OIDCClientSecret}
 	secrets = append(secrets, extraSecrets...)

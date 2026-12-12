@@ -42,7 +42,7 @@ var version = "dev"
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: cuearr <version|serve|healthcheck|backup|restore|check> [flags]")
+		fmt.Fprintln(os.Stderr, "usage: cuearr <version|serve|healthcheck|backup|restore|check|support-bundle> [flags]")
 		os.Exit(2)
 	}
 	switch os.Args[1] {
@@ -61,6 +61,8 @@ func main() {
 		}
 	case "check":
 		os.Exit(runCheck(os.Args[2:], os.Stdout, os.Stderr))
+	case "support-bundle":
+		os.Exit(runSupportBundle(os.Args[2:], os.Stdout, os.Stderr))
 	case "backup":
 		if err := runBackup(os.Args[2:], logging.New("info")); err != nil {
 			fmt.Fprintf(os.Stderr, "backup: %v\n", err)

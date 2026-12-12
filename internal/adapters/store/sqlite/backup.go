@@ -176,3 +176,26 @@ func fileURI(slashPath, query string) string {
 func sqlString(value string) string {
 	return "'" + strings.ReplaceAll(value, "'", "''") + "'"
 }
+
+// OpenReadOnly opens an existing database with SQLite mode=ro. It never
+// creates, migrates or writes the file, so it works while the server is
+// stopped or refuses to start.
+func OpenReadOnly(path string) (*sql.DB, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, fmt.Errorf("open database read-only: %w", err)
+	}
+	if info.IsDir() {
+		return nil, fmt.Errorf("open database read-only: %s is a directory", path)
+	}
+	db, err := sql.Open("sqlite", readOnlyDSN(path))
+	if err != nil {
+		return nil, fmt.Errorf("open database read-only: %w", err)
+	}
+	db.SetMaxOpenConns(1)
+	if err := db.Ping(); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("open database read-only: %w", err)
+	}
+	return db, nil
+}
