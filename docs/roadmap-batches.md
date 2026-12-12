@@ -3,7 +3,7 @@
 Canonical strategy: [`product-strategy-2026-09-10.md`](product-strategy-2026-09-10.md)  
 Tracker: [GitHub Issues](https://github.com/marcatos/cuearr/issues) · [**Cuearr Roadmap** project](https://github.com/users/marcatos/projects/1) · [Milestones](https://github.com/marcatos/cuearr/milestones) · at most **three active** priorities at a time.
 
-Filter by label: [`batch:b1`](https://github.com/marcatos/cuearr/labels/batch%3Ab1) … [`batch:b9`](https://github.com/marcatos/cuearr/labels/batch%3Ab9).
+Filter by label: [`batch:b1`](https://github.com/marcatos/cuearr/labels/batch%3Ab1) … [`batch:b10`](https://github.com/marcatos/cuearr/labels/batch%3Ab10).
 
 ### Project views
 
@@ -32,6 +32,7 @@ Project Status: **Todo** = active ready · **Blocked** = waiting on dependency �
 | **B7** | Months 6–9 | v1.0 production readiness & distribution | Every released schema upgrades in CI; ≥50-case declared corpus at ≥95% with zero false `completed`; supported toolchain with SBOM/provenance; Unraid CA install verified → tag `v1.0.0` | [M7](https://github.com/marcatos/cuearr/milestone/7) due 2027-06-10 | [#39](https://github.com/marcatos/cuearr/issues/39) [#40](https://github.com/marcatos/cuearr/issues/40) [#41](https://github.com/marcatos/cuearr/issues/41) [#42](https://github.com/marcatos/cuearr/issues/42) |
 | **B8** | Months 9–12, demand-gated | Operator experience & media ecosystem | Blocked CUE releases reach Cuearr without a webhook; media servers beyond Plex refresh after import; embedded-CUE FLACs split — each item only after a user asks for it | [M8](https://github.com/marcatos/cuearr/milestone/8) due 2027-09-10 | [#43](https://github.com/marcatos/cuearr/issues/43) [#44](https://github.com/marcatos/cuearr/issues/44) [#45](https://github.com/marcatos/cuearr/issues/45) |
 | **B9** | Months 12–15, after v1.0 | Archive fidelity & operator ergonomics | An operator can preflight any folder without writing; a failed album produces a redacted bug report in one command; `completed` proves bit-exact PCM; original artwork/rip logs can travel with the album — demand-gated except the preflight | M9 (to create) | issues to create from `b9-issues.json` |
+| **B10** | Months 15–18, after B9 ships | Next horizon: multi-disc fidelity, integration trust, release proof | Multi-disc albums import with correct `DISCNUMBER`/`DISCTOTAL`; webhook receivers can verify every notice and operators can see failed deliveries; every release binary is executed before it is published; WavPack embedded CUE only on demand | M10 (to create) | issues to create from `b10-issues.json` |
 
 ## Active priorities (now)
 
@@ -69,6 +70,24 @@ Checked against `main` before listing: there was no preflight CLI, no offline su
 Considered and left out: ReplayGain tagging (tag editing beyond CUE metadata, deferred by strategy); any library browser; cloud lookups (MusicBrainz/AccurateRip network calls).
 
 Issue bodies ready for `gh` as `marcatos`: `/workspace/cuearr-b5/b9-issues.json`.
+
+## B10 — Next horizon (planned)
+
+Checked against `main` (after B9) before listing, so nothing here exists yet:
+
+- Tags: `internal/adapters/audio/metaflac` writes only `TITLE`, `ARTIST`, `ALBUMARTIST`, `ALBUM`, `TRACKNUMBER`, `DATE` (`ports.TrackTags` has no disc field). `REM DISCNUMBER` is parsed and used for `1-01`-style file names and the disc-collision check, but no `DISCNUMBER`/`DISCTOTAL`/`TRACKTOTAL` tag is written, and sibling per-disc folders (CD1/, CD2/ each with its own CUE) are refused with `ErrDiscCollision` instead of grouped.
+- Webhook (`internal/adapters/notify/webhook.go`): plain JSON POST, one try plus two retries on network errors/5xx; no signature, no delivery id, no delivery counter in `/api/v1/metrics`, nothing about failed deliveries in diagnostics (only a log line).
+- Release (`.github/workflows/release.yml`): cross-compiles linux amd64/arm64, darwin and windows and attests them, but never runs a binary; only the Docker image is executed in CI (`cuearr healthcheck`).
+- Embedded CUE (#45) is FLAC-only: `IsEmbeddedCuePath` and detection look at `.flac`; a WavPack image with an APEv2 `Cuesheet` tag and no sidecar `.cue` is ignored.
+
+1. **Multi-disc box sets: `DISCNUMBER`/`DISCTOTAL` tags and folder grouping** — write `DISCNUMBER`, `DISCTOTAL` (and `TRACKTOTAL` per disc) from `REM DISCNUMBER` / `REM TOTALDISCS` and multi-`FILE` sheets, so Lidarr and media servers see one album; then let sibling per-disc folders publish into one album folder disc by disc (a disc replaces only its own tracks, the manifest records discs) instead of `ErrDiscCollision`. Strategy: multi-disc is named corpus growth, and CUE metadata is part of the importability promise.
+2. **Signed webhooks and delivery diagnostics** — optional write-only `webhook_secret`; when set, every POST carries `X-Cuearr-Timestamp`, `X-Cuearr-Delivery` and `X-Cuearr-Signature: sha256=<HMAC-SHA256(timestamp.body)>`; `cuearr_webhook_deliveries_total{event,result}` in metrics and the last failed deliveries (event, job, status code, attempts, time; URL query redacted) in diagnostics and the support bundle. No persistent outbox: a notice that fails all attempts stays a logged, counted failure.
+3. **Release binary smoke matrix** — before `release` publishes assets, run each built binary on a native runner (linux amd64, linux arm64, windows amd64; darwin when a runner is available): `cuearr version` prints the tag, `cuearr check` on a generated fixture exits `0` (and `1` on a broken sheet), `cuearr serve` starts on a temp data dir and `cuearr healthcheck` passes, `cuearr support-bundle` on that database exits `0` with no secret. Same job on pull requests that touch `release.yml` or `cmd/`.
+4. **WavPack (`.wv`) embedded CUE sheets (demand-gated)** — pure-Go APEv2 tag reader for the `Cuesheet` item at the end of a `.wv` file, same rules as #45 (no sidecar `.cue`, exactly one image, ≥2 audio tracks, sidecar wins, sheet materialised in staging, fingerprint covers it), decoded through the existing ffmpeg path and proven by the bit-exact check. Starts only when a user or tester asks (strategy: formats only on repeated demand).
+
+Considered and left out: ReplayGain and other tag editing beyond CUE metadata (deferred by strategy); AccurateRip/CTDB network lookups (cloud); a persistent webhook outbox with replay UI (more state than the problem needs); APE (`.ape`) embedded sheets until WavPack shows demand.
+
+Issue bodies ready for `gh` as `marcatos`: `/workspace/cuearr-b5/b10-issues.json` (script `create-b10-issues.sh`).
 
 ## Work order inside B3 (reference)
 
