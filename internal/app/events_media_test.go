@@ -58,7 +58,9 @@ func TestEventsRefreshAllMediaServersBestEffort(t *testing.T) {
 	if plex.calls != 1 || jf.calls != 1 || nd.calls != 1 {
 		t.Fatalf("calls plex=%d jf=%d nd=%d (a failing server must not stop the others)", plex.calls, jf.calls, nd.calls)
 	}
-	if jf.path != "/media/music/A/B" || nd.user != "admin" {
+	// Lidarr moved the tracks away from /out/A/B: Jellyfin gets a full
+	// library refresh (empty path) instead of a scan of the stale folder.
+	if jf.path != "" || nd.user != "admin" {
 		t.Fatalf("jellyfin path=%q navidrome user=%q", jf.path, nd.user)
 	}
 	got := counts.Snapshot()
@@ -92,5 +94,23 @@ func TestEventsMediaRefreshOnlyAfterImportAndWhenConfigured(t *testing.T) {
 		domain.Job{ID: "c", ImportStatus: domain.ImportImported})
 	if jf.calls != 1 {
 		t.Fatalf("jf calls=%d", jf.calls)
+	}
+}
+
+func TestJellyfinRefreshPathAfterLidarrImportIsLibraryRefresh(t *testing.T) {
+	settings := domain.Settings{JellyfinPathFrom: "/out", JellyfinPathTo: "/media/music"}
+	imported := domain.Job{ID: "j", Status: domain.JobCompleted, ImportStatus: domain.ImportImported, OutDir: "/out/A/B"}
+	if got := app.JellyfinRefreshPath(settings, imported); got != "" {
+		t.Fatalf("lidarr-imported job: path=%q, want empty (POST /Library/Refresh)", got)
+	}
+}
+
+func TestJellyfinRefreshPathWithoutLidarrImportIsTargeted(t *testing.T) {
+	settings := domain.Settings{JellyfinPathFrom: "/out", JellyfinPathTo: "/media/music"}
+	for _, status := range []string{domain.ImportNone, domain.ImportSkipped} {
+		job := domain.Job{ID: "j", Status: domain.JobCompleted, ImportStatus: status, OutDir: "/out/A/B"}
+		if got := app.JellyfinRefreshPath(settings, job); got != "/media/music/A/B" {
+			t.Fatalf("import=%s: path=%q, want rewritten /media/music/A/B", status, got)
+		}
 	}
 }

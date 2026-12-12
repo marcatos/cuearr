@@ -71,9 +71,27 @@ func (e Events) refreshJellyfin(ctx context.Context, settings domain.Settings, j
 		e.Counts.Add("jellyfin", RefreshSkipped)
 		return
 	}
+	path := JellyfinRefreshPath(settings, job)
 	e.run("jellyfin", job, func() error {
-		return e.Jellyfin.RefreshPath(ctx, settings.JellyfinURL, settings.JellyfinAPIKey, settings.JellyfinPath(job.OutDir))
+		return e.Jellyfin.RefreshPath(ctx, settings.JellyfinURL, settings.JellyfinAPIKey, path)
 	})
+}
+
+// JellyfinRefreshPath picks the folder Cuearr reports to Jellyfin. An empty
+// result means "refresh the whole library" (POST /Library/Refresh).
+//
+// After a Lidarr import the published folder is stale: DownloadedAlbumsScan
+// moves the tracks out of the Cuearr output folder into Lidarr's own root
+// folder under a name Cuearr does not know. A targeted /Library/Media/Updated
+// for the old folder makes Jellyfin scan an empty path and index nothing, so a
+// Lidarr-imported job always asks for a full library refresh. Any other job
+// (the output folder is where the tracks stay) keeps the targeted update,
+// rewritten by jellyfin_path_from/to, with /Library/Refresh as fallback.
+func JellyfinRefreshPath(settings domain.Settings, job domain.Job) string {
+	if job.ImportStatus == domain.ImportImported {
+		return ""
+	}
+	return settings.JellyfinPath(job.OutDir)
 }
 
 func (e Events) refreshNavidrome(ctx context.Context, settings domain.Settings, job domain.Job) {

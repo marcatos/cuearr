@@ -36,7 +36,7 @@ func TestJellyfinMediaUpdatedSendsPathAndToken(t *testing.T) {
 		if r.Method != http.MethodPost || r.URL.Path != "/jf/Library/Media/Updated" {
 			t.Errorf("%s %s", r.Method, r.URL.Path)
 		}
-		if r.Header.Get("X-Emby-Token") != key {
+		if r.Header.Get("Authorization") != "MediaBrowser Token=\""+key+"\"" || r.Header.Get("X-Emby-Token") != "" {
 			t.Errorf("missing token header")
 		}
 		if r.URL.RawQuery != "" {
@@ -74,6 +74,71 @@ func TestJellyfinFallsBackToLibraryRefresh(t *testing.T) {
 	}
 	if strings.Join(paths, ",") != "/Library/Media/Updated,/Library/Refresh" {
 		t.Fatalf("paths=%v", paths)
+	}
+}
+
+func TestJellyfinEmptyPathRequestsLibraryRefreshOnly(t *testing.T) {
+	const key = "0123456789abcdef0123456789abcdef"
+	var paths []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		paths = append(paths, r.Method+" "+r.URL.Path)
+		if r.Header.Get("Authorization") != "MediaBrowser Token=\""+key+"\"" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+	if err := (Jellyfin{Client: srv.Client()}).RefreshPath(context.Background(), srv.URL, key, ""); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(paths, ",") != "POST /Library/Refresh" {
+		t.Fatalf("paths=%v", paths)
+	}
+}
+
+// Jellyfin 12.4+ defaults to EnableLegacyAuthorization=false and answers 401
+// to X-Emby-Token. Simulate that server: only the Authorization header works.
+func TestJellyfinWorksWithLegacyAuthorizationDisabled(t *testing.T) {
+	const key = "0123456789abcdef0123456789abcdef"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Emby-Token") != "" || r.Header.Get("Authorization") != "MediaBrowser Token=\""+key+"\"" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		if r.URL.Path == "/System/Info" {
+			_, _ = w.Write([]byte(`{"ServerName":"jf","Version":"12.4.0"}`))
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+	jf := Jellyfin{Client: srv.Client()}
+	if info, err := jf.Ping(context.Background(), srv.URL, key); err != nil || info != "jf 12.4.0" {
+		t.Fatalf("ping info=%q err=%v", info, err)
+	}
+	if err := jf.RefreshPath(context.Background(), srv.URL, key, "/music/A"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestJellyfinRejectsKeyThatBreaksTheHeader(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+	const bad = "abc\", Other=\"x"
+	jf := Jellyfin{Client: srv.Client()}
+	if err := jf.RefreshPath(context.Background(), srv.URL, bad, "/music/A"); err == nil || strings.Contains(err.Error(), bad) {
+		t.Fatalf("refresh err=%v", err)
+	}
+	if _, err := jf.Ping(context.Background(), srv.URL, bad); err == nil || strings.Contains(err.Error(), bad) {
+		t.Fatalf("ping err=%v", err)
+	}
+	if calls.Load() != 0 {
+		t.Fatalf("calls=%d", calls.Load())
 	}
 }
 

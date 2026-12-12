@@ -17,8 +17,8 @@ func TestJellyfinPingSendsTokenAndReturnsServerInfo(t *testing.T) {
 		if r.Method != http.MethodGet || r.URL.Path != "/jf/System/Info" {
 			t.Errorf("%s %s", r.Method, r.URL.Path)
 		}
-		if r.Header.Get("X-Emby-Token") != key || r.URL.RawQuery != "" {
-			t.Errorf("token header=%q query=%q", r.Header.Get("X-Emby-Token"), r.URL.RawQuery)
+		if r.Header.Get("Authorization") != "MediaBrowser Token=\""+key+"\"" || r.Header.Get("X-Emby-Token") != "" || r.URL.RawQuery != "" {
+			t.Errorf("authorization set=%v query=%q", r.Header.Get("Authorization") != "", r.URL.RawQuery)
 		}
 		_, _ = w.Write([]byte(`{"ServerName":"den","Version":"10.10.3","Id":"x"}`))
 	}))

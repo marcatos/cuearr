@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -14,6 +15,10 @@ import (
 // Jellyfin tells one Jellyfin server about a new album folder. With a path it
 // POSTs /Library/Media/Updated; when that endpoint is missing (404/405) or no
 // path is given it falls back to a full POST /Library/Refresh.
+//
+// Every request authenticates with "Authorization: MediaBrowser Token=..."
+// because Jellyfin 12.4+ ships with EnableLegacyAuthorization=false, which
+// rejects the legacy X-Emby-Token header with HTTP 401.
 type Jellyfin struct {
 	Client *http.Client
 	Log    *slog.Logger
@@ -23,6 +28,9 @@ func (j Jellyfin) RefreshPath(ctx context.Context, baseURL, apiKey, path string)
 	start := time.Now()
 	if err := ValidateServerURL(baseURL); err != nil {
 		return errors.New("jellyfin url: " + err.Error())
+	}
+	if err := validateJellyfinKey(apiKey); err != nil {
+		return err
 	}
 	base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
 	mode := "path"
@@ -51,12 +59,15 @@ func (j Jellyfin) Ping(ctx context.Context, baseURL, apiKey string) (string, err
 	if strings.TrimSpace(apiKey) == "" {
 		return "", errors.New("jellyfin api key is required")
 	}
+	if err := validateJellyfinKey(apiKey); err != nil {
+		return "", err
+	}
 	base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/System/Info", nil)
 	if err != nil {
 		return "", errors.New("jellyfin: build request")
 	}
-	req.Header.Set("X-Emby-Token", apiKey)
+	setJellyfinAuth(req, apiKey)
 	req.Header.Set("Accept", "application/json")
 	body, err := doRequest(j.Client, req, "jellyfin")
 	if err != nil {
@@ -87,14 +98,37 @@ func (j Jellyfin) post(ctx context.Context, endpoint, apiKey string, payload []b
 	if err != nil {
 		return errPermanent{errors.New("jellyfin: build request")}
 	}
-	if apiKey != "" {
-		req.Header.Set("X-Emby-Token", apiKey)
-	}
+	setJellyfinAuth(req, apiKey)
 	if payload != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	_, err = doRequest(j.Client, req, "jellyfin")
 	return err
+}
+
+// jellyfinAuthHeader builds the Authorization value Jellyfin accepts with
+// legacy authorization disabled (the 12.4+ default).
+func jellyfinAuthHeader(apiKey string) string {
+	return "MediaBrowser Token=" + strconv.Quote(strings.TrimSpace(apiKey))
+}
+
+func setJellyfinAuth(req *http.Request, apiKey string) {
+	if strings.TrimSpace(apiKey) == "" {
+		return
+	}
+	req.Header.Set("Authorization", jellyfinAuthHeader(apiKey))
+}
+
+// validateJellyfinKey rejects keys that cannot travel inside the quoted
+// MediaBrowser Token parameter. Jellyfin API keys are hex strings, so this only
+// trips on pasted garbage. The key itself is never echoed back.
+func validateJellyfinKey(apiKey string) error {
+	for _, r := range strings.TrimSpace(apiKey) {
+		if r < 0x21 || r > 0x7e || r == '"' || r == ',' || r == '\\' {
+			return errors.New("jellyfin api key contains characters that are not allowed")
+		}
+	}
+	return nil
 }
 
 func isNotSupported(err error) bool {
