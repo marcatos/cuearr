@@ -31,7 +31,7 @@ var schemaFixtures = []struct {
 	{"v0.5.1.sql", []string{"0.5.1"}},
 	{"schema-v1.sql", []string{"0.6.0", "0.6.1", "0.7.0", "0.8.0", "0.8.1", "0.9.0"}},
 	{"schema-v2.sql", []string{"0.10.0", "0.10.1"}},
-	{"schema-v3.sql", []string{"0.10.2", "0.10.3", "0.10.4", "0.11.0"}},
+	{"schema-v3.sql", []string{"0.10.2", "0.10.3", "0.10.4", "0.11.0", "0.12.0"}},
 }
 
 func schemasDir() string { return filepath.Join("..", "..", "..", "..", "testdata", "schemas") }
