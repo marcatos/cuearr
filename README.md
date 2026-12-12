@@ -140,6 +140,18 @@ export CUEARR_INITIAL_PASSWORD='choose-a-strong-password'
 
 Host needs `shntool` (and friends) on `PATH` unless you only use the Docker image.
 
+### Preflight a folder: `cuearr check`
+
+Before pointing Cuearr (or Lidarr) at a folder, ask what would happen, without writing anything:
+
+```bash
+cuearr check "/watch/Artist - Album"            # human-readable report
+cuearr check --json --pregap keep --out /out "/watch/Artist - Album"
+docker exec cuearr cuearr check "/watch/Artist - Album"
+```
+
+It runs the same detection as the scanner (sidecar `.cue`, or a FLAC with an embedded `CUESHEET`), reports the sheet encoding, artist/album/year/discs, every track with its start, length and output file name, the image header (FLAC STREAMINFO or WAV format and duration), pregap handling and the output folder, and lists warnings. `--out` also runs the multi-disc collision check against that output root. It is strictly read-only: no SQLite, no staging folder, no output, no temp files, and the image is not hashed. Exit code `0` = would split, `1` = rejected or not an album (the reason is printed), `2` = usage error.
+
 ## Typical *arr wiring
 
 ```text

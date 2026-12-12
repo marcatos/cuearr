@@ -64,6 +64,13 @@ func checkDiscCollision(finalOut, jobID string, sheet domain.CueSheet) error {
 		ErrDiscCollision, finalOut, discList(existing), manifest.JobID, discList(incoming))
 }
 
+// CheckDiscCollision is the read-only form of the publish-time disc check,
+// for "cuearr check --out": it reports whether publishing sheet into finalOut
+// would be refused because another job published a different disc there.
+func CheckDiscCollision(finalOut string, sheet domain.CueSheet) error {
+	return checkDiscCollision(finalOut, "", sheet)
+}
+
 func sheetDiscs(sheet domain.CueSheet) map[int]bool {
 	discs := map[int]bool{}
 	for _, track := range sheet.Tracks {

@@ -47,7 +47,8 @@ Stable routes:
 
 ## CLI
 
-- Subcommands `serve`, `version`, `healthcheck`, `backup`, `restore` and their current flags (`--config` everywhere, `backup --out`, `restore --from`, `healthcheck --url` and `--timeout`) keep working.
+- Subcommands `serve`, `version`, `healthcheck`, `backup`, `restore`, `check` and their current flags (`--config` everywhere, `backup --out`, `restore --from`, `healthcheck --url` and `--timeout`, `check --json`, `--pregap` and `--out`) keep working.
+- `cuearr check <folder|.cue|.flac>` is read-only and keeps its exit codes: `0` the folder would be split, `1` rejected or not an album, `2` usage error. The `--json` report keeps its existing fields (`verdict` = `would_split` or `rejected`, `error`, `source`, `encoding`, `album_dir`, `tracks`, `warnings`, …); new fields may be added.
 - Exit codes: `0` success, `1` command failed (including an unhealthy `healthcheck`), `2` usage error or unknown command.
 
 ## Container
