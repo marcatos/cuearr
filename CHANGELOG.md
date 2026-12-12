@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Release workflow: the Windows smoke job extracts the release zip with 7-Zip when `unzip` is missing (Git Bash on GitHub windows runners). The v0.12.0 tag failed this step, so its GitHub Release was not published; v0.12.1 carries the same code.
+
 ## [0.12.0] - 2026-12-12
 
 ### Added (B10)

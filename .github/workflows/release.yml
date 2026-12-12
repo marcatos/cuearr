@@ -123,7 +123,12 @@ jobs:
           cd dist-smoke
           base="cuearr-${VERSION}-${{ matrix.name }}"
           if [ "${{ matrix.archive }}" = "zip" ]; then
-            unzip -o "${base}.zip"
+            # Git Bash on windows runners has no unzip; 7-Zip is on PATH there.
+            if command -v unzip >/dev/null; then
+              unzip -o "${base}.zip"
+            else
+              7z x -y "${base}.zip" >/dev/null
+            fi
           else
             tar -xzf "${base}.tar.gz"
           fi
