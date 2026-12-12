@@ -8,9 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **`cuearr support-bundle --album <job id>`:** adds `album.json` with that job's status, import state, every attempt, the output folder name and the last 200 job log lines, with paths cut to base names and URL credentials stripped like the rest of the bundle. An unknown id exits `1` without writing an archive.
+- **Mount checks in the support bundle:** every bundle now carries `mounts.json`: for the data directory, the output folder and each watch folder (`CUEARR_OUT_DIR` / `CUEARR_WATCH_DIRS` override the saved settings, as in `serve`) whether it exists, is a directory, is readable/writable by the current user (`access(2)`, nothing is created; `null` on Windows) and its free space, plus plain-text warnings (missing folder, output not writable, watch folder not readable, less than 1 GiB free).
+- **Sidecar preview in `cuearr check`:** the report lists the artwork and rip logs that would be published with `copy_sidecar_assets` on (`sidecars` / `sidecars_skipped` in `--json`, `Sidecars:` lines in text), using the same allowlist, size caps, signature and collision rules as the publish step (`app.PreviewSidecars`, read-only).
+- **Corpus:** two more `sidecar` cases (`.accurip` + upper-case `RIP.LOG` published while `.m3u` and `.txt` stay behind; hidden `.cover.jpg`/`.rip.log` skipped), 100 declared cases, gate pass.
 - **Lidarr connection test reports the version:** `POST /api/v1/lidarr/test` now answers "Lidarr accepted the API key (Lidarr x.y.z)." and adds a `version` field, like the Jellyfin test.
 
 ### Documentation
+- **7-day soak started (#39):** `scripts/soak.sh 168h` and the published `ghcr.io/marcatos/cuearr:v0.12.3` container run on a dedicated test container until 2026-12-19; the results go in `docs/soak-<date>.md`.
 - **Lidarr queue poller live proof (#43):** `docs/lidarr-queue-proof-2026-12-12.md` records a real Transmission download that Lidarr 3.1.6 left in `importPending` then `importFailed`; the poller enqueued it once, split it and Lidarr imported the 4 tracks, with no webhook configured. README notes that Lidarr keeps its own `importFailed` queue item afterwards.
 
 ## [0.12.3] - 2026-12-12

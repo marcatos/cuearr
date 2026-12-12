@@ -2498,3 +2498,66 @@ cases:
         TRACK 01 AUDIO
           TITLE "Only Song"
           INDEX 01 00:00:00
+
+  - id: "sidecar-accurip-and-uppercase-log"
+    category: "sidecar"
+    note: "copy_sidecar_assets on: an AccurateRip .accurip and an upper-case RIP.LOG are published; a .m3u playlist and a notes.txt are not on the allowlist and stay behind"
+    copy_sidecars: true
+    extra_files:
+      "disc.accurip": "[AccurateRip] track 1 accurate (confidence 12)\n"
+      "RIP.LOG": "Exact Audio Copy V1.6 extraction logfile\n"
+      "playlist.m3u": "01 - Track One.flac\n02 - Track Two.flac\n"
+      "notes.txt": "ripped from the original 1995 pressing\n"
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Sidecar Album"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    sidecars:
+      - "RIP.LOG"
+      - "disc.accurip"
+    absent:
+      - "playlist.m3u"
+      - "notes.txt"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Sidecar Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00
+
+  - id: "sidecar-hidden-files-skipped"
+    category: "sidecar"
+    note: "Dot-files are never sidecars even when the rest of the name is allow-listed (.cover.jpg, .rip.log); the visible rip log is published"
+    copy_sidecars: true
+    extra_base64:
+      ".cover.jpg": "/9j/4AAQSkZJRgABAgAAAQABAAD//9k="
+    extra_files:
+      ".rip.log": "hidden log\n"
+      "rip.log": "Exact Audio Copy V1.6 extraction logfile\n"
+    expect: "completed"
+    tracks: 2
+    album_dir: "Cuearr Test - Sidecar Album"
+    files:
+      - "01 - Track One.flac"
+      - "02 - Track Two.flac"
+    sidecars:
+      - "rip.log"
+    absent:
+      - ".cover.jpg"
+      - ".rip.log"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Sidecar Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:03:00

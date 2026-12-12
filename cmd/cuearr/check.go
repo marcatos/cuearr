@@ -31,25 +31,35 @@ const (
 // CheckReport is what "cuearr check" prints. It is computed without writing
 // anything: no staging folder, no SQLite, no output folder, no temp files.
 type CheckReport struct {
-	Path      string        `json:"path"`
-	Verdict   string        `json:"verdict"` // "would_split" or "rejected"
-	Error     string        `json:"error,omitempty"`
-	Source    string        `json:"source,omitempty"` // sidecar, embedded-tag, embedded-block, embedded-apev2
-	CuePath   string        `json:"cue_path,omitempty"`
-	Encoding  string        `json:"encoding,omitempty"`
-	Artist    string        `json:"artist,omitempty"`
-	Album     string        `json:"album,omitempty"`
-	Date      string        `json:"date,omitempty"`
-	Genre     string        `json:"genre,omitempty"`
-	Discs     []int         `json:"discs,omitempty"`
-	DiscTotal int           `json:"disc_total,omitempty"`
-	Pregap    string        `json:"pregap"`
-	AlbumDir  string        `json:"album_dir,omitempty"`
-	OutputDir string        `json:"output_dir,omitempty"`
-	Images    []CheckImage  `json:"images,omitempty"`
-	Tracks    []CheckTrack  `json:"tracks,omitempty"`
-	Warnings  []string      `json:"warnings,omitempty"`
-	Duration  time.Duration `json:"-"`
+	Path      string       `json:"path"`
+	Verdict   string       `json:"verdict"` // "would_split" or "rejected"
+	Error     string       `json:"error,omitempty"`
+	Source    string       `json:"source,omitempty"` // sidecar, embedded-tag, embedded-block, embedded-apev2
+	CuePath   string       `json:"cue_path,omitempty"`
+	Encoding  string       `json:"encoding,omitempty"`
+	Artist    string       `json:"artist,omitempty"`
+	Album     string       `json:"album,omitempty"`
+	Date      string       `json:"date,omitempty"`
+	Genre     string       `json:"genre,omitempty"`
+	Discs     []int        `json:"discs,omitempty"`
+	DiscTotal int          `json:"disc_total,omitempty"`
+	Pregap    string       `json:"pregap"`
+	AlbumDir  string       `json:"album_dir,omitempty"`
+	OutputDir string       `json:"output_dir,omitempty"`
+	Images    []CheckImage `json:"images,omitempty"`
+	Tracks    []CheckTrack `json:"tracks,omitempty"`
+	Warnings  []string     `json:"warnings,omitempty"`
+	// Sidecars previews the allowlisted artwork and rip logs that would be
+	// published with the tracks when copy_sidecar_assets is on.
+	Sidecars        []string           `json:"sidecars,omitempty"`
+	SidecarsSkipped []CheckSidecarSkip `json:"sidecars_skipped,omitempty"`
+	Duration        time.Duration      `json:"-"`
+}
+
+// CheckSidecarSkip is a sidecar candidate the publish step would skip.
+type CheckSidecarSkip struct {
+	Name   string `json:"name"`
+	Reason string `json:"reason"`
 }
 
 type CheckImage struct {
@@ -272,6 +282,18 @@ func CheckAlbum(ctx context.Context, target, pregap, outRoot string) CheckReport
 			report.Warnings = append(report.Warnings, "output folder already exists; publishing replaces the tracks it owns")
 		}
 	}
+	reserved := make([]string, 0, len(report.Tracks))
+	for _, t := range report.Tracks {
+		reserved = append(reserved, t.File)
+	}
+	if side, err := app.PreviewSidecars(filepath.Dir(plan.CuePath), reserved); err != nil {
+		report.Warnings = append(report.Warnings, "sidecar preview: "+err.Error())
+	} else {
+		report.Sidecars = side.Copied
+		for _, sk := range side.Skipped {
+			report.SidecarsSkipped = append(report.SidecarsSkipped, CheckSidecarSkip{Name: sk.Name, Reason: sk.Reason})
+		}
+	}
 	report.Verdict = "would_split"
 	return report
 }
@@ -423,6 +445,12 @@ func writeCheckText(w io.Writer, r CheckReport) {
 			}
 			fmt.Fprintln(w)
 		}
+	}
+	if len(r.Sidecars) > 0 {
+		fmt.Fprintf(w, "Sidecars: %s (published only with copy_sidecar_assets on)\n", strings.Join(r.Sidecars, ", "))
+	}
+	for _, sk := range r.SidecarsSkipped {
+		fmt.Fprintf(w, "Sidecar:  %s skipped (%s)\n", sk.Name, sk.Reason)
 	}
 	for _, warn := range r.Warnings {
 		fmt.Fprintf(w, "Warning:  %s\n", warn)

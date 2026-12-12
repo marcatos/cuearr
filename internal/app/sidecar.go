@@ -67,7 +67,21 @@ func sidecarLimit(name string) int64 {
 // never fails the job. Copies are written 0644 so nothing published is
 // executable.
 func StageSidecars(sourceDir, staging string, reserved []string) (SidecarResult, error) {
-	res := SidecarResult{Dir: filepath.Join(staging, sidecarStagingDir)}
+	return selectSidecars(sourceDir, filepath.Join(staging, sidecarStagingDir), reserved, false)
+}
+
+// PreviewSidecars applies exactly the rules of StageSidecars to sourceDir and
+// reports which files would be copied and which skipped, without writing
+// anything. "cuearr check" uses it; the result's Dir is empty.
+func PreviewSidecars(sourceDir string, reserved []string) (SidecarResult, error) {
+	return selectSidecars(sourceDir, "", reserved, true)
+}
+
+// selectSidecars is the shared allowlist walk. With preview set, every check
+// that copySidecar makes is run (same file, image signature) but nothing is
+// created; otherwise files are copied into dir.
+func selectSidecars(sourceDir, dir string, reserved []string, preview bool) (SidecarResult, error) {
+	res := SidecarResult{Dir: dir}
 	entries, err := os.ReadDir(sourceDir)
 	if err != nil {
 		return res, fmt.Errorf("read sidecar source %q: %w", sourceDir, err)
@@ -111,13 +125,19 @@ func StageSidecars(sourceDir, staging string, reserved []string) (SidecarResult,
 			res.Skipped = append(res.Skipped, SidecarSkip{name, fmt.Sprintf("larger than %d MiB", limit>>20)})
 			continue
 		}
-		if len(res.Copied) == 0 {
+		if !preview && len(res.Copied) == 0 {
 			if err := os.MkdirAll(res.Dir, 0o755); err != nil {
 				return res, fmt.Errorf("create sidecar staging: %w", err)
 			}
 		}
 		artwork := sidecarArtwork[strings.ToLower(name)]
-		if reason := copySidecar(src, filepath.Join(res.Dir, name), info, limit, artwork); reason != "" {
+		var reason string
+		if preview {
+			reason = probeSidecar(src, info, artwork)
+		} else {
+			reason = copySidecar(src, filepath.Join(res.Dir, name), info, limit, artwork)
+		}
+		if reason != "" {
 			res.Skipped = append(res.Skipped, SidecarSkip{name, reason})
 			continue
 		}
@@ -170,6 +190,33 @@ func copySidecar(src, dst string, seen os.FileInfo, limit int64, artwork bool) s
 			return fmt.Sprintf("larger than %d MiB", limit>>20)
 		}
 		return "copy failed"
+	}
+	return ""
+}
+
+// probeSidecar runs the read-side checks of copySidecar (same regular file
+// as Lstat saw, JPEG/PNG signature for artwork) and returns "" or the skip
+// reason copySidecar would give. It never writes.
+func probeSidecar(src string, seen os.FileInfo, artwork bool) string {
+	in, err := os.Open(src)
+	if err != nil {
+		return "open failed"
+	}
+	defer in.Close()
+	opened, err := in.Stat()
+	if err != nil || !opened.Mode().IsRegular() || !os.SameFile(seen, opened) {
+		return "file changed while copying"
+	}
+	if !artwork {
+		return ""
+	}
+	head := make([]byte, 8)
+	n, err := io.ReadFull(in, head)
+	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
+		return "read failed"
+	}
+	if !isImageMagic(head[:n]) {
+		return "not a JPEG or PNG image"
 	}
 	return ""
 }

@@ -51,9 +51,9 @@ Stable routes:
 
 ## CLI
 
-- Subcommands `serve`, `version`, `healthcheck`, `backup`, `restore`, `check`, `support-bundle` and their current flags (`--config` everywhere, `backup --out`, `restore --from`, `healthcheck --url` and `--timeout`, `check --json`, `--pregap` and `--out`, `support-bundle --db`, `--out` and `--recent`) keep working.
+- Subcommands `serve`, `version`, `healthcheck`, `backup`, `restore`, `check`, `support-bundle` and their current flags (`--config` everywhere, `backup --out`, `restore --from`, `healthcheck --url` and `--timeout`, `check --json`, `--pregap` and `--out`, `support-bundle --db`, `--out`, `--recent` and `--album`) keep working.
 - `cuearr check <folder|.cue|.flac>` is read-only and keeps its exit codes: `0` the folder would be split, `1` rejected or not an album, `2` usage error. The `--json` report keeps its existing fields (`verdict` = `would_split` or `rejected`, `error`, `source`, `encoding`, `album_dir`, `tracks`, `warnings`, …); new fields may be added.
-- `cuearr support-bundle [--db PATH] [--out FILE] [--recent N]` opens the database read-only (`mode=ro`), never writes the data, watch or output folders and never overwrites `--out`. Exit codes: `0` archive created, `1` runtime error (database missing or unreadable, output not writable), `2` usage error. The archive keeps one root folder `cuearr-support-bundle/` with `summary.json`, `settings.redacted.json`, `env.redacted.json` and `jobs-summary.json`; new files and fields may be added. Secrets are always `[REDACTED]`.
+- `cuearr support-bundle [--db PATH] [--out FILE] [--recent N] [--album ID]` opens the database read-only (`mode=ro`), never writes the data, watch or output folders and never overwrites `--out`. Exit codes: `0` archive created, `1` runtime error (database missing or unreadable, output not writable), `2` usage error. The archive keeps one root folder `cuearr-support-bundle/` with `summary.json`, `settings.redacted.json`, `env.redacted.json`, `jobs-summary.json` and `mounts.json` (plus `album.json` with `--album`); new files and fields may be added. Secrets are always `[REDACTED]`.
 - Exit codes: `0` success, `1` command failed (including an unhealthy `healthcheck`), `2` usage error or unknown command.
 
 ## Container
