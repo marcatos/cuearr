@@ -37,4 +37,9 @@ type Deps struct {
 	MediaRefreshCounts func() map[string]map[string]int64
 	// PCMMismatches reports bit-exact split verification failures since start.
 	PCMMismatches func() int64
+	// WebhookDeliveries reports webhook outcomes by event and result ("ok",
+	// "retried_ok", "failed"). Nil hides them.
+	WebhookDeliveries func() map[string]map[string]int64
+	// WebhookFailures lists recent failed webhook deliveries (host only).
+	WebhookFailures func() []ports.WebhookFailure
 }

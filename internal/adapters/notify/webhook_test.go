@@ -33,8 +33,8 @@ func TestWebhookRetriesThenDelivers(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	defer server.Close()
-	err := (notify.Webhook{Client: server.Client(), Attempts: 3, Backoff: time.Millisecond}).Notify(
-		context.Background(), server.URL, ports.JobNotice{Event: "failed", JobID: "job-1"},
+	_, err := (notify.Webhook{Client: server.Client(), Attempts: 3, Backoff: time.Millisecond}).Notify(
+		context.Background(), server.URL, "", ports.JobNotice{Event: "failed", JobID: "job-1"},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -51,8 +51,8 @@ func TestWebhookDoesNotRetryClientError(t *testing.T) {
 		w.WriteHeader(http.StatusBadRequest)
 	}))
 	defer server.Close()
-	err := (notify.Webhook{Client: server.Client(), Attempts: 3, Backoff: time.Millisecond}).Notify(
-		context.Background(), server.URL, ports.JobNotice{Event: "failed", JobID: "job-1"},
+	_, err := (notify.Webhook{Client: server.Client(), Attempts: 3, Backoff: time.Millisecond}).Notify(
+		context.Background(), server.URL, "", ports.JobNotice{Event: "failed", JobID: "job-1"},
 	)
 	if err == nil || hits.Load() != 1 {
 		t.Fatalf("err=%v hits=%d", err, hits.Load())

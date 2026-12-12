@@ -65,6 +65,7 @@ type settingsJSON struct {
 	MetricsEnabled          bool                 `json:"metrics_enabled"`
 	TrustedProxies          []string             `json:"trusted_proxies"`
 	WebhookURL              string               `json:"webhook_url"`
+	WebhookSecretSet        bool                 `json:"webhook_secret_set"`
 	PlexRefreshEnabled      bool                 `json:"plex_refresh_enabled"`
 	PlexURL                 string               `json:"plex_url"`
 	PlexTokenSet            bool                 `json:"plex_token_set"`
@@ -105,6 +106,7 @@ type settingsPutJSON struct {
 	MetricsEnabled          bool                 `json:"metrics_enabled"`
 	TrustedProxies          []string             `json:"trusted_proxies"`
 	WebhookURL              string               `json:"webhook_url"`
+	WebhookSecret           string               `json:"webhook_secret"`
 	PlexRefreshEnabled      bool                 `json:"plex_refresh_enabled"`
 	PlexURL                 string               `json:"plex_url"`
 	PlexToken               string               `json:"plex_token"`
@@ -184,6 +186,7 @@ func settingsToJSON(s domain.Settings) settingsJSON {
 		MetricsEnabled:          s.MetricsEnabled,
 		TrustedProxies:          proxyList(s.TrustedProxies),
 		WebhookURL:              s.WebhookURL,
+		WebhookSecretSet:        s.WebhookSecret != "",
 		PlexRefreshEnabled:      s.PlexRefreshEnabled,
 		PlexURL:                 s.PlexURL,
 		PlexTokenSet:            s.PlexToken != "",
@@ -581,6 +584,10 @@ func (s *Server) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 	settings.LidarrAPIKey = existing.LidarrAPIKey
 	if body.LidarrAPIKey != "" {
 		settings.LidarrAPIKey = body.LidarrAPIKey
+	}
+	settings.WebhookSecret = existing.WebhookSecret
+	if body.WebhookSecret != "" {
+		settings.WebhookSecret = body.WebhookSecret
 	}
 	settings.PlexToken = existing.PlexToken
 	if body.PlexToken != "" {

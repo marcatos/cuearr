@@ -66,3 +66,25 @@ func renderPCMMismatchMetrics(count int64) string {
 		"# TYPE cuearr_verify_pcm_mismatches_total counter\n" +
 		fmt.Sprintf("cuearr_verify_pcm_mismatches_total %d\n", count)
 }
+
+func renderWebhookDeliveryMetrics(counts map[string]map[string]int64) string {
+	var b strings.Builder
+	b.WriteString("# HELP cuearr_webhook_deliveries_total Webhook notices since start, by event and result (ok, retried_ok, failed).\n")
+	b.WriteString("# TYPE cuearr_webhook_deliveries_total counter\n")
+	events := make([]string, 0, len(counts))
+	for event := range counts {
+		events = append(events, event)
+	}
+	sort.Strings(events)
+	for _, event := range events {
+		results := make([]string, 0, len(counts[event]))
+		for result := range counts[event] {
+			results = append(results, result)
+		}
+		sort.Strings(results)
+		for _, result := range results {
+			fmt.Fprintf(&b, "cuearr_webhook_deliveries_total{event=%q,result=%q} %d\n", event, result, counts[event][result])
+		}
+	}
+	return b.String()
+}

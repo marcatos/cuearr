@@ -35,6 +35,9 @@ func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
 	if s.deps.PCMMismatches != nil {
 		out += renderPCMMismatchMetrics(s.deps.PCMMismatches())
 	}
+	if s.deps.WebhookDeliveries != nil {
+		out += renderWebhookDeliveryMetrics(s.deps.WebhookDeliveries())
+	}
 	_, _ = w.Write([]byte(out))
 }
 

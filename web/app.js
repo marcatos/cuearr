@@ -597,6 +597,10 @@
       '<div class="form-row"><label for="webhook_url">Webhook URL (empty disables it)</label><input type="url" id="webhook_url" name="webhook_url" value="' +
       esc(s.webhook_url || "") +
       '" /></div>' +
+      '<div class="form-row"><label for="webhook_secret">Webhook signing secret (' +
+      (s.webhook_secret_set ? "set; " : "") +
+      'leave blank to keep)</label><input type="password" id="webhook_secret" name="webhook_secret" autocomplete="new-password" />' +
+      '<p class="muted">When set, every webhook carries X-Cuearr-Timestamp, X-Cuearr-Delivery and X-Cuearr-Signature: sha256=HMAC-SHA256(secret, timestamp + "." + body).</p></div>' +
       '<div class="checkbox-row"><input type="checkbox" name="plex_refresh_enabled" id="plex_refresh_enabled"' +
       (s.plex_refresh_enabled ? " checked" : "") +
       ' /><label for="plex_refresh_enabled">Refresh a Plex library path after a successful import</label></div>' +
@@ -824,6 +828,9 @@
       }
       if (f.plex_token.value) {
         body.plex_token = f.plex_token.value;
+      }
+      if (f.webhook_secret && f.webhook_secret.value) {
+        body.webhook_secret = f.webhook_secret.value;
       }
       if (f.jellyfin_api_key && f.jellyfin_api_key.value) {
         body.jellyfin_api_key = f.jellyfin_api_key.value;

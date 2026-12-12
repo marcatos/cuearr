@@ -31,7 +31,7 @@ func IsSecretKey(name string) bool {
 // through an error message or log line.
 func (s Settings) SecretValues() []string {
 	values := []string{
-		s.LidarrAPIKey, s.PlexToken, s.JellyfinAPIKey, s.NavidromePassword,
+		s.LidarrAPIKey, s.PlexToken, s.JellyfinAPIKey, s.NavidromePassword, s.WebhookSecret,
 		s.Auth.PasswordHash, s.Auth.APIKey, s.Auth.OIDCClientSecret,
 	}
 	for _, raw := range []string{s.LidarrURL, s.WebhookURL, s.PlexURL, s.JellyfinURL, s.NavidromeURL, s.Auth.OIDCIssuer, s.Auth.OIDCRedirectURL} {

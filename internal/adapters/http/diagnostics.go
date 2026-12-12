@@ -52,9 +52,18 @@ type diagnosticsJSON struct {
 	LidarrHost          string                         `json:"lidarr_host"`
 	LidarrQueuePoller   *ports.QueuePollStatus         `json:"lidarr_queue_poller,omitempty"`
 	MediaServers        diagnosticsMediaJSON           `json:"media_servers"`
+	Webhook             diagnosticsWebhookJSON         `json:"webhook"`
 	Auth                diagnosticsAuthJSON            `json:"auth"`
 	Tools               map[string]diagnosticsToolJSON `json:"tools"`
 	Jobs                []diagnosticsJobJSON           `json:"jobs"`
+}
+
+// diagnosticsWebhookJSON never carries the secret or the URL path/query.
+type diagnosticsWebhookJSON struct {
+	Enabled        bool                   `json:"enabled"`
+	Host           string                 `json:"host"`
+	Signed         bool                   `json:"signed"`
+	RecentFailures []ports.WebhookFailure `json:"recent_failures"`
 }
 
 type diagnosticsMediaServerJSON struct {
@@ -132,6 +141,15 @@ func (s *Server) handleDiagnostics(w http.ResponseWriter, r *http.Request) {
 			Jellyfin:  diagnosticsMediaServerJSON{Enabled: settings.JellyfinRefreshEnabled, Host: redactedLidarrHost(settings.JellyfinURL)},
 			Navidrome: diagnosticsMediaServerJSON{Enabled: settings.NavidromeRefreshEnabled, Host: redactedLidarrHost(settings.NavidromeURL)},
 		},
+	}
+	out.Webhook = diagnosticsWebhookJSON{
+		Enabled:        strings.TrimSpace(settings.WebhookURL) != "",
+		Host:           redactedLidarrHost(settings.WebhookURL),
+		Signed:         settings.WebhookSecret != "",
+		RecentFailures: []ports.WebhookFailure{},
+	}
+	if s.deps.WebhookFailures != nil {
+		out.Webhook.RecentFailures = append(out.Webhook.RecentFailures, s.deps.WebhookFailures()...)
 	}
 	if s.deps.QueuePollStatus != nil {
 		status := s.deps.QueuePollStatus()

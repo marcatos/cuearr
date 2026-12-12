@@ -206,7 +206,7 @@ test("settings submission preserves zero polling and sends connector values", as
   assert.match(browser.element("view").innerHTML, /id="lidarr_poll_interval_sec" name="lidarr_poll_interval_sec" value="0"/);
   const form = {};
   for (const name of ["watch_dirs", "out_dir", "in_place", "max_retries", "retry_backoff_sec", "min_free_mb",
-    "metrics_enabled", "copy_sidecar_assets", "trusted_proxies", "webhook_url", "plex_refresh_enabled", "plex_url", "plex_token", "plex_section", "plex_path_from", "plex_path_to", "jellyfin_refresh_enabled", "jellyfin_url", "jellyfin_api_key", "jellyfin_path_from", "jellyfin_path_to", "navidrome_refresh_enabled", "navidrome_url", "navidrome_username", "navidrome_password", "lidarr_url",
+    "metrics_enabled", "copy_sidecar_assets", "trusted_proxies", "webhook_url", "webhook_secret", "plex_refresh_enabled", "plex_url", "plex_token", "plex_section", "plex_path_from", "plex_path_to", "jellyfin_refresh_enabled", "jellyfin_url", "jellyfin_api_key", "jellyfin_path_from", "jellyfin_path_to", "navidrome_refresh_enabled", "navidrome_url", "navidrome_username", "navidrome_password", "lidarr_url",
     "lidarr_import_enabled", "lidarr_poll_interval_sec", "lidarr_queue_poll_interval_sec", "lidarr_command_timeout_sec", "lidarr_path_map", "keep_pregap", "oidc_domains",
     "browser_api_key", "oidc_enabled", "oidc_issuer", "oidc_client_id", "oidc_redirect_url",
     "password", "api_key", "oidc_client_secret", "lidarr_api_key"]) {
@@ -245,6 +245,7 @@ test("settings submission preserves zero polling and sends connector values", as
   assert.equal(body.navidrome_refresh_enabled, true);
   assert.equal(body.navidrome_username, "admin");
   assert.equal(Object.hasOwn(body, "navidrome_password"), false);
+  assert.equal(Object.hasOwn(body, "webhook_secret"), false, "blank webhook secret keeps the stored one");
   assert.equal(body.copy_sidecar_assets, false, "sidecar copy stays off unless ticked");
   browser.respond(1, {});
   await submit;
@@ -270,6 +271,31 @@ test("sidecar copy toggle is off by default, explained, and saved when ticked", 
   const submit = browser.element("settings-form").onsubmit({ preventDefault() {}, target: form });
   const body = JSON.parse(browser.requests[1].options.body);
   assert.equal(body.copy_sidecar_assets, true);
+  browser.respond(1, {});
+  await submit;
+});
+
+test("webhook secret is a write-only password field sent only when typed", async function () {
+  const browser = browserAt("#/settings");
+  browser.respond(0, { engine: "shntool", webhook_url: "https://hooks.example/x", webhook_secret_set: true });
+  await settle();
+  const html = browser.element("view").innerHTML;
+  assert.match(html, /<input type="password" id="webhook_secret" name="webhook_secret" autocomplete="new-password" \/>/);
+  assert.match(html, /Webhook signing secret \(set; leave blank to keep\)/);
+  assert.match(html, /X-Cuearr-Signature: sha256=HMAC-SHA256/);
+  const form = {};
+  for (const name of ["watch_dirs", "out_dir", "in_place", "max_retries", "retry_backoff_sec", "min_free_mb",
+    "metrics_enabled", "copy_sidecar_assets", "trusted_proxies", "webhook_url", "webhook_secret", "plex_refresh_enabled", "plex_url", "plex_token", "plex_section", "plex_path_from", "plex_path_to", "lidarr_url",
+    "lidarr_import_enabled", "lidarr_poll_interval_sec", "lidarr_queue_poll_interval_sec", "lidarr_command_timeout_sec", "lidarr_path_map", "keep_pregap", "oidc_domains",
+    "browser_api_key", "oidc_enabled", "oidc_issuer", "oidc_client_id", "oidc_redirect_url",
+    "password", "api_key", "oidc_client_secret", "lidarr_api_key"]) {
+    form[name] = { value: "", checked: false };
+  }
+  form.webhook_url.value = "https://hooks.example/x";
+  form.webhook_secret.value = "whsec-typed";
+  const submit = browser.element("settings-form").onsubmit({ preventDefault() {}, target: form });
+  const body = JSON.parse(browser.requests[1].options.body);
+  assert.equal(body.webhook_secret, "whsec-typed");
   browser.respond(1, {});
   await submit;
 });

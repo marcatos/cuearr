@@ -69,6 +69,9 @@ type Settings struct {
 	// WebhookURL receives JSON when a job completes, fails, or imports.
 	// Empty disables outbound webhooks.
 	WebhookURL string
+	// WebhookSecret, when set, signs every webhook POST with HMAC-SHA256
+	// (X-Cuearr-Timestamp, X-Cuearr-Signature). Write-only in the API.
+	WebhookSecret string
 	// PlexRefreshEnabled asks Plex to refresh one path after a successful import.
 	PlexRefreshEnabled bool
 	PlexURL            string

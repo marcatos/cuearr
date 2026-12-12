@@ -27,7 +27,9 @@ type Events struct {
 	Jellyfin  ports.MediaPathRefresher
 	Navidrome ports.LibraryScanner
 	Counts    *MediaRefreshCounter
-	Log       *slog.Logger
+	// Deliveries counts webhook outcomes and keeps recent failures; nil is fine.
+	Deliveries *WebhookDeliveries
+	Log        *slog.Logger
 }
 
 func (e Events) AfterJob(ctx context.Context, settings domain.Settings, job domain.Job) {
@@ -113,9 +115,10 @@ func (e Events) webhook(ctx context.Context, settings domain.Settings, event str
 		At:           time.Now().UTC(),
 	}
 	start := time.Now()
-	err := e.Webhook.Notify(ctx, settings.WebhookURL, notice)
+	delivery, err := e.Webhook.Notify(ctx, settings.WebhookURL, settings.WebhookSecret, notice)
+	e.Deliveries.Record(event, job.ID, settings.WebhookURL, delivery, err)
 	if err != nil {
-		e.logger().Error("webhook failed", "event", event, "job_id", job.ID, "duration_ms", time.Since(start).Milliseconds(), "error", err.Error())
+		e.logger().Error("webhook failed", "event", event, "job_id", job.ID, "delivery_id", delivery.DeliveryID, "attempts", delivery.Attempts, "status", delivery.StatusCode, "error_class", delivery.ErrorClass, "duration_ms", time.Since(start).Milliseconds())
 		return
 	}
 	e.logger().Info("webhook finished", "event", event, "job_id", job.ID, "duration_ms", time.Since(start).Milliseconds())

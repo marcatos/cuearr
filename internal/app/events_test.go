@@ -13,9 +13,9 @@ type recordNotifier struct {
 	events []string
 }
 
-func (r *recordNotifier) Notify(_ context.Context, _ string, notice ports.JobNotice) error {
+func (r *recordNotifier) Notify(_ context.Context, _, _ string, notice ports.JobNotice) (ports.WebhookDelivery, error) {
 	r.events = append(r.events, notice.Event)
-	return nil
+	return ports.WebhookDelivery{Attempts: 1}, nil
 }
 
 type recordPlex struct {

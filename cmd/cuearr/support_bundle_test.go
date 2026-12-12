@@ -28,6 +28,7 @@ var bundleSentinels = []string{
 	"SENTINEL-oidc-client-secret-a0a0",
 	"SENTINEL-webhook-secret-5150",
 	"SENTINEL-webhook-pathtoken-6161",
+	"SENTINEL-webhook-hmac-secret-4242",
 	"$argon2id$v=19$m=65536,t=3,p=2$SENTINELsaltSENTINEL$SENTINELhashvalue",
 	"SENTINEL-auth-apikey-d00d",
 	"SENTINEL-session-secret-beef",
@@ -52,10 +53,11 @@ func seedBundleDB(t *testing.T, dir string) string {
 	ctx := context.Background()
 	settings := domain.Settings{
 		WatchDirs: []string{"/watch"}, OutDir: "/out", Engine: "shntool",
-		LidarrURL:    "http://SENTINEL-url-user-ff66:SENTINEL-url-lidarr-pass-aa11@lidarr:8686/",
-		LidarrAPIKey: "SENTINEL-lidarr-apikey-7f3a9",
-		WebhookURL:   "https://hooks.example.com/services/SENTINEL-webhook-pathtoken-6161?secret=SENTINEL-webhook-secret-5150",
-		PlexURL:      "http://plex:SENTINEL-url-plex-pass-bb22@plex:32400", PlexToken: "SENTINEL-plex-token-c41d",
+		LidarrURL:     "http://SENTINEL-url-user-ff66:SENTINEL-url-lidarr-pass-aa11@lidarr:8686/",
+		LidarrAPIKey:  "SENTINEL-lidarr-apikey-7f3a9",
+		WebhookURL:    "https://hooks.example.com/services/SENTINEL-webhook-pathtoken-6161?secret=SENTINEL-webhook-secret-5150",
+		WebhookSecret: "SENTINEL-webhook-hmac-secret-4242",
+		PlexURL:       "http://plex:SENTINEL-url-plex-pass-bb22@plex:32400", PlexToken: "SENTINEL-plex-token-c41d",
 		JellyfinURL: "http://jf:SENTINEL-url-jellyfin-pass-cc33@jellyfin:8096", JellyfinAPIKey: "SENTINEL-jellyfin-apikey-88e2",
 		NavidromeURL: "http://nd:SENTINEL-url-navidrome-pass-dd44@navidrome:4533", NavidromeUsername: "admin",
 		NavidromePassword: "SENTINEL-navidrome-pass-19bb",
@@ -219,6 +221,9 @@ func TestSupportBundleRedactsEverySecretAndIsReadOnly(t *testing.T) {
 	var settings map[string]any
 	if err := json.Unmarshal(files["settings.redacted.json"], &settings); err != nil {
 		t.Fatal(err)
+	}
+	if settings["WebhookSecret"] != domain.Redacted {
+		t.Fatalf("WebhookSecret not redacted: %v", settings["WebhookSecret"])
 	}
 	if settings["LidarrAPIKey"] != domain.Redacted || settings["PlexToken"] != domain.Redacted || settings["Engine"] != "shntool" {
 		t.Fatalf("settings not redacted as expected: LidarrAPIKey=%v PlexToken=%v Engine=%v", settings["LidarrAPIKey"], settings["PlexToken"], settings["Engine"])
