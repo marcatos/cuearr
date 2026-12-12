@@ -2,11 +2,13 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"time"
 
+	fsadapter "github.com/marcatos/cuearr/internal/adapters/fs"
 	"github.com/marcatos/cuearr/internal/domain"
 )
 
@@ -38,7 +40,7 @@ func DetectAlbum(
 		return domain.SplitPlan{}, err
 	}
 	if cueName == "" {
-		return domain.SplitPlan{}, domain.ErrImageNotFound
+		return detectEmbeddedCue(ctx, dir, entries, statFile, hashFile)
 	}
 
 	cuePath := filepath.Join(dir, cueName)
@@ -107,4 +109,77 @@ func imageIdentity(imagePath string, statFile func(string) (domain.FileStat, err
 		ModTimeUnixNano: st.ModTimeUnixNano,
 		ContentSHA256:   contentHash,
 	}, nil
+}
+
+// detectEmbeddedCue handles a folder with no .cue file and exactly one
+// lossless image, which is a FLAC carrying its own CUE sheet (CUESHEET Vorbis
+// comment or CUESHEET metadata block). A sidecar .cue always wins because
+// this path only runs when the folder has none. The job's CuePath is the FLAC
+// itself; the runner extracts the sheet again into the staging directory.
+func detectEmbeddedCue(
+	ctx context.Context,
+	dir string,
+	entries []domain.DirEntry,
+	statFile func(string) (domain.FileStat, error),
+	hashFile func(string) (string, error),
+) (domain.SplitPlan, error) {
+	flacName, ok := singleFLACImage(entries)
+	if !ok {
+		return domain.SplitPlan{}, domain.ErrImageNotFound
+	}
+	flacPath := filepath.Join(dir, flacName)
+	start := time.Now()
+	embedded, err := domain.ReadFLACEmbeddedCueFile(flacPath)
+	if err != nil {
+		// Unreadable or still-downloading metadata is "no album yet": the next
+		// filesystem event or scan looks again.
+		return domain.SplitPlan{}, fmt.Errorf("%w: %s: %v", domain.ErrImageNotFound, flacName, err)
+	}
+	cueBytes, err := domain.EmbeddedCueSheet(flacName, embedded)
+	if err != nil {
+		return domain.SplitPlan{}, err
+	}
+	sheet, err := domain.ParseCue(cueBytes)
+	if err != nil {
+		return domain.SplitPlan{}, err
+	}
+	slog.Default().Info("embedded CUE sheet found",
+		"path", flacPath,
+		"tracks", len(sheet.Tracks),
+		"duration_ms", time.Since(start).Milliseconds(),
+	)
+	img, err := imageIdentity(flacPath, statFile, hashFile)
+	if err != nil {
+		return domain.SplitPlan{}, err
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.SplitPlan{}, err
+	}
+	plan := domain.SplitPlan{
+		CuePath:    flacPath,
+		ImagePath:  flacPath,
+		ImagePaths: []string{flacPath},
+		WorkDir:    dir,
+		Tracks:     append([]domain.CueTrack(nil), sheet.Tracks...),
+	}
+	plan.Fingerprint = domain.FingerprintAlbum(flacPath, cueBytes, []domain.ImageFingerprint{{Path: flacPath, Identity: img}})
+	return plan, nil
+}
+
+// singleFLACImage returns the only lossless image in entries when it is a FLAC.
+func singleFLACImage(entries []domain.DirEntry) (string, bool) {
+	name := ""
+	for _, e := range entries {
+		if !fsadapter.IsLosslessImage(e.Name) {
+			continue
+		}
+		if name != "" {
+			return "", false
+		}
+		name = e.Name
+	}
+	if name == "" || !domain.IsEmbeddedCuePath(name) {
+		return "", false
+	}
+	return name, true
 }

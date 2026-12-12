@@ -93,7 +93,18 @@ func (r JobRunner) RunJob(ctx context.Context, job domain.Job, outDir string, in
 	}
 
 	splitStart := time.Now()
-	result, splitErr := r.splitJob(ctx, job, staging)
+	splitView := job
+	if domain.IsEmbeddedCuePath(job.CuePath) {
+		// Materialize the embedded sheet in staging; the user's folder is never written.
+		extracted, err := r.materializeEmbeddedCue(job.CuePath, staging)
+		if err != nil {
+			finished := running
+			finished.OutDir = finalOut
+			return r.failJob(ctx, finished, ports.SplitResult{}, cleanup(err), log)
+		}
+		splitView.CuePath = extracted
+	}
+	result, splitErr := r.splitJob(ctx, splitView, staging)
 	splitMs := time.Since(splitStart).Milliseconds()
 	log.Info("run job split finished", "job_id", job.ID, "duration_ms", splitMs, "ok", splitErr == nil)
 
@@ -199,12 +210,33 @@ func (r JobRunner) albumDir(job domain.Job) string {
 	return albumOutputKey(job)
 }
 
-func (r JobRunner) cueSheet(cuePath string) (domain.CueSheet, error) {
+// readCue returns the bytes of a CUE sheet. A job whose CuePath is a FLAC
+// image reads the sheet embedded in that FLAC.
+func (r JobRunner) readCue(cuePath string) ([]byte, error) {
+	if domain.IsEmbeddedCuePath(cuePath) {
+		return domain.ReadEmbeddedCueSheet(cuePath)
+	}
 	readFile := r.ReadFile
 	if readFile == nil {
 		readFile = os.ReadFile
 	}
-	data, err := readFile(cuePath)
+	return readFile(cuePath)
+}
+
+func (r JobRunner) materializeEmbeddedCue(flacPath, staging string) (string, error) {
+	data, err := domain.ReadEmbeddedCueSheet(flacPath)
+	if err != nil {
+		return "", fmt.Errorf("read embedded CUE %q: %w", flacPath, err)
+	}
+	dest := filepath.Join(staging, "embedded.cue")
+	if err := os.WriteFile(dest, data, 0o644); err != nil {
+		return "", fmt.Errorf("write embedded CUE: %w", err)
+	}
+	return dest, nil
+}
+
+func (r JobRunner) cueSheet(cuePath string) (domain.CueSheet, error) {
+	data, err := r.readCue(cuePath)
 	if err != nil {
 		return domain.CueSheet{}, fmt.Errorf("read CUE %q: %w", cuePath, err)
 	}

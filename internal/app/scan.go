@@ -38,3 +38,8 @@ func ScanDir(
 	}
 	return Enqueue(ctx, store, plan, engine)
 }
+
+// ScanAllDirs lists album candidate folders under roots at the default depth.
+func ScanAllDirs(ctx context.Context, roots []string) ([]string, error) {
+	return fsadapter.WalkCueDirs(ctx, roots, fsadapter.DefaultScanDepth)
+}

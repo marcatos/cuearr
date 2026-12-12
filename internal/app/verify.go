@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"os"
 	"strconv"
 	"time"
 
@@ -60,11 +59,7 @@ func (r JobRunner) VerifySplit(
 		log.Info("split verification finished", attrs...)
 	}()
 
-	readFile := r.ReadFile
-	if readFile == nil {
-		readFile = os.ReadFile
-	}
-	cueBytes, err := readFile(cuePath)
+	cueBytes, err := r.readCue(cuePath)
 	if err != nil {
 		return fmt.Errorf("read CUE for verification: %w", err)
 	}

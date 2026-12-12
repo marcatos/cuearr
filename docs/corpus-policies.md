@@ -24,6 +24,8 @@ These are the albums the current tree accepts or rejects. The published release 
 | Discs in sibling folders (`CD1/`, `CD2/`), one CUE each, with `REM DISCNUMBER` | Each folder is its own job. The first disc publishes `Artist - Album (Year)`. A later disc that would replace a **different** disc still in that folder fails with `album folder already holds another disc of this album`, and the published disc is left alone. Retrying the same job, re-ripping the same disc, or a folder Lidarr already emptied is allowed. Put every disc in one folder with one CUE sheet, or let Lidarr import disc 1 first |
 | A `FILE` basename that contains `..` but no separator (`Live... at X.flac`) | Accepted. The name is one path segment |
 | Windows reserved names (`CON`, `AUX`, `COM1`, …) | A trailing `_` is added so the file can be created |
+| No `.cue` in the folder, exactly one lossless image, which is a FLAC with an embedded sheet (`CUESHEET` Vorbis comment from foobar2000/EAC, or a `CUESHEET` metadata block) and at least two audio tracks | Split like a sidecar album. The tag wins over the block because only the tag has titles; a block-only sheet gets album artist/title/date from the Vorbis comments and track titles `Track NN`. Every `FILE` line is rewritten to the FLAC's name, and the sheet is written to the job's staging folder (`embedded.cue`); the watch folder is never written. The fingerprint includes the embedded sheet bytes, so an edited tag queues the album again |
+| A sidecar `.cue` next to a FLAC that also has an embedded sheet | The sidecar is used; the embedded sheet is ignored, so the album is queued once |
 
 The published directory is one leaf, `Artist - Album` or `Artist - Album (Year)`, because Lidarr's download scanner reads the leaf that way.
 
@@ -41,6 +43,9 @@ The published directory is one leaf, `Artist - Album` or `Artist - Album (Year)`
 | WAV, APE, or WavPack that ffmpeg cannot decode | The job fails. The Docker image and the LXC script install ffmpeg |
 | No album title, or no artist on the album and no track performer | No `Artist - Album` folder; the job keeps the collision-safe fallback name |
 | Native engine selected | HTTP 400, not implemented |
+| Embedded sheet with one audio track, or a FLAC without any embedded sheet | Not an album: ignored like a folder without a `.cue` (debug log only). A normal single-track FLAC is never split |
+| Embedded sheet with a data track | Rejected at detection: `cue sheet has a data track; cuearr splits AUDIO tracks only` |
+| Embedded `CUESHEET` tag naming more than one `FILE`, or a folder with more than one lossless image and no `.cue` | Not an album (`image file not found`) |
 
 Names longer than 80 characters are truncated.
 

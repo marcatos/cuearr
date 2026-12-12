@@ -45,7 +45,9 @@ func (r JobRunner) splitSingle(ctx context.Context, job domain.Job, staging stri
 
 func (r JobRunner) splitFileGroups(ctx context.Context, job domain.Job, staging string, sheet domain.CueSheet) (ports.SplitResult, error) {
 	groups := sheet.FileGroups()
-	dir := filepath.Dir(job.CuePath)
+	// Images sit beside the original sheet, which is also the folder of
+	// ImagePath. CuePath may point into staging for an embedded sheet.
+	dir := filepath.Dir(job.ImagePath)
 	combined := ports.SplitResult{}
 	files := make([]string, 0)
 	for i, group := range groups {
