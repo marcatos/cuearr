@@ -114,7 +114,8 @@ func imageIdentity(imagePath string, statFile func(string) (domain.FileStat, err
 
 // detectEmbeddedCue handles a folder with no .cue file and exactly one
 // lossless image, which is a FLAC carrying its own CUE sheet (CUESHEET Vorbis
-// comment or CUESHEET metadata block). A sidecar .cue always wins because
+// comment or CUESHEET metadata block) or a WavPack carrying an APEv2
+// Cuesheet item. A sidecar .cue always wins because
 // this path only runs when the folder has none. The job's CuePath is the FLAC
 // itself; the runner extracts the sheet again into the staging directory.
 func detectEmbeddedCue(
@@ -124,13 +125,13 @@ func detectEmbeddedCue(
 	statFile func(string) (domain.FileStat, error),
 	hashFile func(string) (string, error),
 ) (domain.SplitPlan, error) {
-	flacName, ok := singleFLACImage(entries)
+	flacName, ok := singleEmbeddedCueImage(entries)
 	if !ok {
 		return domain.SplitPlan{}, domain.ErrImageNotFound
 	}
 	flacPath := filepath.Join(dir, flacName)
 	start := time.Now()
-	embedded, err := domain.ReadFLACEmbeddedCueFile(flacPath)
+	embedded, err := domain.ReadEmbeddedCueFile(flacPath)
 	if err != nil {
 		// Unreadable or still-downloading metadata is "no album yet": the next
 		// filesystem event or scan looks again.
@@ -167,8 +168,9 @@ func detectEmbeddedCue(
 	return plan, nil
 }
 
-// singleFLACImage returns the only lossless image in entries when it is a FLAC.
-func singleFLACImage(entries []domain.DirEntry) (string, bool) {
+// singleEmbeddedCueImage returns the only lossless image in entries when it
+// is a FLAC or WavPack, the formats that can carry an embedded CUE sheet.
+func singleEmbeddedCueImage(entries []domain.DirEntry) (string, bool) {
 	name := ""
 	for _, e := range entries {
 		if !fsadapter.IsLosslessImage(e.Name) {

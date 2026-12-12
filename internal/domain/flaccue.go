@@ -257,7 +257,7 @@ func EmbeddedCueSheet(flacName string, embedded EmbeddedCue) ([]byte, error) {
 		return nil, fmt.Errorf("embedded CUE sheet: %w", err)
 	}
 	if len(sheet.Tracks) < 2 {
-		return nil, fmt.Errorf("%w: embedded CUE sheet has %d audio track(s); a single-track FLAC is not split", ErrImageNotFound, len(sheet.Tracks))
+		return nil, fmt.Errorf("%w: embedded CUE sheet has %d audio track(s); a single-track image is not split", ErrImageNotFound, len(sheet.Tracks))
 	}
 	return sheetBytes, nil
 }
@@ -332,16 +332,17 @@ func uniqueStrings(values []string) []string {
 	return out
 }
 
-// IsEmbeddedCuePath reports whether a job's CuePath points at a FLAC image,
-// which is how jobs for embedded CUE sheets are stored.
+// IsEmbeddedCuePath reports whether a job's CuePath points at a FLAC or
+// WavPack image, which is how jobs for embedded CUE sheets are stored.
 func IsEmbeddedCuePath(path string) bool {
-	return strings.EqualFold(filepath.Ext(path), ".flac")
+	ext := filepath.Ext(path)
+	return strings.EqualFold(ext, ".flac") || strings.EqualFold(ext, ".wv")
 }
 
-// ReadEmbeddedCueSheet reads the FLAC at path and returns its CUE sheet with
-// FILE pointing at the FLAC's base name.
+// ReadEmbeddedCueSheet reads the FLAC or WavPack image at path and returns
+// its CUE sheet with FILE pointing at the image's base name.
 func ReadEmbeddedCueSheet(path string) ([]byte, error) {
-	embedded, err := ReadFLACEmbeddedCueFile(path)
+	embedded, err := ReadEmbeddedCueFile(path)
 	if err != nil {
 		return nil, err
 	}

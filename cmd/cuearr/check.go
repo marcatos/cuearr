@@ -34,7 +34,7 @@ type CheckReport struct {
 	Path      string        `json:"path"`
 	Verdict   string        `json:"verdict"` // "would_split" or "rejected"
 	Error     string        `json:"error,omitempty"`
-	Source    string        `json:"source,omitempty"` // sidecar, embedded-tag, embedded-block
+	Source    string        `json:"source,omitempty"` // sidecar, embedded-tag, embedded-block, embedded-apev2
 	CuePath   string        `json:"cue_path,omitempty"`
 	Encoding  string        `json:"encoding,omitempty"`
 	Artist    string        `json:"artist,omitempty"`
@@ -80,7 +80,7 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 	pregap := fs.String("pregap", domain.PregapDrop, "pregap mode to preview: drop or keep")
 	out := fs.String("out", "", "output root to preview the published folder and check disc collisions (read only)")
 	fs.Usage = func() {
-		fmt.Fprintln(stderr, "usage: cuearr check [--json] [--pregap drop|keep] [--out DIR] <album-folder|album.cue|album.flac>")
+		fmt.Fprintln(stderr, "usage: cuearr check [--json] [--pregap drop|keep] [--out DIR] <album-folder|album.cue|album.flac|album.wv>")
 		fs.PrintDefaults()
 	}
 	// Accept flags after the path too: "cuearr check /watch/x --json".
@@ -152,7 +152,7 @@ func CheckAlbum(ctx context.Context, target, pregap, outRoot string) CheckReport
 	report.CuePath = plan.CuePath
 	var cueBytes []byte
 	if domain.IsEmbeddedCuePath(plan.CuePath) {
-		embedded, err := domain.ReadFLACEmbeddedCueFile(plan.CuePath)
+		embedded, err := domain.ReadEmbeddedCueFile(plan.CuePath)
 		if err != nil {
 			return reject(err)
 		}
@@ -161,6 +161,9 @@ func CheckAlbum(ctx context.Context, target, pregap, outRoot string) CheckReport
 		if len(embedded.TagText) > 0 {
 			report.Source = "embedded-tag"
 			_, report.Encoding = domain.DecodeCueBytes(embedded.TagText)
+		}
+		if strings.EqualFold(filepath.Ext(plan.CuePath), ".wv") {
+			report.Source = "embedded-apev2"
 		}
 		if cueBytes, err = domain.EmbeddedCueSheet(filepath.Base(plan.CuePath), embedded); err != nil {
 			return reject(err)

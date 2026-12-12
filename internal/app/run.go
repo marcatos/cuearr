@@ -235,8 +235,8 @@ func (r JobRunner) albumDir(job domain.Job) string {
 	return albumOutputKey(job)
 }
 
-// readCue returns the bytes of a CUE sheet. A job whose CuePath is a FLAC
-// image reads the sheet embedded in that FLAC.
+// readCue returns the bytes of a CUE sheet. A job whose CuePath is a FLAC or
+// WavPack image reads the sheet embedded in that image.
 func (r JobRunner) readCue(cuePath string) ([]byte, error) {
 	if domain.IsEmbeddedCuePath(cuePath) {
 		return domain.ReadEmbeddedCueSheet(cuePath)
