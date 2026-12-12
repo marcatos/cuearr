@@ -34,13 +34,18 @@ Project Status: **Todo** = active ready · **Blocked** = waiting on dependency �
 
 ## Active priorities (now)
 
-**B7 — v1.0 production readiness & distribution**, at most three at a time:
+**B7 — v1.0 production readiness & distribution** (code complete on `main`, unreleased; two manual gates left before `v1.0.0`):
 
-1. [#39](https://github.com/marcatos/cuearr/issues/39) upgrade and compatibility gate: a fixture per released schema restored and migrated in CI (`testdata/schemas/`), the [v1 compatibility contract](compatibility.md), and the [soak harness](soak.md) (fast mode in CI; the 7-day run on a test host is still to do).
+1. [#39](https://github.com/marcatos/cuearr/issues/39) upgrade and compatibility gate — **in CI**: a fixture per released schema restored and migrated (`testdata/schemas/`), the [v1 compatibility contract](compatibility.md), the [soak harness](soak.md) fast mode. **Left:** the 7-day soak on a test host.
 2. ~~[#40](https://github.com/marcatos/cuearr/issues/40) declared corpus of ≥50 synthetic cases with a pass-rate report~~ — **done in v0.11.0**: 83 cases, CI job `corpus` gates zero false `completed` and ≥95% ([report](corpus-report.md)).
 3. ~~[#41](https://github.com/marcatos/cuearr/issues/41) supported Go toolchain, digest-pinned bases, SBOM/provenance, `govulncheck`~~ — **done in v0.11.0**: Go 1.27.5 from `go.mod`, digest-pinned trixie bases with Dependabot, `govulncheck` clean, SBOM + provenance + GitHub attestations ([releasing](releasing.md#supply-chain-sbom-and-provenance)).
+4. [#42](https://github.com/marcatos/cuearr/issues/42) Unraid Community Applications — **template validated in CI** with a [submission checklist](unraid-ca-submission.md). **Left:** the CA submission and one install from CA.
 
-Next in B7: [#42](https://github.com/marcatos/cuearr/issues/42) Unraid Community Applications, once the three above are green.
+**B8 — Operator experience & media ecosystem** (implemented on `main`, unreleased, tested against fake servers and synthetic FLACs; each still needs its live proof):
+
+1. [#43](https://github.com/marcatos/cuearr/issues/43) Lidarr queue poller (`lidarr_queue_poll_interval_sec`, off by default). **Left:** one live run on the Lidarr test instance.
+2. [#44](https://github.com/marcatos/cuearr/issues/44) Jellyfin and Navidrome refresh after import ([media servers](media-servers.md)). **Left:** a Settings **Test** button per server and one live check per server on an isolated instance.
+3. [#45](https://github.com/marcatos/cuearr/issues/45) FLACs with an embedded CUE sheet ([corpus policies](corpus-policies.md)); the CI e2e splits a `CUESHEET` block and a `CUESHEET` tag fixture. **Left:** a real foobar2000/EAC rip in the declared corpus.
 
 **Completed:** **B1**–**B6**. B5 closed with v0.10.4: explicit corpus rules for UTF-16 sheets, data tracks, inter-track gaps, `PREGAP`/`POSTGAP`, and sibling disc folders ([corpus policies](corpus-policies.md)); a tested backup → restore → migrate path ([SQLite backup](sqlite-backup.md)); Unraid 7.4.0 Pro verified with `--user 99:100`; a native Docker `HEALTHCHECK`. Lidarr Path C has one live proof. Plex playback does not.
 
