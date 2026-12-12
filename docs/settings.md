@@ -20,3 +20,32 @@ These values are stored in the SQLite database and edited in the web UI. They ar
 | Lidarr queue poller | `lidarr_queue_poll_interval_sec` | 0 (off) | Reads Lidarr `GET /api/v1/queue` (all pages, unknown-artist items included) every N seconds; values 1–29 are raised to 30. Only items whose `trackedDownloadState` is `importPending`, `importBlocked` or `importFailed` are considered. `outputPath` is mapped back through the Lidarr path map (`to` → `from`); a path that does not exist locally is skipped as `unmapped`. A folder with a CUE+image album goes through the normal scanner, so it is enqueued once by fingerprint. Each cycle logs one `Lidarr queue poll finished` line; counters are in `/api/v1/metrics` (`cuearr_lidarr_queue_*`) and diagnostics (`lidarr_queue_poller`). A Lidarr error is counted and retried on the next cycle. Needs the Lidarr URL and API key. |
 
 The Lidarr URL, API key, import switch, and path map (`/out=>/data/downloads/...`) are on the same page. The UI can test the saved URL and key. An API key sent as `X-Api-Key` does not need the `X-Cuearr-Request` header. A browser session does.
+
+## Webhook signing (`webhook_secret`)
+
+`webhook_secret` is optional and empty by default. The API accepts it but never returns it: GET `/api/v1/settings` reports only `webhook_secret_set`, and saving with the field blank keeps the stored value. Diagnostics, the support bundle and logs redact it.
+
+When it is set, every webhook POST carries these headers:
+
+| Header | Value |
+| --- | --- |
+| `X-Cuearr-Timestamp` | Unix seconds of this attempt |
+| `X-Cuearr-Delivery` | random id, the same on every retry of one notice (sent even without a secret) |
+| `X-Cuearr-Signature` | `sha256=` + hex HMAC-SHA256(secret, timestamp + "." + raw body) |
+
+To verify a delivery, compute the HMAC over the exact bytes you received and compare in constant time. Reject timestamps more than about 5 minutes old, and drop repeated delivery ids:
+
+```python
+import hmac, hashlib, time
+def verify(secret: bytes, ts: str, body: bytes, sig: str) -> bool:
+    if abs(time.time() - int(ts)) > 300:
+        return False
+    want = "sha256=" + hmac.new(secret, ts.encode() + b"." + body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(want, sig)
+```
+
+```sh
+printf '%s.%s' "$TS" "$BODY" | openssl dgst -sha256 -hmac "$SECRET" | sed 's/^.* /sha256=/'
+```
+
+Delivery outcomes are counted in `cuearr_webhook_deliveries_total{event,result}` (`ok`, `retried_ok`, `failed`). `GET /api/v1/diagnostics` → `webhook.recent_failures` keeps the last 20 failures in memory (time, event, job id, delivery id, URL host, HTTP status, error class, attempts). It never keeps the URL path or query, and the list resets on restart.

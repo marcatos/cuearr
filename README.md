@@ -247,3 +247,7 @@ Homelabbers and *arr users welcome. Tracker is **[GitHub Issues](https://github.
 ## License
 
 [MIT](LICENSE)
+
+### Signed webhooks
+
+Set `webhook_secret` in Settings to sign every webhook with `X-Cuearr-Signature: sha256=HMAC-SHA256(secret, timestamp + "." + body)` (with `X-Cuearr-Timestamp` and `X-Cuearr-Delivery`). Verification snippets are in [docs/settings.md](docs/settings.md#webhook-signing-webhook_secret).

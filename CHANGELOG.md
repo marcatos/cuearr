@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (B10, unreleased)
+- **Multi-disc tags (B10-1):** every track gets `TRACKTOTAL` (tracks on its disc; a kept HTOA pregap is not counted). Albums with a disc number also get `DISCNUMBER`, plus `DISCTOTAL` and `TOTALDISCS` when the number of discs is known. The disc number comes from `REM DISCNUMBER` (`2` or `2/3`), `REM TOTALDISCS`/`REM DISCTOTAL`, the FILE order of a multi-FILE sheet, or a `CD2` / `Disc 2` / `CD 2 of 3` marker in the album title, the CUE file name or its folder. The scanner, `cuearr check` (new `disc_total` and per-track `tags` in `--json`) and the tagger share one derivation.
+- **Signed webhooks (B10-2):** optional write-only `webhook_secret`. When it is set, each POST carries `X-Cuearr-Timestamp`, `X-Cuearr-Delivery` and `X-Cuearr-Signature: sha256=<HMAC-SHA256(secret, timestamp + "." + body)>`. `X-Cuearr-Delivery` is sent on every webhook and stays the same across retries. New metric `cuearr_webhook_deliveries_total{event,result}` (`ok`, `retried_ok`, `failed`). `/api/v1/diagnostics` gains a `webhook` block that lists the last 20 failed deliveries with the host only and an error class.
+- **Release smoke matrix (B10-3):** `scripts/smoke_binary.sh` runs each release binary on a native runner (linux-amd64, linux-arm64, windows-amd64) before `release` publishes. It checks version, `--help`, `check` exit 0/1, `serve` + `healthcheck` and `support-bundle`. Pull requests that touch the release path build and smoke-test without publishing.
+
+### Changed (B10, unreleased)
+- A one-FILE-per-track sheet (each FILE has one track and the track numbers are distinct) is treated as one disc: its files are now named `01 - …`, `02 - …` instead of `1-01 - …`, `2-02 - …`.
+- Sibling `CD1/`, `CD2/` folders without `REM DISCNUMBER` now get disc numbers from the folder name. A second disc that targets the same album folder is now refused with `ErrDiscCollision`; before, it silently replaced the first disc. Grouping sibling discs into one folder is still planned.
+
 ### Added
 - Opt-in sidecar artwork and rip logs (B9): `copy_sidecar_assets` (Settings API and web UI, off by default) copies `cover|folder|front` `.jpg/.jpeg/.png` and `album.jpg/.png` (25 MiB cap, JPEG/PNG signature checked) and `*.log` / `*.accurip` (5 MiB cap) from the album's own source folder into the published album, inside the same atomic rename as the tracks. Symlinks, directories, hidden files, devices, FIFOs, `.cue`, audio and any other name are skipped; copies are `0644` and never overwrite a track or the manifest; copied and skipped files are listed in the job log, copied ones in the manifest (`sidecars`). A skipped file never fails the job.
 - The publication manifest (`.cuearr-publication.json`) records the verified PCM digest: `pcm_sha256` for a single-image album and `pcm_verified` (`source`, `pcm_sha256`) for every source image, including multi-file sheets.

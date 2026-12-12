@@ -71,3 +71,9 @@ Stable routes:
 3. Removal happens only in the next major release.
 
 Security fixes are the one exception: if keeping a behaviour is unsafe, it can change in a patch release, with the reason in the changelog.
+
+## B10 additions (unreleased)
+
+- Webhook: the `X-Cuearr-Delivery` header is always sent. `X-Cuearr-Timestamp` and `X-Cuearr-Signature` are sent only when `webhook_secret` is set. The JSON body is unchanged, so existing receivers keep working.
+- Tags: `TRACKTOTAL` is added to every track. `DISCNUMBER`, `DISCTOTAL` and `TOTALDISCS` are added to multi-disc tracks. Lidarr, Plex, Jellyfin and Navidrome read these standard Vorbis comment names.
+- Release binaries: linux-amd64, linux-arm64 and windows-amd64 are executed (`scripts/smoke_binary.sh`) before a release is published. darwin builds are not executed yet.
