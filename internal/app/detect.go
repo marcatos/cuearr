@@ -53,6 +53,7 @@ func DetectAlbum(
 	if err != nil {
 		return domain.SplitPlan{}, err
 	}
+	sheet = sheet.WithDiscHint(cuePath)
 
 	plan, err := domain.BuildSplitPlan(dir, sheet, entries)
 	if err != nil {

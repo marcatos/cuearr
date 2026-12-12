@@ -269,7 +269,7 @@ func (r JobRunner) cueSheet(cuePath string) (domain.CueSheet, error) {
 	if err != nil {
 		return domain.CueSheet{}, fmt.Errorf("parse CUE %q: %w", cuePath, err)
 	}
-	return sheet, nil
+	return sheet.WithDiscHint(cuePath), nil
 }
 
 func albumOutputKey(job domain.Job) string {

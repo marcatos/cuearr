@@ -1754,7 +1754,7 @@ cases:
 
   - id: "layout-multi-file-single-tracks"
     category: "layout"
-    note: "One track per FILE (track-per-file sheet)"
+    note: "One track per FILE with distinct track numbers (track-per-file sheet): one disc, so no disc prefix and no DISCNUMBER tag (B10-1)"
     audio:
       - {name: "01.wav", format: "wav", seconds: 3}
       - {name: "02.wav", format: "wav", seconds: 3}
@@ -1762,8 +1762,8 @@ cases:
     tracks: 2
     album_dir: "Cuearr Test - Corpus Album"
     files:
-      - "1-01 - First.flac"
-      - "2-02 - Second.flac"
+      - "01 - First.flac"
+      - "02 - Second.flac"
     cue: |
       PERFORMER "Cuearr Test"
       TITLE "Corpus Album"

@@ -14,7 +14,12 @@ import (
 	"github.com/marcatos/cuearr/internal/ports"
 )
 
-var tagFields = []string{"TITLE", "ARTIST", "ALBUMARTIST", "ALBUM", "TRACKNUMBER", "DATE"}
+// tagFields are removed before tagging so a copied source FLAC never keeps a
+// stale value. TOTALTRACKS is only removed: TRACKTOTAL is the Vorbis name.
+// DISCTOTAL and TOTALDISCS are both written because readers differ (TagLib,
+// Lidarr, Plex, Jellyfin and Navidrome read either).
+var tagFields = []string{"TITLE", "ARTIST", "ALBUMARTIST", "ALBUM", "TRACKNUMBER", "DATE",
+	"TRACKTOTAL", "TOTALTRACKS", "DISCNUMBER", "DISCTOTAL", "TOTALDISCS"}
 
 type Client struct {
 	runner      ports.CommandRunner
@@ -123,6 +128,10 @@ func tagArgs(tags ports.TrackTags) []string {
 		{"ALBUM", tags.Album},
 		{"TRACKNUMBER", tags.TrackNumber},
 		{"DATE", tags.Date},
+		{"TRACKTOTAL", tags.TrackTotal},
+		{"DISCNUMBER", tags.DiscNumber},
+		{"DISCTOTAL", tags.DiscTotal},
+		{"TOTALDISCS", tags.DiscTotal},
 	}
 	args := make([]string, 0, len(pairs))
 	for _, pair := range pairs {

@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -41,6 +42,7 @@ type CheckReport struct {
 	Date      string        `json:"date,omitempty"`
 	Genre     string        `json:"genre,omitempty"`
 	Discs     []int         `json:"discs,omitempty"`
+	DiscTotal int           `json:"disc_total,omitempty"`
 	Pregap    string        `json:"pregap"`
 	AlbumDir  string        `json:"album_dir,omitempty"`
 	OutputDir string        `json:"output_dir,omitempty"`
@@ -61,13 +63,14 @@ type CheckImage struct {
 }
 
 type CheckTrack struct {
-	Number    int     `json:"number"`
-	Disc      int     `json:"disc,omitempty"`
-	Title     string  `json:"title,omitempty"`
-	Performer string  `json:"performer,omitempty"`
-	Start     string  `json:"start"`
-	Seconds   float64 `json:"seconds,omitempty"`
-	File      string  `json:"file"`
+	Number    int               `json:"number"`
+	Disc      int               `json:"disc,omitempty"`
+	Tags      map[string]string `json:"tags,omitempty"`
+	Title     string            `json:"title,omitempty"`
+	Performer string            `json:"performer,omitempty"`
+	Start     string            `json:"start"`
+	Seconds   float64           `json:"seconds,omitempty"`
+	File      string            `json:"file"`
 }
 
 func runCheck(args []string, stdout, stderr io.Writer) int {
@@ -176,6 +179,8 @@ func CheckAlbum(ctx context.Context, target, pregap, outRoot string) CheckReport
 	if err != nil {
 		return reject(err)
 	}
+	sheet = sheet.WithDiscHint(plan.CuePath)
+	report.DiscTotal = sheet.DiscTotal
 	report.Artist, report.Album, report.Date, report.Genre = sheet.Performer, sheet.Title, sheet.Date, sheet.Genre
 	if name, ok := domain.AlbumDir(sheet); ok {
 		report.AlbumDir = name
@@ -238,7 +243,7 @@ func CheckAlbum(ctx context.Context, target, pregap, outRoot string) CheckReport
 			return reject(fmt.Errorf("%s: %w", name, err))
 		}
 		for j, tr := range group.Tracks {
-			ct := CheckTrack{Number: tr.Number, Disc: tr.Disc, Title: tr.Title, Performer: tr.Performer, Start: tr.Index01, File: domain.TrackFileName(tr)}
+			ct := CheckTrack{Number: tr.Number, Disc: tr.Disc, Title: tr.Title, Performer: tr.Performer, Start: tr.Index01, File: domain.TrackFileName(tr), Tags: numberTags(sheet, tr)}
 			if lengths != nil {
 				ct.Seconds = roundSeconds(lengths[j])
 				if lengths[j] <= 0 {
@@ -387,7 +392,11 @@ func writeCheckText(w io.Writer, r CheckReport) {
 		fmt.Fprintln(w)
 	}
 	if len(r.Discs) > 0 {
-		fmt.Fprintf(w, "Discs:    %v\n", r.Discs)
+		fmt.Fprintf(w, "Discs:    %v", r.Discs)
+		if r.DiscTotal > 0 {
+			fmt.Fprintf(w, " of %d", r.DiscTotal)
+		}
+		fmt.Fprintln(w, " (DISCNUMBER/DISCTOTAL tags)")
 	}
 	for _, img := range r.Images {
 		fmt.Fprintf(w, "Image:    %s %s", img.Name, img.Format)
@@ -420,6 +429,19 @@ func writeCheckText(w io.Writer, r CheckReport) {
 		return
 	}
 	fmt.Fprintf(w, "Result:   REJECTED: %s\n", r.Error)
+}
+
+// numberTags is the TRACKNUMBER/TRACKTOTAL/DISCNUMBER/DISCTOTAL set the
+// tagger writes for tr, derived by the same domain code.
+func numberTags(sheet domain.CueSheet, tr domain.CueTrack) map[string]string {
+	d := sheet.TagsForTrack(tr)
+	tags := map[string]string{"TRACKNUMBER": strconv.Itoa(tr.Number)}
+	for k, v := range map[string]string{"TRACKTOTAL": d.TrackTotal, "DISCNUMBER": d.DiscNumber, "DISCTOTAL": d.DiscTotal} {
+		if v != "" {
+			tags[k] = v
+		}
+	}
+	return tags
 }
 
 func firstNonEmpty(values ...string) string {

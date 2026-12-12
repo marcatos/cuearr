@@ -150,6 +150,7 @@ func runE2ESplitFixture(t *testing.T, fixtureDir, imageName string) {
 		{"TITLE=Track Two", "ARTIST=Cuearr Test", "ALBUMARTIST=Cuearr Test", "ALBUM=Fixture Album", "TRACKNUMBER=2"},
 	}
 	for i, track := range tracks {
+		assertExportedTags(t, track, []string{"TRACKTOTAL=2"}, []string{"DISCNUMBER", "DISCTOTAL", "TOTALDISCS"})
 		info, inspectErr := audio.Inspect(ctx, track)
 		if inspectErr != nil {
 			t.Fatalf("inspect track %d: %v", i+1, inspectErr)
@@ -255,6 +256,101 @@ FILE "disc2.wav" WAVE
 	}
 	if strings.Join(names, ",") != strings.Join(want, ",") {
 		t.Fatalf("files=%v log=%q", names, finished.Log)
+	}
+	wantTags := map[string][]string{
+		"1-01 - Disc One A.flac": {"TRACKNUMBER=1", "TRACKTOTAL=2", "DISCNUMBER=1", "DISCTOTAL=2", "TOTALDISCS=2"},
+		"2-02 - Disc Two B.flac": {"TRACKNUMBER=2", "TRACKTOTAL=2", "DISCNUMBER=2", "DISCTOTAL=2", "TOTALDISCS=2"},
+	}
+	for name, tags := range wantTags {
+		assertExportedTags(t, filepath.Join(finished.OutDir, name), tags, nil)
+	}
+}
+
+// assertExportedTags reads every Vorbis comment with metaflac
+// --export-tags-to=- and checks the wanted lines exist and the absent fields
+// do not.
+func assertExportedTags(t *testing.T, path string, want, absent []string) {
+	t.Helper()
+	out, err := exec.Command("metaflac", "--export-tags-to=-", path).Output()
+	if err != nil {
+		t.Fatalf("export tags %s: %v", path, err)
+	}
+	lines := map[string]bool{}
+	fields := map[string]bool{}
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		lines[line] = true
+		fields[strings.ToUpper(strings.SplitN(line, "=", 2)[0])] = true
+	}
+	for _, w := range want {
+		if !lines[w] {
+			t.Errorf("%s: missing %s in\n%s", filepath.Base(path), w, out)
+		}
+	}
+	for _, a := range absent {
+		if fields[a] {
+			t.Errorf("%s: unexpected %s in\n%s", filepath.Base(path), a, out)
+		}
+	}
+}
+
+func TestE2E_RunJobTagsDiscFromSiblingFolderAndRefusesOtherDisc(t *testing.T) {
+	requireE2EExecutable(t, "shntool")
+	requireE2EExecutable(t, "metaflac")
+	requireE2EExecutable(t, "flac")
+	root := t.TempDir()
+	cue := "PERFORMER \"Cuearr Test\"\nTITLE \"Box Set\"\nREM TOTALDISCS 2\nFILE \"disc.wav\" WAVE\n  TRACK 01 AUDIO\n    TITLE \"A\"\n    INDEX 01 00:00:00\n  TRACK 02 AUDIO\n    TITLE \"B\"\n    INDEX 01 00:03:00\n"
+	for _, d := range []string{"CD1", "CD2"} {
+		dir := filepath.Join(root, "Box Set", d)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := writeSilenceWAV(filepath.Join(dir, "disc.wav"), 6); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "album.cue"), []byte(cue), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+	commandRunner := e2eExecRunner{}
+	splitter := shntool.New(commandRunner, "shntool")
+	if err := splitter.Available(ctx); err != nil {
+		e2eUnavailable(t, "shntool not usable: %v", err)
+	}
+	audio := metaflac.New(commandRunner, "metaflac")
+	store := &fakeJobStore{}
+	runner := app.JobRunner{
+		Store: store, Splitter: splitter, Inspector: audio, Tagger: audio,
+		WAVInspector: wavduration.New(nil), Preflight: &fakePreflight{},
+	}
+	out := t.TempDir()
+	run := func(d string) domain.Job {
+		dir := filepath.Join(root, "Box Set", d)
+		job := domain.Job{ID: "e2e-" + d, Fingerprint: "e2e-" + d, CuePath: filepath.Join(dir, "album.cue"),
+			ImagePath: filepath.Join(dir, "disc.wav"), Status: domain.JobQueued, Engine: splitter.Name()}
+		if _, err := store.Create(ctx, job); err != nil {
+			t.Fatal(err)
+		}
+		finished, _ := runner.RunJob(ctx, job, out, false)
+		return finished
+	}
+	first := run("CD1")
+	if first.Status != domain.JobCompleted {
+		t.Fatalf("disc 1 status=%q log=%q", first.Status, first.Log)
+	}
+	if filepath.Base(first.OutDir) != "Cuearr Test - Box Set" {
+		t.Fatalf("out dir=%q", first.OutDir)
+	}
+	assertExportedTags(t, filepath.Join(first.OutDir, "1-02 - B.flac"),
+		[]string{"TRACKNUMBER=2", "TRACKTOTAL=2", "DISCNUMBER=1", "DISCTOTAL=2", "ALBUM=Box Set"}, nil)
+	// Disc 2 targets the same album folder: ErrDiscCollision keeps disc 1 intact.
+	second := run("CD2")
+	if second.Status != domain.JobFailed || !strings.Contains(second.Error, app.ErrDiscCollision.Error()) {
+		t.Fatalf("disc 2 status=%q err=%q", second.Status, second.Error)
+	}
+	if _, err := os.Stat(filepath.Join(first.OutDir, "1-01 - A.flac")); err != nil {
+		t.Fatalf("disc 1 track lost: %v", err)
 	}
 }
 

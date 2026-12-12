@@ -70,6 +70,7 @@ func (r JobRunner) VerifySplit(
 	if err != nil {
 		return fmt.Errorf("parse CUE for verification: %w", err)
 	}
+	sheet = sheet.WithDiscHint(cuePath)
 	if len(outputFiles) != len(sheet.Tracks) {
 		return fmt.Errorf("%w: got %d outputs for %d tracks",
 			ErrOutputCountMismatch, len(outputFiles), len(sheet.Tracks))
@@ -101,6 +102,7 @@ func (r JobRunner) VerifySplit(
 		if artist == "" {
 			artist = sheet.Performer
 		}
+		disc := sheet.TagsForTrack(track)
 		tags := ports.TrackTags{
 			Title:       track.Title,
 			Artist:      artist,
@@ -108,6 +110,9 @@ func (r JobRunner) VerifySplit(
 			Album:       sheet.Title,
 			TrackNumber: strconv.Itoa(track.Number),
 			Date:        sheet.Date,
+			TrackTotal:  disc.TrackTotal,
+			DiscNumber:  disc.DiscNumber,
+			DiscTotal:   disc.DiscTotal,
 		}
 		if err := r.Tagger.ApplyTags(ctx, path, tags); err != nil {
 			return fmt.Errorf("tag output track %d %q: %w", track.Number, path, err)

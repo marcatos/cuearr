@@ -107,8 +107,8 @@ FILE "image.flac" WAVE
 	}
 
 	want := []appliedTags{
-		{path: files[0], tags: ports.TrackTags{Title: "One", Artist: "Album Artist", AlbumArtist: "Album Artist", Album: "Album", TrackNumber: "1"}},
-		{path: files[1], tags: ports.TrackTags{Title: "Two", Artist: "Guest", AlbumArtist: "Album Artist", Album: "Album", TrackNumber: "2"}},
+		{path: files[0], tags: ports.TrackTags{Title: "One", Artist: "Album Artist", AlbumArtist: "Album Artist", Album: "Album", TrackNumber: "1", TrackTotal: "2"}},
+		{path: files[1], tags: ports.TrackTags{Title: "Two", Artist: "Guest", AlbumArtist: "Album Artist", Album: "Album", TrackNumber: "2", TrackTotal: "2"}},
 	}
 	if len(tagger.calls) != len(want) {
 		t.Fatalf("tag calls=%d, want %d", len(tagger.calls), len(want))

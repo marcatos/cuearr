@@ -17,8 +17,12 @@ type CueFile struct {
 type CueSheet struct {
 	Genre, Date, Performer, Title string
 	File                          string
-	Tracks                        []CueTrack
-	Files                         []CueFile
+	// DiscTotal is the number of discs of the release, from REM TOTALDISCS
+	// / REM DISCTOTAL, "REM DISCNUMBER 2/3", a "CD 2 of 3" marker, or the
+	// highest disc of a sheet that holds every disc. 0 when unknown.
+	DiscTotal int
+	Tracks    []CueTrack
+	Files     []CueFile
 }
 
 type CueTrack struct {
@@ -37,7 +41,7 @@ var ErrCueDataTrack = errors.New("cue sheet has a data track; cuearr splits AUDI
 var ErrCueNULBytes = errors.New("cue sheet contains NUL bytes (UTF-16 without a byte order mark?); save it as UTF-8 or UTF-16 with BOM")
 
 // ParseCue reads a CUE sheet. Only FILE, TRACK, INDEX 00/01, TITLE, PERFORMER,
-// REM DATE, REM GENRE and REM DISCNUMBER are used. PREGAP, POSTGAP, ISRC,
+// REM DATE, REM GENRE, REM DISCNUMBER and REM TOTALDISCS/DISCTOTAL are used. PREGAP, POSTGAP, ISRC,
 // FLAGS, CATALOG, SONGWRITER and INDEX 02+ are ignored: PREGAP and POSTGAP
 // describe silence that is not in the audio file.
 func ParseCue(data []byte) (CueSheet, error) {
@@ -64,12 +68,15 @@ func ParseCue(data []byte) (CueSheet, error) {
 		}
 		switch strings.ToUpper(fields[0]) {
 		case "REM":
-			disc, ok, err := parseDiscNumber(fields)
+			disc, total, ok, err := parseDiscNumber(fields)
 			if err != nil {
 				return CueSheet{}, err
 			}
 			if ok {
 				pendingDisc = disc
+				if total > 0 && sheet.DiscTotal == 0 {
+					sheet.DiscTotal = total
+				}
 				continue
 			}
 			parseREM(&sheet, fields)
@@ -124,7 +131,7 @@ func ParseCue(data []byte) (CueSheet, error) {
 }
 
 func finishCueSheet(sheet CueSheet) CueSheet {
-	if len(sheet.Files) > 1 {
+	if len(sheet.Files) > 1 && !perTrackFiles(sheet.Files) {
 		for i := range sheet.Files {
 			for j := range sheet.Files[i].Tracks {
 				if sheet.Files[i].Tracks[j].Disc == 0 {
@@ -142,7 +149,38 @@ func finishCueSheet(sheet CueSheet) CueSheet {
 		tracks = append(tracks, file.Tracks...)
 	}
 	sheet.Tracks = tracks
+	if len(sheet.Files) > 1 && sheet.DiscTotal == 0 {
+		// One sheet that lists several discs holds the whole release.
+		for _, t := range tracks {
+			if t.Disc > sheet.DiscTotal {
+				sheet.DiscTotal = t.Disc
+			}
+		}
+	}
+	if sheet.DiscTotal > 0 {
+		for _, t := range tracks {
+			if t.Disc > sheet.DiscTotal {
+				// A total smaller than a listed disc is wrong; drop it.
+				sheet.DiscTotal = 0
+				break
+			}
+		}
+	}
 	return sheet
+}
+
+// perTrackFiles reports a "one FILE per track" sheet (every FILE holds one
+// track and the track numbers are distinct): those files are tracks of one
+// disc, not discs, so FILE order does not imply disc numbers.
+func perTrackFiles(files []CueFile) bool {
+	seen := map[int]bool{}
+	for _, f := range files {
+		if len(f.Tracks) != 1 || seen[f.Tracks[0].Number] {
+			return false
+		}
+		seen[f.Tracks[0].Number] = true
+	}
+	return true
 }
 
 // FileGroups returns one single-file sheet per FILE entry. Album metadata is copied.
@@ -193,8 +231,22 @@ func FormatCue(sheet CueSheet) []byte {
 	if sheet.Title != "" {
 		fmt.Fprintf(&b, "TITLE %q\n", sheet.Title)
 	}
+	// Disc numbers survive the rewrite so the tagger sees the same discs as
+	// the scanner. shntool ignores REM lines.
+	if sheet.DiscTotal > 0 {
+		fmt.Fprintf(&b, "REM TOTALDISCS %d\n", sheet.DiscTotal)
+	}
+	disc := 0
+	if len(sheet.Tracks) > 0 && sheet.Tracks[0].Disc > 0 {
+		disc = sheet.Tracks[0].Disc
+		fmt.Fprintf(&b, "REM DISCNUMBER %d\n", disc)
+	}
 	fmt.Fprintf(&b, "FILE %q WAVE\n", sheet.File)
 	for _, track := range sheet.Tracks {
+		if track.Disc > 0 && track.Disc != disc {
+			disc = track.Disc
+			fmt.Fprintf(&b, "  REM DISCNUMBER %d\n", disc)
+		}
 		fmt.Fprintf(&b, "  TRACK %02d AUDIO\n", track.Number)
 		if track.Title != "" {
 			fmt.Fprintf(&b, "    TITLE %q\n", track.Title)
@@ -236,19 +288,39 @@ func parseCueFile(line string) string {
 	return value.String()
 }
 
-func parseDiscNumber(fields []string) (int, bool, error) {
+// parseDiscNumber reads "REM DISCNUMBER 2" or "REM DISCNUMBER 2/3".
+func parseDiscNumber(fields []string) (disc, total int, ok bool, err error) {
 	if len(fields) < 2 || !strings.EqualFold(fields[1], "DISCNUMBER") {
-		return 0, false, nil
+		return 0, 0, false, nil
 	}
 	if len(fields) < 3 {
-		return 0, true, fmt.Errorf("invalid REM DISCNUMBER")
+		return 0, 0, true, fmt.Errorf("invalid REM DISCNUMBER")
 	}
-	raw := strings.Trim(unquoteFields(fields, 2), `"`)
-	n, err := strconv.Atoi(raw)
+	raw := strings.TrimSpace(strings.Trim(unquoteFields(fields, 2), `"`))
+	num, tot, hasTotal := strings.Cut(raw, "/")
+	n, err := strconv.Atoi(strings.TrimSpace(num))
 	if err != nil || n < 1 {
-		return 0, true, fmt.Errorf("invalid REM DISCNUMBER %q", raw)
+		return 0, 0, true, fmt.Errorf("invalid REM DISCNUMBER %q", raw)
 	}
-	return n, true, nil
+	if hasTotal {
+		if t, terr := strconv.Atoi(strings.TrimSpace(tot)); terr == nil && t >= n {
+			total = t
+		}
+	}
+	return n, total, true, nil
+}
+
+// parseDiscTotal reads "REM TOTALDISCS 3" or "REM DISCTOTAL 3". An unreadable
+// total is ignored: it only adds a tag, so it never rejects a sheet.
+func parseDiscTotal(fields []string) int {
+	if len(fields) < 3 {
+		return 0
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(unquoteFields(fields, 2)))
+	if err != nil || n < 1 {
+		return 0
+	}
+	return n
 }
 
 func parseREM(sheet *CueSheet, fields []string) {
@@ -261,6 +333,10 @@ func parseREM(sheet *CueSheet, fields []string) {
 		sheet.Genre = unquoteFields(fields, 2)
 	case "DATE":
 		sheet.Date = unquoteFields(fields, 2)
+	case "TOTALDISCS", "DISCTOTAL":
+		if n := parseDiscTotal(fields); n > 0 {
+			sheet.DiscTotal = n
+		}
 	}
 }
 
