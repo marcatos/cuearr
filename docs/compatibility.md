@@ -33,6 +33,10 @@ Stable routes:
 - Settings stored in SQLite (Lidarr, Plex, retries, pregap, free-space floor, webhook, metrics, auth) are read by every later `v1.*`. A setting added later gets a default that keeps old behaviour.
 - `CUEARR_REQUIRE_SHNTOOL`, `CUEARR_CORPUS_*` and `CUEARR_SOAK_*` are test switches, not part of the contract.
 
+## Split verification
+
+- A job reaches `completed` only after the published tracks are proven bit-exact: the SHA-256 of their decoded PCM, joined in order, equals the source image PCM from track 1 `INDEX 01` (or 00:00:00 with `pregap=keep`) to the end. A mismatch fails the job before publish (`split output PCM does not match source image`). `/api/v1/metrics` exposes `cuearr_verify_pcm_mismatches_total` (counter since start).
+
 ## Output on disk
 
 - Album folder `Artist - Album (Year)` (or `Artist - Album` without a year) under `out_dir`; track files `NN - Title.flac`, and `D-NN - Title.flac` for multi-disc sets.
@@ -47,8 +51,9 @@ Stable routes:
 
 ## CLI
 
-- Subcommands `serve`, `version`, `healthcheck`, `backup`, `restore`, `check` and their current flags (`--config` everywhere, `backup --out`, `restore --from`, `healthcheck --url` and `--timeout`, `check --json`, `--pregap` and `--out`) keep working.
+- Subcommands `serve`, `version`, `healthcheck`, `backup`, `restore`, `check`, `support-bundle` and their current flags (`--config` everywhere, `backup --out`, `restore --from`, `healthcheck --url` and `--timeout`, `check --json`, `--pregap` and `--out`, `support-bundle --db`, `--out` and `--recent`) keep working.
 - `cuearr check <folder|.cue|.flac>` is read-only and keeps its exit codes: `0` the folder would be split, `1` rejected or not an album, `2` usage error. The `--json` report keeps its existing fields (`verdict` = `would_split` or `rejected`, `error`, `source`, `encoding`, `album_dir`, `tracks`, `warnings`, …); new fields may be added.
+- `cuearr support-bundle [--db PATH] [--out FILE] [--recent N]` opens the database read-only (`mode=ro`), never writes the data, watch or output folders and never overwrites `--out`. Exit codes: `0` archive created, `1` runtime error (database missing or unreadable, output not writable), `2` usage error. The archive keeps one root folder `cuearr-support-bundle/` with `summary.json`, `settings.redacted.json`, `env.redacted.json` and `jobs-summary.json`; new files and fields may be added. Secrets are always `[REDACTED]`.
 - Exit codes: `0` success, `1` command failed (including an unhealthy `healthcheck`), `2` usage error or unknown command.
 
 ## Container

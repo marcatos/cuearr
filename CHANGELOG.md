@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Bit-exact split proof (B9): before publish, the decoded PCM of the split tracks, joined in order, must have the same SHA-256 as the source image from track 1 `INDEX 01` (dropped HTOA pregap skipped; `pregap=keep` starts at 00:00:00) to EOF. Works for CD and hi-res, WAV, FLAC, WavPack/APE (via their staged FLAC decode), multi-file sheets, single-track encodes and embedded-CUE FLACs; streamed with constant memory and no new binary (WAV read in Go, FLAC via `flac -d --force-raw-format`). A mismatch fails the job before publish with `split output PCM does not match source image`; `/api/v1/metrics` adds `cuearr_verify_pcm_mismatches_total`; passing jobs log `pcm_verified=true … sha256=…`.
+- `cuearr support-bundle [--db PATH] [--out FILE] [--recent N]` (B9): offline, read-only (`mode=ro`) `.tar.gz` for bug reports with `summary.json` (versions, OS/arch, schema, tool versions), `settings.redacted.json`, `env.redacted.json` and `jobs-summary.json` (counts plus the last N failed/rejected jobs and attempts). All credentials, hashes, URL user-info and query values are `[REDACTED]`, unknown `CUEARR_*` values too. Exit `0` created, `1` runtime error, `2` usage. A test seeds sentinel secrets in every credential field and asserts none appear in the archive and the database is untouched.
 - `cuearr check <folder|album.cue|album.flac>` (B9): read-only preflight of one album folder. Runs the scanner's detection (sidecar or embedded CUE), encoding detection, CUE parsing and corpus policies, reads the FLAC/WAV header, previews pregap handling, track file names and lengths, the output folder and (with `--out`) the multi-disc collision check. Human-readable or `--json`; exit `0` would split, `1` rejected, `2` usage. Writes nothing: no SQLite, staging, output or temp files.
 - v1.0 upgrade gate (#39): a SQL fixture per released schema (`testdata/schemas/`, v0.1.0 → schema v3) restored, migrated and recovered in CI with a per-column no-data-loss check, plus `cuearr restore` on each fixture. CI fails when a release has no fixture or the schema changes without one.
 - `docs/compatibility.md`: the v1.x contract for `/api/v1`, config and `CUEARR_*` env, output layout, SQLite upgrades, CLI exit codes, container mounts and `--user 99:100`, and the deprecation policy. `docs/releasing.md` now requires the upgrade matrix and a 7-day soak before a `v1.*` tag.
@@ -21,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Declared corpus grows to 91 cases with an `embedded` category (#40, #45): `CUESHEET` tag, block, tag+block, sidecar-wins and accented CRLF sheets complete; a plain FLAC without a sheet, a one-track embedded sheet and an embedded data track are rejected at detection. Manifest fields `embed`, `embed_cue`, `keep_sidecar`, `embed_tags`.
 
 ### Changed
+- The declared corpus now generates seeded pseudo-random audio instead of digital silence, so the bit-exact proof catches any sample offset in every case.
+- Diagnostics export scrubs every persisted credential through the shared `Settings.SecretValues` list (also used by the support bundle), including URL passwords and webhook query secrets.
 - Startup refuses a database written by a newer schema (`database schema is newer than this cuearr`) instead of running older code on it, and checks every `jobs` column after migrating.
 
 ### Fixed
