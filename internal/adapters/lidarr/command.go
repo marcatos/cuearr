@@ -45,6 +45,15 @@ func (c Client) waitForCommand(ctx context.Context, id int, timeout time.Duratio
 
 	for {
 		body, err := c.do(waitCtx, http.MethodGet, fmt.Sprintf("/api/v1/command/%d", id), nil, "lidarr_command_poll")
+		if err != nil && ctx.Err() == nil && errors.Is(waitCtx.Err(), context.DeadlineExceeded) {
+			// The wait budget ran out while a poll was in flight: that is the
+			// same timeout as running out between polls, not a Lidarr failure.
+			slog.Warn("Lidarr command poll timed out",
+				"command_id", id,
+				"duration_ms", time.Since(started).Milliseconds(),
+			)
+			return fmt.Errorf("lidarr command %d timed out after %s", id, timeout)
+		}
 		if err != nil {
 			slog.Error("Lidarr command poll failed",
 				"command_id", id,

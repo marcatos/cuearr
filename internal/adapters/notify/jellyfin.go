@@ -42,6 +42,36 @@ func (j Jellyfin) RefreshPath(ctx context.Context, baseURL, apiKey, path string)
 	return nil
 }
 
+// Ping checks the URL and API key with one authenticated GET /System/Info.
+// It never retries and returns the server name and version on success.
+func (j Jellyfin) Ping(ctx context.Context, baseURL, apiKey string) (string, error) {
+	if err := ValidateServerURL(baseURL); err != nil {
+		return "", errors.New("jellyfin url: " + err.Error())
+	}
+	if strings.TrimSpace(apiKey) == "" {
+		return "", errors.New("jellyfin api key is required")
+	}
+	base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/System/Info", nil)
+	if err != nil {
+		return "", errors.New("jellyfin: build request")
+	}
+	req.Header.Set("X-Emby-Token", apiKey)
+	req.Header.Set("Accept", "application/json")
+	body, err := doRequest(j.Client, req, "jellyfin")
+	if err != nil {
+		return "", unwrapPermanent(err)
+	}
+	var info struct {
+		ServerName string `json:"ServerName"`
+		Version    string `json:"Version"`
+	}
+	if err := json.Unmarshal(body, &info); err != nil {
+		return "", errors.New("jellyfin: response is not Jellyfin system info JSON")
+	}
+	return strings.TrimSpace(info.ServerName + " " + info.Version), nil
+}
+
 func (j Jellyfin) mediaUpdated(ctx context.Context, base, apiKey, path string) error {
 	payload, err := json.Marshal(map[string]any{
 		"Updates": []map[string]string{{"Path": path, "UpdateType": "Created"}},

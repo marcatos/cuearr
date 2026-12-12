@@ -685,6 +685,53 @@ func (s *Server) handleLidarrTest(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Lidarr accepted the API key."})
 }
 
+func (s *Server) handleJellyfinTest(w http.ResponseWriter, r *http.Request) {
+	if s.deps.TestJellyfin == nil {
+		writeError(w, http.StatusNotImplemented, "Jellyfin test is not configured")
+		return
+	}
+	settings, err := s.deps.Settings.Get(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if settings.JellyfinURL == "" || settings.JellyfinAPIKey == "" {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "Set the Jellyfin URL and API key, save, then test again."})
+		return
+	}
+	info, err := s.deps.TestJellyfin(r.Context(), settings.JellyfinURL, settings.JellyfinAPIKey)
+	if err != nil {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	message := "Jellyfin accepted the API key."
+	if info != "" {
+		message = "Jellyfin accepted the API key (" + info + ")."
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": message})
+}
+
+func (s *Server) handleNavidromeTest(w http.ResponseWriter, r *http.Request) {
+	if s.deps.TestNavidrome == nil {
+		writeError(w, http.StatusNotImplemented, "Navidrome test is not configured")
+		return
+	}
+	settings, err := s.deps.Settings.Get(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if settings.NavidromeURL == "" || settings.NavidromeUsername == "" || settings.NavidromePassword == "" {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "Set the Navidrome URL, username and password, save, then test again."})
+		return
+	}
+	if err := s.deps.TestNavidrome(r.Context(), settings.NavidromeURL, settings.NavidromeUsername, settings.NavidromePassword); err != nil {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Navidrome accepted the credentials."})
+}
+
 func loginClientKey(r *http.Request, trusted []string) string {
 	return domain.LoginPeer(r.RemoteAddr, r.Header.Get("X-Forwarded-For"), r.Header.Get("X-Real-IP"), trusted)
 }

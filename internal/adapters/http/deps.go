@@ -25,6 +25,11 @@ type Deps struct {
 	CheckShntool    func(ctx context.Context) error
 	CheckMetaflac   func(ctx context.Context) error
 	TestLidarr      func(ctx context.Context, url, apiKey string) error
+	// TestJellyfin checks a Jellyfin URL and API key and returns a short
+	// server description ("name version") for the Settings page.
+	TestJellyfin func(ctx context.Context, url, apiKey string) (string, error)
+	// TestNavidrome checks a Navidrome URL and Subsonic credentials.
+	TestNavidrome func(ctx context.Context, url, username, password string) error
 	// QueuePollStatus reports the Lidarr queue poller counters. Nil hides them.
 	QueuePollStatus func() ports.QueuePollStatus
 	// MediaRefreshCounts reports media-server refresh outcomes by server and

@@ -37,7 +37,7 @@ func (n Navidrome) StartScan(ctx context.Context, baseURL, username, password st
 		return errors.New("navidrome username and password are required")
 	}
 	base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
-	err := withRetry(ctx, func() error { return n.startScan(ctx, base, username, password) })
+	err := withRetry(ctx, func() error { return n.call(ctx, base, "startScan", username, password) })
 	if err != nil {
 		n.log().Error("navidrome scan failed", "duration_ms", time.Since(start).Milliseconds(), "error", err.Error())
 		return err
@@ -46,7 +46,20 @@ func (n Navidrome) StartScan(ctx context.Context, baseURL, username, password st
 	return nil
 }
 
-func (n Navidrome) startScan(ctx context.Context, base, username, password string) error {
+// Ping checks the URL and credentials with one Subsonic /rest/ping call. It
+// never retries, so a Settings Test click gives a quick, honest answer.
+func (n Navidrome) Ping(ctx context.Context, baseURL, username, password string) error {
+	if err := ValidateServerURL(baseURL); err != nil {
+		return errors.New("navidrome url: " + err.Error())
+	}
+	if username == "" || password == "" {
+		return errors.New("navidrome username and password are required")
+	}
+	base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	return unwrapPermanent(n.call(ctx, base, "ping", username, password))
+}
+
+func (n Navidrome) call(ctx context.Context, base, method, username, password string) error {
 	salt := n.salt()
 	sum := md5.Sum([]byte(password + salt))
 	query := url.Values{}
@@ -56,7 +69,7 @@ func (n Navidrome) startScan(ctx context.Context, base, username, password strin
 	query.Set("v", SubsonicAPIVersion)
 	query.Set("c", "cuearr")
 	query.Set("f", "json")
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/rest/startScan?"+query.Encode(), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/rest/"+method+"?"+query.Encode(), nil)
 	if err != nil {
 		return errPermanent{errors.New("navidrome: build request")}
 	}
@@ -84,7 +97,7 @@ func (n Navidrome) startScan(ctx context.Context, base, username, password strin
 		}
 		// Subsonic codes 40/41 are auth failures; never echo the message, which
 		// can repeat the username.
-		return errPermanent{fmt.Errorf("navidrome startScan failed: subsonic error %d", code)}
+		return errPermanent{fmt.Errorf("navidrome %s failed: subsonic error %d", method, code)}
 	}
 	return nil
 }

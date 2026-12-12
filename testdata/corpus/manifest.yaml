@@ -2133,3 +2133,173 @@ cases:
         TRACK 02 AUDIO
           TITLE "Track Two"
           INDEX 01 00:02:00
+
+  - id: "embed-tag-multitrack"
+    category: "embedded"
+    note: "No .cue; foobar2000/EAC CUESHEET Vorbis comment in a 3-track FLAC image (#45)"
+    embed: "tag"
+    expect: "completed"
+    tracks: 3
+    files:
+      - "01 - First Song.flac"
+      - "02 - Second Song.flac"
+      - "03 - Third Song.flac"
+    tags:
+      "02 - Second Song.flac":
+        TITLE: "Second Song"
+        ALBUM: "Embedded Album"
+        TRACKNUMBER: "2"
+    cue: |
+      REM DATE 2003
+      PERFORMER "Embedded Artist"
+      TITLE "Embedded Album"
+      FILE "original rip name.wav" WAVE
+        TRACK 01 AUDIO
+          TITLE "First Song"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Second Song"
+          INDEX 01 00:02:00
+        TRACK 03 AUDIO
+          TITLE "Third Song"
+          INDEX 01 00:04:00
+
+  - id: "embed-block-multitrack"
+    category: "embedded"
+    note: "No .cue; CUESHEET metadata block only, album fields from Vorbis comments (#45)"
+    embed: "block"
+    embed_tags:
+      ALBUM: "Block Album"
+      ARTIST: "Block Artist"
+      DATE: "1999"
+    expect: "completed"
+    tracks: 3
+    files:
+      - "01 - Track 01.flac"
+      - "02 - Track 02.flac"
+      - "03 - Track 03.flac"
+    tags:
+      "03 - Track 03.flac":
+        ALBUM: "Block Album"
+        TRACKNUMBER: "3"
+    cue: |
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          INDEX 01 00:02:00
+        TRACK 03 AUDIO
+          INDEX 01 00:04:00
+
+  - id: "embed-tag-wins-over-block"
+    category: "embedded"
+    note: "Both CUESHEET tag and block; the tag wins because only it carries titles"
+    embed: "both"
+    expect: "completed"
+    tracks: 3
+    files:
+      - "01 - First Song.flac"
+      - "02 - Second Song.flac"
+      - "03 - Third Song.flac"
+    cue: |
+      REM DATE 2003
+      PERFORMER "Embedded Artist"
+      TITLE "Embedded Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "First Song"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Second Song"
+          INDEX 01 00:02:00
+        TRACK 03 AUDIO
+          TITLE "Third Song"
+          INDEX 01 00:04:00
+
+  - id: "embed-sidecar-wins"
+    category: "embedded"
+    note: "A sidecar .cue next to a FLAC with an embedded sheet always wins"
+    embed: "tag"
+    keep_sidecar: true
+    expect: "completed"
+    tracks: 2
+    files:
+      - "01 - Sidecar One.flac"
+      - "02 - Sidecar Two.flac"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Sidecar Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Sidecar One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Sidecar Two"
+          INDEX 01 00:03:00
+    embed_cue: |
+      REM DATE 2003
+      PERFORMER "Embedded Artist"
+      TITLE "Embedded Album"
+      FILE "original rip name.wav" WAVE
+        TRACK 01 AUDIO
+          TITLE "First Song"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Second Song"
+          INDEX 01 00:02:00
+        TRACK 03 AUDIO
+          TITLE "Third Song"
+          INDEX 01 00:04:00
+
+  - id: "embed-tag-accents-crlf"
+    category: "embedded"
+    note: "Embedded CUESHEET tag with accents and CRLF line ends"
+    embed: "tag"
+    expect: "completed"
+    tracks: 2
+    files:
+      - "01 - Àrvore.flac"
+      - "02 - Ça va.flac"
+    cue: "PERFORMER \"Björk Guðmundsdóttir\"\r\nTITLE \"Café Ñandú\"\r\nFILE \"x.wav\" WAVE\r\n  TRACK 01 AUDIO\r\n    TITLE \"Àrvore\"\r\n    INDEX 01 00:00:00\r\n  TRACK 02 AUDIO\r\n    TITLE \"Ça va\"\r\n    INDEX 01 00:03:00\r\n"
+
+  - id: "embed-none-single-flac"
+    category: "embedded"
+    note: "Plain single-track FLAC without any CUE sheet is not an album: never queued"
+    embed: "none"
+    embed_tags:
+      TITLE: "Just One Song"
+    expect: "rejected"
+    error: "no embedded CUE sheet"
+
+  - id: "embed-tag-single-track"
+    category: "embedded"
+    note: "Embedded sheet with one audio track: a normal single-track FLAC is never split"
+    embed: "tag"
+    expect: "rejected"
+    error: "single-track FLAC is not split"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Single"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Only Song"
+          INDEX 01 00:00:00
+
+  - id: "embed-tag-data-track"
+    category: "embedded"
+    note: "Embedded CUESHEET tag of an Enhanced CD with a MODE1/2352 data track"
+    embed: "tag"
+    expect: "rejected"
+    error: "data track"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Enhanced CD"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Track One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Track Two"
+          INDEX 01 00:02:00
+        TRACK 03 MODE1/2352
+          INDEX 01 00:04:00

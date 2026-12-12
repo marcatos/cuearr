@@ -306,6 +306,12 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, scanAll fun
 			}
 			return client.Ping(c)
 		},
+		TestJellyfin: func(c context.Context, rawURL, apiKey string) (string, error) {
+			return notify.Jellyfin{Client: &http.Client{Timeout: 10 * time.Second}, Log: log}.Ping(c, rawURL, apiKey)
+		},
+		TestNavidrome: func(c context.Context, rawURL, username, password string) error {
+			return notify.Navidrome{Client: &http.Client{Timeout: 10 * time.Second}, Log: log}.Ping(c, rawURL, username, password)
+		},
 		CheckMetaflac: func(c context.Context) error {
 			if err := exec.CommandContext(c, "metaflac", "--version").Run(); err != nil {
 				return fmt.Errorf("metaflac available: %w", err)

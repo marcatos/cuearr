@@ -56,6 +56,17 @@ type Folder struct {
 	Newline  string            `yaml:"newline"`
 	Audio    []Audio           `yaml:"audio"`
 	Extra    map[string]string `yaml:"extra_files"`
+	// Embed stores the sheet inside the first audio file, which must be a FLAC
+	// (#45): "tag" (CUESHEET Vorbis comment), "block" (CUESHEET metadata block
+	// via metaflac --import-cuesheet-from) or "both". "none" writes a plain
+	// FLAC without any CUE sheet. With Embed set, no sidecar .cue is written
+	// unless KeepSidecar is true.
+	Embed string `yaml:"embed"`
+	// EmbedCue is the embedded sheet text; empty uses Cue.
+	EmbedCue    string `yaml:"embed_cue"`
+	KeepSidecar bool   `yaml:"keep_sidecar"`
+	// EmbedTags are Vorbis comments written to the embedded-CUE FLAC.
+	EmbedTags map[string]string `yaml:"embed_tags"`
 }
 
 type Case struct {
@@ -165,6 +176,18 @@ func (m Manifest) Validate() error {
 			if _, err := EncodeCue(f.Cue, f.Encoding, f.Newline); err != nil {
 				errs = append(errs, fmt.Errorf("%s: %w", c.ID, err))
 			}
+			switch f.Embed {
+			case "":
+			case "tag", "block", "both", "none":
+				if len(f.Audio) == 0 || f.Audio[0].Format != "flac" {
+					errs = append(errs, fmt.Errorf("%s: embed %q needs a flac first audio file", c.ID, f.Embed))
+				}
+				if f.Embed == "none" && (f.Cue != "" || f.EmbedCue != "" || f.KeepSidecar) {
+					errs = append(errs, fmt.Errorf("%s: embed none must not declare a sheet", c.ID))
+				}
+			default:
+				errs = append(errs, fmt.Errorf("%s: embed must be tag, block, both or none, got %q", c.ID, f.Embed))
+			}
 			for _, a := range f.Audio {
 				switch a.Format {
 				case "wav", "wav-ext", "flac", "wv", "garbage":
@@ -241,8 +264,10 @@ func WriteFolder(dir string, f Folder) error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(dir, f.CueName), cue, 0o644); err != nil {
-		return err
+	if f.Embed == "" || f.KeepSidecar {
+		if err := os.WriteFile(filepath.Join(dir, f.CueName), cue, 0o644); err != nil {
+			return err
+		}
 	}
 	for name, body := range f.Extra {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
@@ -253,6 +278,66 @@ func WriteFolder(dir string, f Folder) error {
 		if err := writeAudio(dir, a); err != nil {
 			return fmt.Errorf("audio %s: %w", a.Name, err)
 		}
+	}
+	if f.Embed != "" && f.Embed != "none" {
+		if err := embedCue(dir, f); err != nil {
+			return fmt.Errorf("embed %s: %w", f.Embed, err)
+		}
+	} else if f.Embed == "none" && len(f.EmbedTags) > 0 {
+		if err := setFLACTags(filepath.Join(dir, f.Audio[0].Name), f.EmbedTags); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// embedCue writes the sheet into the first audio file with metaflac. The
+// temporary .cue lives outside dir so the album folder has no sidecar.
+func embedCue(dir string, f Folder) error {
+	text := f.EmbedCue
+	if text == "" {
+		text = f.Cue
+	}
+	tmp, err := os.MkdirTemp("", "cuearr-corpus-embed-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(tmp)
+	sheet := filepath.Join(tmp, "embedded.cue")
+	if err := os.WriteFile(sheet, []byte(text), 0o644); err != nil {
+		return err
+	}
+	target := filepath.Join(dir, f.Audio[0].Name)
+	var args []string
+	if f.Embed == "block" || f.Embed == "both" {
+		args = append(args, "--import-cuesheet-from="+sheet)
+	}
+	if f.Embed == "tag" || f.Embed == "both" {
+		args = append(args, "--set-tag-from-file=CUESHEET="+sheet)
+	}
+	args = append(args, target)
+	if out, err := exec.Command("metaflac", args...).CombinedOutput(); err != nil {
+		return fmt.Errorf("metaflac: %v: %s", err, out)
+	}
+	return setFLACTags(target, f.EmbedTags)
+}
+
+func setFLACTags(target string, tags map[string]string) error {
+	if len(tags) == 0 {
+		return nil
+	}
+	keys := make([]string, 0, len(tags))
+	for k := range tags {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	args := make([]string, 0, len(keys)+1)
+	for _, k := range keys {
+		args = append(args, "--set-tag="+k+"="+tags[k])
+	}
+	args = append(args, target)
+	if out, err := exec.Command("metaflac", args...).CombinedOutput(); err != nil {
+		return fmt.Errorf("metaflac tags: %v: %s", err, out)
 	}
 	return nil
 }

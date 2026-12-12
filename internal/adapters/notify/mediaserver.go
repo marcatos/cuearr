@@ -23,6 +23,15 @@ type errPermanent struct{ err error }
 func (e errPermanent) Error() string { return e.err.Error() }
 func (e errPermanent) Unwrap() error { return e.err }
 
+// unwrapPermanent drops the retry marker so callers see a plain error.
+func unwrapPermanent(err error) error {
+	var permanent errPermanent
+	if errors.As(err, &permanent) {
+		return permanent.err
+	}
+	return err
+}
+
 // ValidateServerURL accepts an absolute http(s) URL with a host and no
 // embedded credentials or fragment. It is used for every media-server URL.
 func ValidateServerURL(raw string) error {

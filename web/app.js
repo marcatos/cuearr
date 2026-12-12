@@ -226,6 +226,29 @@
     return "Request Lidarr import";
   }
 
+  // wireConnectionTest binds a Settings "Test <name> connection" button to
+  // POST /api/v1/<kind>/test, which tests the saved (not the typed) values.
+  function wireConnectionTest(kind, name, okText, errText) {
+    const btn = document.getElementById("btn-" + kind + "-test");
+    btn.onclick = async function () {
+      const msg = document.getElementById(kind + "-test-msg");
+      btn.disabled = true;
+      msg.innerHTML = '<p class="muted">Contacting ' + esc(name) + "…</p>";
+      try {
+        const result = await api("/api/v1/" + kind + "/test", { method: "POST" });
+        if (result.ok) {
+          msg.innerHTML = '<p class="msg ok">' + esc(result.message || okText) + "</p>";
+        } else {
+          msg.innerHTML = '<p class="msg err" role="alert">' + esc(result.error || errText) + "</p>";
+        }
+      } catch (e) {
+        msg.innerHTML = '<p class="msg err" role="alert">' + esc(e.message) + "</p>";
+      } finally {
+        btn.disabled = false;
+      }
+    };
+  }
+
   async function loadJobs() {
     const data = await api("/api/v1/jobs?limit=500");
     return data.jobs || [];
@@ -595,6 +618,8 @@
       '<div class="form-row"><label for="jellyfin_api_key">Jellyfin API key (leave blank to keep)</label><input type="password" id="jellyfin_api_key" name="jellyfin_api_key" autocomplete="new-password" placeholder="' +
       (s.jellyfin_api_key_set ? "••••••••" : "") +
       '" /></div>' +
+      '<p><button type="button" class="secondary" id="btn-jellyfin-test">Test Jellyfin connection</button></p>' +
+      '<div id="jellyfin-test-msg"></div>' +
       '<div class="form-row"><label for="jellyfin_path_from">Path Cuearr publishes</label><input type="text" id="jellyfin_path_from" name="jellyfin_path_from" value="' +
       esc(s.jellyfin_path_from || "") +
       '" /></div>' +
@@ -613,6 +638,8 @@
       '<div class="form-row"><label for="navidrome_password">Navidrome password (leave blank to keep)</label><input type="password" id="navidrome_password" name="navidrome_password" autocomplete="new-password" placeholder="' +
       (s.navidrome_password_set ? "••••••••" : "") +
       '" /></div>' +
+      '<p><button type="button" class="secondary" id="btn-navidrome-test">Test Navidrome connection</button></p>' +
+      '<div id="navidrome-test-msg"></div>' +
       "<h2>Lidarr connector</h2>" +
       '<p class="muted">After a verified split, Cuearr can ask Lidarr to scan the album folder. Save the URL and API key before testing the connection.</p>' +
       '<div class="checkbox-row"><input type="checkbox" name="lidarr_import_enabled" id="lidarr_import_enabled"' +
@@ -680,24 +707,9 @@
       '<div id="settings-msg"></div>' +
       '<button type="submit">Save settings</button>' +
       "</form>";
-    document.getElementById("btn-lidarr-test").onclick = async function () {
-      const btn = document.getElementById("btn-lidarr-test");
-      const msg = document.getElementById("lidarr-test-msg");
-      btn.disabled = true;
-      msg.innerHTML = '<p class="muted">Contacting Lidarr…</p>';
-      try {
-        const result = await api("/api/v1/lidarr/test", { method: "POST" });
-        if (result.ok) {
-          msg.innerHTML = '<p class="msg ok">' + esc(result.message || "Lidarr accepted the API key.") + "</p>";
-        } else {
-          msg.innerHTML = '<p class="msg err" role="alert">' + esc(result.error || "Lidarr did not accept the connection.") + "</p>";
-        }
-      } catch (e) {
-        msg.innerHTML = '<p class="msg err" role="alert">' + esc(e.message) + "</p>";
-      } finally {
-        btn.disabled = false;
-      }
-    };
+    wireConnectionTest("lidarr", "Lidarr", "Lidarr accepted the API key.", "Lidarr did not accept the connection.");
+    wireConnectionTest("jellyfin", "Jellyfin", "Jellyfin accepted the API key.", "Jellyfin did not accept the connection.");
+    wireConnectionTest("navidrome", "Navidrome", "Navidrome accepted the credentials.", "Navidrome did not accept the connection.");
     document.getElementById("btn-diagnostics").onclick = async function () {
       const btn = document.getElementById("btn-diagnostics");
       btn.disabled = true;

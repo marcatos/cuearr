@@ -97,8 +97,8 @@ type OIDCHandler struct {
 	getConfig     func(context.Context) (OIDCConfig, error)
 	discover      OIDCProviderDiscoverer
 
-	mu            sync.Mutex
-	cachedIssuer  string
+	mu             sync.Mutex
+	cachedIssuer   string
 	cachedProvider *oidc.Provider
 }
 

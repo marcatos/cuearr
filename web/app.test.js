@@ -299,3 +299,47 @@ test("publishing jobs remain visible in the active queue", async function () {
   assert.match(browser.element("view").innerHTML, /publishing-job/);
   assert.match(browser.element("view").innerHTML, /status-publishing/);
 });
+
+for (const [kind, name, okResult, failResult] of [
+  ["jellyfin", "Jellyfin", { ok: true, message: "Jellyfin accepted the API key (den 10.10.3)." }, { ok: false, error: "jellyfin returned HTTP 401" }],
+  ["navidrome", "Navidrome", { ok: true, message: "Navidrome accepted the credentials." }, { ok: false, error: "navidrome ping failed: subsonic error 40" }],
+  ["lidarr", "Lidarr", { ok: true, message: "Lidarr accepted the API key." }, { ok: false, error: "lidarr returned HTTP 401" }],
+]) {
+  test(name + " test button posts to its endpoint and renders success and failure", async function () {
+    const browser = browserAt("#/settings");
+    browser.respond(0, { engine: "shntool", jellyfin_api_key_set: true, navidrome_password_set: true });
+    await settle();
+    const html = browser.element("view").innerHTML;
+    assert.match(html, new RegExp('id="btn-' + kind + '-test">Test ' + name + " connection<"));
+    assert.match(html, new RegExp('id="' + kind + '-test-msg"'));
+    const btn = browser.element("btn-" + kind + "-test");
+    const msg = browser.element(kind + "-test-msg");
+    let click = btn.onclick();
+    assert.equal(btn.disabled, true);
+    assert.match(msg.innerHTML, new RegExp("Contacting " + name));
+    assert.equal(browser.requests[1].url, "/api/v1/" + kind + "/test");
+    assert.equal(browser.requests[1].options.method, "POST");
+    browser.respond(1, okResult);
+    await click;
+    assert.equal(btn.disabled, false);
+    assert.match(msg.innerHTML, /class="msg ok"/);
+    assert.ok(msg.innerHTML.includes(okResult.message));
+    click = btn.onclick();
+    browser.respond(2, failResult);
+    await click;
+    assert.match(msg.innerHTML, /class="msg err" role="alert"/);
+    assert.ok(msg.innerHTML.includes(failResult.error));
+  });
+}
+
+test("connection test escapes server-provided error text", async function () {
+  const browser = browserAt("#/settings");
+  browser.respond(0, { engine: "shntool" });
+  await settle();
+  const click = browser.element("btn-jellyfin-test").onclick();
+  browser.respond(1, { ok: false, error: "<img src=x onerror=alert(1)>" });
+  await click;
+  const html = browser.element("jellyfin-test-msg").innerHTML;
+  assert.doesNotMatch(html, /<img/);
+  assert.match(html, /&lt;img/);
+});

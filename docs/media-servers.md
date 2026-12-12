@@ -12,6 +12,11 @@ Retries: Jellyfin and Navidrome retry twice (0.5 s, 1 s) after a network error o
 
 Settings (web UI → Settings → Notifications, or `PUT /api/v1/settings`): `jellyfin_refresh_enabled`, `jellyfin_url`, `jellyfin_api_key`, `jellyfin_path_from`, `jellyfin_path_to`, `navidrome_refresh_enabled`, `navidrome_url`, `navidrome_username`, `navidrome_password`.
 
+Test buttons: Settings has **Test Jellyfin connection** and **Test Navidrome connection** next to the Lidarr one. They test the *saved* values (save first), send one request without retries and show the result inline:
+- `POST /api/v1/jellyfin/test` → `GET {jellyfin_url}/System/Info` with `X-Emby-Token` (authenticated, so a wrong key fails with HTTP 401); success shows the server name and version.
+- `POST /api/v1/navidrome/test` → `GET {navidrome_url}/rest/ping` with the same salted-token auth as `startScan`; a Subsonic error shows its code only (e.g. 40), never the username or password.
+- Both return `{"ok":true,"message":…}` or `{"ok":false,"error":…}` with HTTP 200, and need the same authentication as every other `/api/v1` call.
+
 Safety:
 - URLs must be absolute `http`/`https` with a host, without embedded credentials, query or fragment; anything else is rejected on save with HTTP 400.
 - `jellyfin_api_key` and `navidrome_password` are write-only: `GET /api/v1/settings` returns `jellyfin_api_key_set` / `navidrome_password_set`, a blank value on save keeps the stored secret, and diagnostics redact both. Transport errors are reported without the request URL, so the Subsonic token never reaches logs.

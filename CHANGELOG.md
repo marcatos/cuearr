@@ -16,10 +16,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Jellyfin and Navidrome refresh after import (#44): Jellyfin `POST /Library/Media/Updated` for the published folder (fallback `/Library/Refresh`, `X-Emby-Token`, optional path rewrite) and Navidrome Subsonic `startScan` with salted token auth. Best effort next to Plex: retries twice on network errors/5xx, never changes job or import status, secrets write-only and redacted, URLs validated on save, `cuearr_media_refresh_total{server,result}` in metrics. See `docs/media-servers.md`.
 - FLAC images with an embedded CUE sheet and no sidecar `.cue` (#45): pure-Go reader for the `CUESHEET` Vorbis comment (preferred, has titles) and the `CUESHEET` metadata block. Only a folder with no `.cue` and exactly one FLAC is considered, the sheet needs at least two audio tracks, a sidecar `.cue` always wins, and the extracted sheet is written to the job's staging folder. Watcher, startup scan, Lidarr webhook and queue poller all pick these albums up; the fingerprint covers the embedded sheet.
 
+- Settings **Test Jellyfin connection** and **Test Navidrome connection** buttons (`POST /api/v1/jellyfin/test` → authenticated `/System/Info`, `POST /api/v1/navidrome/test` → Subsonic `/rest/ping` with salted token auth), single attempt, credentials never echoed.
+- Declared corpus grows to 91 cases with an `embedded` category (#40, #45): `CUESHEET` tag, block, tag+block, sidecar-wins and accented CRLF sheets complete; a plain FLAC without a sheet, a one-track embedded sheet and an embedded data track are rejected at detection. Manifest fields `embed`, `embed_cue`, `keep_sidecar`, `embed_tags`.
+
 ### Changed
 - Startup refuses a database written by a newer schema (`database schema is newer than this cuearr`) instead of running older code on it, and checks every `jobs` column after migrating.
 
 ### Fixed
+- Lidarr command wait: when the timeout expired while a poll request was in flight, the job failed with a generic request error instead of `lidarr command N timed out`. Also removes the timing flake in `TestClientRequestImportTimesOutWhileCommandRuns` under parallel CPU load.
 - Unraid template: the watch override was `CUEARR_WATCH_DIR`, which cuearr does not read; it is now `CUEARR_WATCH_DIRS`. `docs/branding/cuearr-icon.png` was a JPEG with a .png name and is now a real 512×512 PNG.
 - `cuearr restore` and the backup tests failed on Windows with `out of memory`: the read-only check built `file://C:/...`, so SQLite took the drive letter as the URI authority and rejected it. The same bug hit relative `--from` paths on every OS. Backup paths are now made absolute and passed as `file:///...` with spaces, `#`, `?` and `%` escaped.
 

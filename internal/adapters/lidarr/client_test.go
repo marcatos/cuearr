@@ -147,14 +147,52 @@ func TestClientRequestImportTimesOutWhileCommandRuns(t *testing.T) {
 	t.Cleanup(server.Close)
 	client := lidarr.Client{
 		BaseURL: server.URL, APIKey: "k", HTTPClient: server.Client(),
-		PollInterval: 5 * time.Millisecond, PollTimeout: 30 * time.Millisecond,
+		// Generous margins: the first poll is sent before any timer runs, and a
+		// deadline hit while a poll is in flight is still reported as a timeout,
+		// so slow CI runners under parallel load cannot flake this.
+		PollInterval: 10 * time.Millisecond, PollTimeout: 250 * time.Millisecond,
 	}
+	started := time.Now()
 	err := client.RequestImport(context.Background(), "/out/album")
 	if err == nil || !strings.Contains(err.Error(), "timed out") {
 		t.Fatalf("error=%v, want timeout", err)
 	}
 	if polls.Load() == 0 {
 		t.Fatal("expected at least one command poll")
+	}
+	if elapsed := time.Since(started); elapsed > 10*time.Second {
+		t.Fatalf("timeout took %s", elapsed)
+	}
+}
+
+func TestClientAwaitImportReportsTimeoutWhenDeadlineHitsDuringPoll(t *testing.T) {
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-r.Context().Done():
+		case <-release:
+		}
+	}))
+	t.Cleanup(server.Close)
+	t.Cleanup(func() { close(release) })
+	client := lidarr.Client{BaseURL: server.URL, APIKey: "k", HTTPClient: server.Client(), PollInterval: time.Millisecond}
+	err := client.AwaitImport(context.Background(), 4, 50*time.Millisecond)
+	if err == nil || !strings.Contains(err.Error(), "lidarr command 4 timed out after 50ms") {
+		t.Fatalf("error=%v, want timeout during in-flight poll", err)
+	}
+}
+
+func TestClientAwaitImportCallerCancelIsNotATimeout(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+	}))
+	t.Cleanup(server.Close)
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(20*time.Millisecond, cancel)
+	client := lidarr.Client{BaseURL: server.URL, APIKey: "k", HTTPClient: server.Client(), PollInterval: time.Millisecond}
+	err := client.AwaitImport(ctx, 4, time.Minute)
+	if err == nil || strings.Contains(err.Error(), "timed out") {
+		t.Fatalf("error=%v, want caller cancellation", err)
 	}
 }
 
