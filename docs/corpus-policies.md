@@ -25,7 +25,8 @@ These are the albums the current tree accepts or rejects. The published release 
 | A `FILE` basename that contains `..` but no separator (`Live... at X.flac`) | Accepted. The name is one path segment |
 | Windows reserved names (`CON`, `AUX`, `COM1`, …) | A trailing `_` is added so the file can be created |
 | No `.cue` in the folder, exactly one lossless image, which is a FLAC with an embedded sheet (`CUESHEET` Vorbis comment from foobar2000/EAC, or a `CUESHEET` metadata block) and at least two audio tracks | Split like a sidecar album. The tag wins over the block because only the tag has titles; a block-only sheet gets album artist/title/date from the Vorbis comments and track titles `Track NN`. Every `FILE` line is rewritten to the FLAC's name, and the sheet is written to the job's staging folder (`embedded.cue`); the watch folder is never written. The fingerprint includes the embedded sheet bytes, so an edited tag queues the album again |
-| A sidecar `.cue` next to a FLAC that also has an embedded sheet | The sidecar is used; the embedded sheet is ignored, so the album is queued once |
+| No `.cue`, exactly one lossless image, which is a WavPack (`.wv`) with an APEv2 `Cuesheet` item (key case-insensitive, UTF-8) and at least two audio tracks (B10-4) | Same rules as the FLAC row above; the image is decoded to FLAC with ffmpeg and the PCM proof applies. The APEv2 footer is read at EOF or before a trailing ID3v1 tag; only version 2000 is accepted and the tag is capped at 16 MiB, so a corrupt footer is rejected without reading the audio |
+| A sidecar `.cue` next to a FLAC or WavPack that also has an embedded sheet | The sidecar is used; the embedded sheet is ignored, so the album is queued once |
 
 The published directory is one leaf, `Artist - Album` or `Artist - Album (Year)`, because Lidarr's download scanner reads the leaf that way.
 
@@ -43,7 +44,7 @@ The published directory is one leaf, `Artist - Album` or `Artist - Album (Year)`
 | WAV, APE, or WavPack that ffmpeg cannot decode | The job fails. The Docker image and the LXC script install ffmpeg |
 | No album title, or no artist on the album and no track performer | No `Artist - Album` folder; the job keeps the collision-safe fallback name |
 | Native engine selected | HTTP 400, not implemented |
-| Embedded sheet with one audio track, or a FLAC without any embedded sheet | Not an album: ignored like a folder without a `.cue` (debug log only). A normal single-track FLAC is never split |
+| Embedded sheet with one audio track, or a FLAC/WavPack without any embedded sheet | Not an album: ignored like a folder without a `.cue` (debug log only). A normal single-track FLAC or WavPack is never split |
 | Embedded sheet with a data track | Rejected at detection: `cue sheet has a data track; cuearr splits AUDIO tracks only` |
 | Embedded `CUESHEET` tag naming more than one `FILE`, or a folder with more than one lossless image and no `.cue` | Not an album (`image file not found`) |
 
@@ -51,16 +52,16 @@ Names longer than 80 characters are truncated.
 
 ## Declared corpus
 
-The rows above are also a declared corpus: [testdata/corpus/manifest.yaml](../testdata/corpus/manifest.yaml) lists 91 synthetic, shareable cases (65 `expect: completed`, 26 `expect: rejected`) covering UTF-8/BOM/UTF-16/Shift-JIS/Windows-1252/Latin-1 sheets, CR/CRLF/mixed line endings, CJK, Hangul, emoji, forbidden and reserved names, `REM DATE`/`GENRE`/`DISCNUMBER`, pregap drop/keep on the shntool and sample-offset paths, inter-track gaps, `PREGAP`/`POSTGAP`/`INDEX 02`, 16/24-bit WAV at 44.1 to 192 kHz, mono and 5.1, FLAC and WavPack images, FLAC images with an embedded `CUESHEET` tag, block or both (plus sidecar-wins, single-track and data-track rejections, and a plain FLAC without any sheet), single-track, 99-track and multi-`FILE` sheets, sibling disc folders, data tracks, path traversal, missing or undecodable images and malformed sheets. Every image is generated silence; no copyrighted audio.
+The rows above are also a declared corpus: [testdata/corpus/manifest.yaml](../testdata/corpus/manifest.yaml) lists 98 synthetic, shareable cases (71 `expect: completed`, 27 `expect: rejected`) covering UTF-8/BOM/UTF-16/Shift-JIS/Windows-1252/Latin-1 sheets, CR/CRLF/mixed line endings, CJK, Hangul, emoji, forbidden and reserved names, `REM DATE`/`GENRE`/`DISCNUMBER`, pregap drop/keep on the shntool and sample-offset paths, inter-track gaps, `PREGAP`/`POSTGAP`/`INDEX 02`, 16/24-bit WAV at 44.1 to 192 kHz, mono and 5.1, FLAC and WavPack images, FLAC images with an embedded `CUESHEET` tag, block or both (plus sidecar-wins, single-track and data-track rejections, and a plain FLAC without any sheet), WavPack images with an APEv2 `Cuesheet`, box-set disc tags (`REM DISCNUMBER 2/3`, `CD2` and `Disc 3 of 3` folders), sidecar artwork/log copying (and a fake `cover.jpg` script that is skipped), single-track, 99-track and multi-`FILE` sheets, sibling disc folders, data tracks, path traversal, missing or undecodable images and malformed sheets. Every image is generated silence; no copyrighted audio.
 
 Each case declares `expect` and, for completed cases, the track count, album folder, file names and some tags. The runner ([internal/corpus/corpus_test.go](../internal/corpus/corpus_test.go)) feeds every case through `app.ScanDir` on a real SQLite store and `JobRunner.RunJob` with the production adapters (shntool, flac sample splitter, ffmpeg, metaflac, file-safety preflight):
 
 ```bash
-sudo apt-get install -y shntool flac ffmpeg wavpack
+sudo apt-get install -y shntool flac ffmpeg wavpack   # wavpack also provides wvtag
 CUEARR_CORPUS_REPORT=docs/corpus-report.md go test -tags corpus -count=1 -v ./internal/corpus
 ```
 
-The CI job `corpus` writes the pass-rate table to the job summary and fails on any false `completed` (a declared rejection that completed), on a pass rate under 95% for `expect: completed` cases, or when the committed [corpus report](corpus-report.md) is stale. `go test ./...` without the tag still validates the manifest (at least 50 cases, unique ids, one expectation each). Embedded-CUE cases set `embed: tag|block|both|none` (the sheet goes into the first FLAC with `metaflac`, no sidecar unless `keep_sidecar: true`), optionally `embed_cue` (a different embedded sheet) and `embed_tags` (Vorbis comments). APE has no case: there is no free encoder on the CI image; it uses the same ffmpeg decode path as WavPack.
+The CI job `corpus` writes the pass-rate table to the job summary and fails on any false `completed` (a declared rejection that completed), on a pass rate under 95% for `expect: completed` cases, or when the committed [corpus report](corpus-report.md) is stale. `go test ./...` without the tag still validates the manifest (at least 50 cases, unique ids, one expectation each). Embedded-CUE cases set `embed: tag|block|both|none` (the sheet goes into the first FLAC with `metaflac`, no sidecar unless `keep_sidecar: true`), optionally `embed_cue` (a different embedded sheet) and `embed_tags` (Vorbis comments); `embed: apev2` writes the sheet into a first `wv` image with `wvtag`. Sidecar cases set `copy_sidecars: true`, binary fixtures in `extra_base64`, and list files that must be published byte-identical (`sidecars`) or must not appear (`absent`). An empty value under `tags` asserts the tag is absent. APE has no case: there is no free encoder on the CI image; it uses the same ffmpeg decode path as WavPack.
 
 Every reproducible bug report adds a case. The first run found three: CR-only sheets were not parsed, Latin-1 accents such as `ção` were misread as Shift-JIS, and a 16-bit 44.1 kHz image with an HTOA pregap failed under the default drop mode because shntool wrote an extra pregap file. All three are fixed.
 

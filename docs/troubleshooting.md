@@ -15,7 +15,7 @@ The form asks for a password only. There is no username. The password is the one
 
 ## A FLAC with an embedded CUE sheet is not picked up
 
-Cuearr reads an embedded sheet only when the folder has **no** `.cue` file and exactly **one** lossless image, a `.flac`. Check with `metaflac --export-cuesheet-to=- album.flac` (block) or `metaflac --show-tag=CUESHEET album.flac` (tag). Fewer than two audio tracks means it is a normal single-track file and is skipped on purpose. A sidecar `.cue` always wins; delete it if it is wrong and the embedded one is right.
+Cuearr reads an embedded sheet only when the folder has **no** `.cue` file and exactly **one** lossless image, a `.flac` or a `.wv`. For WavPack, check the APEv2 tag with `wvtag -l album.wv` / `wvunpack -c album.wv` (the item must be called `Cuesheet`, any case). Check with `metaflac --export-cuesheet-to=- album.flac` (block) or `metaflac --show-tag=CUESHEET album.flac` (tag). Fewer than two audio tracks means it is a normal single-track file and is skipped on purpose. A sidecar `.cue` always wins; delete it if it is wrong and the embedded one is right.
 
 ## The job is failed
 

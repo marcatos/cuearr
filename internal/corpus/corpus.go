@@ -7,6 +7,7 @@ package corpus
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
@@ -56,11 +57,15 @@ type Folder struct {
 	Newline  string            `yaml:"newline"`
 	Audio    []Audio           `yaml:"audio"`
 	Extra    map[string]string `yaml:"extra_files"`
-	// Embed stores the sheet inside the first audio file, which must be a FLAC
-	// (#45): "tag" (CUESHEET Vorbis comment), "block" (CUESHEET metadata block
-	// via metaflac --import-cuesheet-from) or "both". "none" writes a plain
-	// FLAC without any CUE sheet. With Embed set, no sidecar .cue is written
-	// unless KeepSidecar is true.
+	// ExtraBase64 are extra files whose content is base64 (binary sidecars
+	// such as a real JPEG cover).
+	ExtraBase64 map[string]string `yaml:"extra_base64"`
+	// Embed stores the sheet inside the first audio file. For a FLAC (#45):
+	// "tag" (CUESHEET Vorbis comment), "block" (CUESHEET metadata block via
+	// metaflac --import-cuesheet-from) or "both"; "none" writes a plain FLAC
+	// without any CUE sheet. For a WavPack (B10-4): "apev2" (APEv2 Cuesheet
+	// item via wvtag). With Embed set, no sidecar .cue is written unless
+	// KeepSidecar is true.
 	Embed string `yaml:"embed"`
 	// EmbedCue is the embedded sheet text; empty uses Cue.
 	EmbedCue    string `yaml:"embed_cue"`
@@ -81,8 +86,15 @@ type Case struct {
 	AlbumDir string   `yaml:"album_dir"`
 	Files    []string `yaml:"files"`
 	// Tags maps an output file name to tag=value pairs read back with metaflac.
+	// An empty value asserts that the tag is absent.
 	Tags  map[string]map[string]string `yaml:"tags"`
 	Error string                       `yaml:"error"`
+	// CopySidecars runs the job with copy_sidecar_assets enabled.
+	CopySidecars bool `yaml:"copy_sidecars"`
+	// Sidecars must be published next to the tracks, byte-identical to the
+	// source; Absent must not appear in the output folder.
+	Sidecars []string `yaml:"sidecars"`
+	Absent   []string `yaml:"absent"`
 }
 
 func Load(path string) (Manifest, error) {
@@ -159,6 +171,9 @@ func (m Manifest) Validate() error {
 			if c.Tracks <= 0 {
 				errs = append(errs, fmt.Errorf("%s: expect completed needs tracks", c.ID))
 			}
+			if (len(c.Sidecars) > 0 || len(c.Absent) > 0) && !c.CopySidecars {
+				errs = append(errs, fmt.Errorf("%s: sidecars/absent need copy_sidecars", c.ID))
+			}
 			if len(c.Files) > 0 && len(c.Files) != c.Tracks {
 				errs = append(errs, fmt.Errorf("%s: %d files declared for %d tracks", c.ID, len(c.Files), c.Tracks))
 			}
@@ -185,8 +200,17 @@ func (m Manifest) Validate() error {
 				if f.Embed == "none" && (f.Cue != "" || f.EmbedCue != "" || f.KeepSidecar) {
 					errs = append(errs, fmt.Errorf("%s: embed none must not declare a sheet", c.ID))
 				}
+			case "apev2":
+				if len(f.Audio) == 0 || f.Audio[0].Format != "wv" {
+					errs = append(errs, fmt.Errorf("%s: embed apev2 needs a wv first audio file", c.ID))
+				}
 			default:
-				errs = append(errs, fmt.Errorf("%s: embed must be tag, block, both or none, got %q", c.ID, f.Embed))
+				errs = append(errs, fmt.Errorf("%s: embed must be tag, block, both, none or apev2, got %q", c.ID, f.Embed))
+			}
+			for name, body := range f.ExtraBase64 {
+				if _, err := base64.StdEncoding.DecodeString(body); err != nil {
+					errs = append(errs, fmt.Errorf("%s: extra_base64 %s: %w", c.ID, name, err))
+				}
 			}
 			for _, a := range f.Audio {
 				switch a.Format {
@@ -274,6 +298,15 @@ func WriteFolder(dir string, f Folder) error {
 			return err
 		}
 	}
+	for name, body := range f.ExtraBase64 {
+		data, err := base64.StdEncoding.DecodeString(body)
+		if err != nil {
+			return fmt.Errorf("extra_base64 %s: %w", name, err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), data, 0o644); err != nil {
+			return err
+		}
+	}
 	for _, a := range f.Audio {
 		if err := writeAudio(dir, a); err != nil {
 			return fmt.Errorf("audio %s: %w", a.Name, err)
@@ -291,7 +324,8 @@ func WriteFolder(dir string, f Folder) error {
 	return nil
 }
 
-// embedCue writes the sheet into the first audio file with metaflac. The
+// embedCue writes the sheet into the first audio file with metaflac (FLAC)
+// or wvtag (WavPack APEv2). The
 // temporary .cue lives outside dir so the album folder has no sidecar.
 func embedCue(dir string, f Folder) error {
 	text := f.EmbedCue
@@ -308,6 +342,12 @@ func embedCue(dir string, f Folder) error {
 		return err
 	}
 	target := filepath.Join(dir, f.Audio[0].Name)
+	if f.Embed == "apev2" {
+		if out, err := exec.Command("wvtag", "-q", "-w", "Cuesheet=@"+sheet, target).CombinedOutput(); err != nil {
+			return fmt.Errorf("wvtag: %v: %s", err, out)
+		}
+		return nil
+	}
 	var args []string
 	if f.Embed == "block" || f.Embed == "both" {
 		args = append(args, "--import-cuesheet-from="+sheet)

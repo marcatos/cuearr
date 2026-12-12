@@ -64,7 +64,7 @@ func listDir(path string) ([]domain.DirEntry, error) {
 // CUEARR_CORPUS_REPORT=<file.md> writes the Markdown report, and
 // CUEARR_CORPUS_JSON=<file.json> the JSON summary.
 func TestCorpus(t *testing.T) {
-	for _, tool := range []string{"shntool", "flac", "metaflac", "ffmpeg", "wavpack"} {
+	for _, tool := range []string{"shntool", "flac", "metaflac", "ffmpeg", "wavpack", "wvtag"} {
 		if _, err := exec.LookPath(tool); err != nil {
 			t.Fatalf("corpus needs %s in PATH: %v", tool, err)
 		}
@@ -114,9 +114,10 @@ func TestCorpus(t *testing.T) {
 }
 
 type pipeline struct {
-	store *sqlite.Store
-	out   string
-	pre   string
+	store    *sqlite.Store
+	out      string
+	pre      string
+	sidecars bool
 }
 
 func runCase(t *testing.T, c corpus.Case) corpus.Result {
@@ -128,7 +129,7 @@ func runCase(t *testing.T, c corpus.Case) corpus.Result {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	p := pipeline{store: store, out: filepath.Join(root, "out"), pre: c.Pregap}
+	p := pipeline{store: store, out: filepath.Join(root, "out"), pre: c.Pregap, sidecars: c.CopySidecars}
 	if err := os.MkdirAll(p.out, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +160,7 @@ func runCase(t *testing.T, c corpus.Case) corpus.Result {
 		res.Detail = "completed: " + job.OutDir
 		return res
 	}
-	if problem := checkOutput(c, job); problem != "" {
+	if problem := checkOutput(c, job, dir); problem != "" {
 		res.Detail = problem
 		return res
 	}
@@ -191,7 +192,7 @@ func (p pipeline) run(dir string) (domain.Job, string, error) {
 		Tagger:         audio,
 		Preflight:      &app.Preflight{Probe: fsadapter.NewFileSafetyProbe(), StabilityGap: time.Millisecond},
 		ReadFile:       os.ReadFile,
-		Settings:       func() domain.Settings { return domain.Settings{Pregap: p.pre} },
+		Settings:       func() domain.Settings { return domain.Settings{Pregap: p.pre, CopySidecarAssets: p.sidecars} },
 	}
 	finished, err := runner.RunJob(ctx, job, p.out, false)
 	if err != nil {
@@ -203,7 +204,7 @@ func (p pipeline) run(dir string) (domain.Job, string, error) {
 	return finished, "", nil
 }
 
-func checkOutput(c corpus.Case, job domain.Job) string {
+func checkOutput(c corpus.Case, job domain.Job, sourceDir string) string {
 	entries, err := os.ReadDir(job.OutDir)
 	if err != nil {
 		return err.Error()
@@ -239,9 +240,31 @@ func checkOutput(c corpus.Case, job domain.Job) string {
 			if err != nil {
 				return fmt.Sprintf("%s %s: %v", file, field, err)
 			}
-			if got := strings.TrimSpace(string(out)); got != field+"="+want {
+			got := strings.TrimSpace(string(out))
+			if want == "" {
+				if got != "" {
+					return fmt.Sprintf("%s tag %q must be absent", file, got)
+				}
+				continue
+			}
+			if got != field+"="+want {
 				return fmt.Sprintf("%s tag %q want %s=%s", file, got, field, want)
 			}
+		}
+	}
+	for _, name := range c.Sidecars {
+		got, err := os.ReadFile(filepath.Join(job.OutDir, name))
+		if err != nil {
+			return fmt.Sprintf("sidecar %s not published: %v", name, err)
+		}
+		src, err := os.ReadFile(filepath.Join(sourceDir, name))
+		if err != nil || !bytes.Equal(got, src) {
+			return fmt.Sprintf("sidecar %s differs from the source (err=%v)", name, err)
+		}
+	}
+	for _, name := range c.Absent {
+		if _, err := os.Lstat(filepath.Join(job.OutDir, name)); err == nil {
+			return fmt.Sprintf("%s must not be published", name)
 		}
 	}
 	return ""
