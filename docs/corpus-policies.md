@@ -1,6 +1,6 @@
 # Corpus policies
 
-These are the albums the current tree accepts or rejects. The published release is v0.12.0; behavior listed in the changelog under Unreleased is on `main` and not in that image yet. 16-bit 44.1 kHz stereo is split with shntool. Every other layout uses `flac` sample offsets. The native Go engine stays unimplemented ([#10](https://github.com/marcatos/cuearr/issues/10)).
+These are the albums the current tree accepts or rejects. The published release is v0.12.1; behavior listed in the changelog under Unreleased is on `main` and not in that image yet. 16-bit 44.1 kHz stereo is split with shntool. Every other layout uses `flac` sample offsets. The native Go engine stays unimplemented ([#10](https://github.com/marcatos/cuearr/issues/10)).
 
 ## Accepted
 

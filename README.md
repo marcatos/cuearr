@@ -18,7 +18,7 @@
 
 ## Status
 
-**v0.12.0** is the current release: [binaries + notes](https://github.com/marcatos/cuearr/releases/tag/v0.12.0), container [`ghcr.io/marcatos/cuearr:v0.12.0`](https://github.com/marcatos/cuearr/pkgs/container/cuearr) (`:latest` tracks the newest tag). Changes on `main` that are not in that image are under **Unreleased** in the [changelog](CHANGELOG.md). See [releasing](docs/releasing.md).
+**v0.12.1** is the current release: [binaries + notes](https://github.com/marcatos/cuearr/releases/tag/v0.12.1), container [`ghcr.io/marcatos/cuearr:v0.12.1`](https://github.com/marcatos/cuearr/pkgs/container/cuearr) (`:latest` tracks the newest tag). Changes on `main` that are not in that image are under **Unreleased** in the [changelog](CHANGELOG.md). See [releasing](docs/releasing.md).
 
 **Shipped:** **B1**–**B3** (verified splits, [file reliability](docs/file-reliability.md), [assisted beta](docs/beta.md)) · **B4** Lidarr import state/connector + WAV+CUE · **B6** [competitive comparison](docs/competitive-comparison.md) · **B5** [corpus policies](docs/corpus-policies.md) and [SQLite backup](docs/sqlite-backup.md)
 

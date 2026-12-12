@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-12
+
 ### Fixed
 - Release workflow: the Windows smoke job extracts the release zip with 7-Zip when `unzip` is missing (Git Bash on GitHub windows runners). The v0.12.0 tag failed this step, so its GitHub Release was not published; v0.12.1 carries the same code.
 
@@ -250,7 +252,8 @@ These are the behavior changes an existing install must notice.
 
 - README, onboarding, and the competitive comparison describe this release, including PCM WAV+CUE and the separate Lidarr import state.
 
-[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.12.1...HEAD
+[0.12.1]: https://github.com/marcatos/cuearr/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/marcatos/cuearr/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/marcatos/cuearr/compare/v0.10.4...v0.11.0
 [0.10.4]: https://github.com/marcatos/cuearr/compare/v0.10.3...v0.10.4
