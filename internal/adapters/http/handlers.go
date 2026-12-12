@@ -80,6 +80,7 @@ type settingsJSON struct {
 	NavidromeURL            string               `json:"navidrome_url"`
 	NavidromeUsername       string               `json:"navidrome_username"`
 	NavidromePasswordSet    bool                 `json:"navidrome_password_set"`
+	CopySidecarAssets       bool                 `json:"copy_sidecar_assets"`
 	LidarrURL               string               `json:"lidarr_url"`
 	LidarrAPIKey            string               `json:"lidarr_api_key"`
 	LidarrAPIKeySet         bool                 `json:"lidarr_api_key_set"`
@@ -119,6 +120,7 @@ type settingsPutJSON struct {
 	NavidromeURL            string               `json:"navidrome_url"`
 	NavidromeUsername       string               `json:"navidrome_username"`
 	NavidromePassword       string               `json:"navidrome_password"`
+	CopySidecarAssets       bool                 `json:"copy_sidecar_assets"`
 	LidarrURL               string               `json:"lidarr_url"`
 	LidarrAPIKey            string               `json:"lidarr_api_key"`
 	LidarrImportEnabled     bool                 `json:"lidarr_import_enabled"`
@@ -197,6 +199,7 @@ func settingsToJSON(s domain.Settings) settingsJSON {
 		NavidromeURL:            s.NavidromeURL,
 		NavidromeUsername:       s.NavidromeUsername,
 		NavidromePasswordSet:    s.NavidromePassword != "",
+		CopySidecarAssets:       s.CopySidecarAssets,
 		LidarrURL:               s.LidarrURL,
 		LidarrAPIKey:            "",
 		LidarrAPIKeySet:         s.LidarrAPIKey != "",
@@ -559,6 +562,7 @@ func (s *Server) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 		NavidromeRefreshEnabled:    body.NavidromeRefreshEnabled,
 		NavidromeURL:               strings.TrimSpace(body.NavidromeURL),
 		NavidromeUsername:          strings.TrimSpace(body.NavidromeUsername),
+		CopySidecarAssets:          body.CopySidecarAssets,
 		LidarrURL:                  body.LidarrURL,
 		LidarrImportEnabled:        body.LidarrImportEnabled,
 		LidarrPathMap:              append([]domain.PathMapRule(nil), body.LidarrPathMap...),

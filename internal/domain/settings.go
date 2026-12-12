@@ -90,7 +90,11 @@ type Settings struct {
 	NavidromeURL            string
 	NavidromeUsername       string
 	NavidromePassword       string
-	Auth                    AuthSettings
+	// CopySidecarAssets copies allowlisted artwork (cover/folder/front/album
+	// .jpg/.png) and rip logs (*.log, *.accurip) from the source folder into
+	// the published album folder. Off by default.
+	CopySidecarAssets bool
+	Auth              AuthSettings
 }
 
 func (s Settings) CommandTimeoutSeconds() int {

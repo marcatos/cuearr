@@ -122,6 +122,11 @@ func (r JobRunner) RunJob(ctx context.Context, job domain.Job, outDir string, in
 	}
 
 	stagedFiles := result.OutputFiles
+	extras := PublicationExtras{}
+	if r.copySidecars() {
+		extras.Sidecars = r.stageSidecars(job, staging, stagedFiles, log)
+		result.Log = joinLogs(result.Log, sidecarLog(extras.Sidecars))
+	}
 	result.OutputFiles = publishedPaths(finalOut, stagedFiles)
 	finished.Status = domain.JobPublishing
 	finished.Log = buildJobLog(result)
@@ -131,7 +136,7 @@ func (r JobRunner) RunJob(ctx context.Context, job domain.Job, outDir string, in
 		return r.failJob(ctx, finished, result, runErr, log)
 	}
 
-	published, err := PublishTracks(staging, finalOut, job.ID, stagedFiles, PublishReplaceDir)
+	published, err := PublishTracksWith(staging, finalOut, job.ID, stagedFiles, PublishReplaceDir, extras)
 	if err != nil {
 		runErr := cleanup(err)
 		return r.failJob(ctx, finished, result, runErr, log)
@@ -170,6 +175,26 @@ func (r JobRunner) RunJob(ctx context.Context, job domain.Job, outDir string, in
 		"split_duration_ms", splitMs,
 	)
 	return finished, nil
+}
+
+func (r JobRunner) copySidecars() bool {
+	return r.Settings != nil && r.Settings().CopySidecarAssets
+}
+
+// stageSidecars copies allowlisted artwork and rip logs from the album's
+// source folder into staging. Problems are logged and never fail the job.
+func (r JobRunner) stageSidecars(job domain.Job, staging string, tracks []string, log *slog.Logger) SidecarResult {
+	reserved := make([]string, 0, len(tracks))
+	for _, t := range tracks {
+		reserved = append(reserved, filepath.Base(t))
+	}
+	res, err := StageSidecars(filepath.Dir(job.ImagePath), staging, reserved)
+	if err != nil {
+		log.Warn("sidecar copy skipped", "job_id", job.ID, "error", err.Error())
+		return SidecarResult{Skipped: []SidecarSkip{{Name: filepath.Base(filepath.Dir(job.ImagePath)), Reason: "source folder unreadable"}}}
+	}
+	log.Info("sidecars staged", "job_id", job.ID, "copied", res.Copied, "skipped", len(res.Skipped))
+	return res
 }
 
 func (r JobRunner) inspectSource(ctx context.Context, path string) (ports.FLACInfo, error) {

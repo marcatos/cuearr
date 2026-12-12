@@ -20,6 +20,8 @@ const publicationFile = ".cuearr-publication.json"
 type publicationManifest struct {
 	JobID string   `json:"job_id"`
 	Files []string `json:"files"`
+	// Sidecars are copied artwork and rip logs; they are not tracks.
+	Sidecars []string `json:"sidecars,omitempty"`
 }
 
 // recoverPublications settles every job left in the publishing state. With

@@ -1,0 +1,190 @@
+package app
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+)
+
+// Sidecar size caps. A larger file is skipped, never truncated.
+const (
+	MaxSidecarArtworkBytes = 25 << 20
+	MaxSidecarLogBytes     = 5 << 20
+	// maxSidecarFiles bounds how many sidecars one album may carry.
+	maxSidecarFiles = 32
+	// sidecarStagingDir holds copied sidecars inside the job staging directory,
+	// apart from split work files.
+	sidecarStagingDir = ".cuearr-sidecars"
+)
+
+// sidecarArtwork is the case-insensitive allowlist of artwork file names.
+var sidecarArtwork = map[string]bool{
+	"cover.jpg": true, "cover.jpeg": true, "cover.png": true,
+	"folder.jpg": true, "folder.jpeg": true, "folder.png": true,
+	"front.jpg": true, "front.jpeg": true, "front.png": true,
+	"album.jpg": true, "album.png": true,
+}
+
+// SidecarSkip is one candidate file that was not copied, with the reason.
+type SidecarSkip struct {
+	Name   string
+	Reason string
+}
+
+// SidecarResult lists the sidecars staged for publication and those skipped.
+type SidecarResult struct {
+	// Dir is the staging directory that holds the copied files.
+	Dir     string
+	Copied  []string
+	Skipped []SidecarSkip
+}
+
+// sidecarLimit returns the size cap for an allowlisted name, or 0 when the
+// name is not a sidecar. Audio, .cue, scripts and every other name return 0.
+func sidecarLimit(name string) int64 {
+	lower := strings.ToLower(name)
+	if sidecarArtwork[lower] {
+		return MaxSidecarArtworkBytes
+	}
+	switch filepath.Ext(lower) {
+	case ".log", ".accurip":
+		return MaxSidecarLogBytes
+	}
+	return 0
+}
+
+// StageSidecars copies allowlisted artwork and rip logs from the immediate
+// source directory (never recursive) into staging/.cuearr-sidecars. Only
+// regular files are taken: symlinks, directories, devices, FIFOs, sockets and
+// hidden dot-files are skipped, as is any name in reserved (case-insensitive,
+// e.g. the split track names). A file that is oversized, unreadable or
+// changes type between the check and the open is skipped and reported; it
+// never fails the job. Copies are written 0644 so nothing published is
+// executable.
+func StageSidecars(sourceDir, staging string, reserved []string) (SidecarResult, error) {
+	res := SidecarResult{Dir: filepath.Join(staging, sidecarStagingDir)}
+	entries, err := os.ReadDir(sourceDir)
+	if err != nil {
+		return res, fmt.Errorf("read sidecar source %q: %w", sourceDir, err)
+	}
+	taken := map[string]bool{strings.ToLower(publicationFile): true}
+	for _, name := range reserved {
+		taken[strings.ToLower(filepath.Base(name))] = true
+	}
+	names := make([]string, 0, len(entries))
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		if strings.HasPrefix(name, ".") {
+			continue
+		}
+		limit := sidecarLimit(name)
+		if limit == 0 {
+			continue
+		}
+		if taken[strings.ToLower(name)] {
+			res.Skipped = append(res.Skipped, SidecarSkip{name, "name collides with a published file"})
+			continue
+		}
+		if len(res.Copied) >= maxSidecarFiles {
+			res.Skipped = append(res.Skipped, SidecarSkip{name, fmt.Sprintf("more than %d sidecar files", maxSidecarFiles)})
+			continue
+		}
+		src := filepath.Join(sourceDir, name)
+		info, err := os.Lstat(src)
+		if err != nil {
+			res.Skipped = append(res.Skipped, SidecarSkip{name, "stat failed"})
+			continue
+		}
+		if !info.Mode().IsRegular() {
+			res.Skipped = append(res.Skipped, SidecarSkip{name, "not a regular file"})
+			continue
+		}
+		if info.Size() > limit {
+			res.Skipped = append(res.Skipped, SidecarSkip{name, fmt.Sprintf("larger than %d MiB", limit>>20)})
+			continue
+		}
+		if len(res.Copied) == 0 {
+			if err := os.MkdirAll(res.Dir, 0o755); err != nil {
+				return res, fmt.Errorf("create sidecar staging: %w", err)
+			}
+		}
+		artwork := sidecarArtwork[strings.ToLower(name)]
+		if reason := copySidecar(src, filepath.Join(res.Dir, name), info, limit, artwork); reason != "" {
+			res.Skipped = append(res.Skipped, SidecarSkip{name, reason})
+			continue
+		}
+		taken[strings.ToLower(name)] = true
+		res.Copied = append(res.Copied, name)
+	}
+	return res, nil
+}
+
+// isImageMagic reports whether head starts with a JPEG or PNG signature.
+func isImageMagic(head []byte) bool {
+	return bytes.HasPrefix(head, []byte{0xFF, 0xD8, 0xFF}) ||
+		bytes.HasPrefix(head, []byte{0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A})
+}
+
+// copySidecar returns "" on success or a skip reason. The opened file must be
+// the same regular file that Lstat saw, so a swap to a symlink is refused.
+// Artwork must start with a JPEG or PNG signature.
+func copySidecar(src, dst string, seen os.FileInfo, limit int64, artwork bool) string {
+	in, err := os.Open(src)
+	if err != nil {
+		return "open failed"
+	}
+	defer in.Close()
+	opened, err := in.Stat()
+	if err != nil || !opened.Mode().IsRegular() || !os.SameFile(seen, opened) {
+		return "file changed while copying"
+	}
+	var head []byte
+	if artwork {
+		head = make([]byte, 8)
+		n, err := io.ReadFull(in, head)
+		if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
+			return "read failed"
+		}
+		head = head[:n]
+		if !isImageMagic(head) {
+			return "not a JPEG or PNG image"
+		}
+	}
+	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		return "create copy failed"
+	}
+	n, copyErr := io.Copy(out, io.MultiReader(bytes.NewReader(head), io.LimitReader(in, limit+1-int64(len(head)))))
+	closeErr := out.Close()
+	if err := errors.Join(copyErr, closeErr); err != nil || n > limit {
+		_ = os.Remove(dst)
+		if n > limit {
+			return fmt.Sprintf("larger than %d MiB", limit>>20)
+		}
+		return "copy failed"
+	}
+	return ""
+}
+
+// sidecarLog renders the job log lines for a sidecar result.
+func sidecarLog(res SidecarResult) string {
+	var b strings.Builder
+	if len(res.Copied) > 0 {
+		b.WriteString("sidecar files copied:\n")
+		for _, name := range res.Copied {
+			b.WriteString("- " + name + "\n")
+		}
+	}
+	for _, s := range res.Skipped {
+		b.WriteString(fmt.Sprintf("sidecar skipped: %s (%s)\n", s.Name, s.Reason))
+	}
+	return strings.TrimSpace(b.String())
+}

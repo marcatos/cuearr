@@ -69,6 +69,17 @@ func CleanupStaging(staging string) error {
 // that directory into place as a unit. PublishMergeInto is rejected because it
 // would expose a partial album.
 func PublishTracks(staging, finalOut, jobID string, files []string, mode PublishMode) (published []string, err error) {
+	return PublishTracksWith(staging, finalOut, jobID, files, mode, PublicationExtras{})
+}
+
+// PublicationExtras travel with the tracks into the same atomic rename.
+type PublicationExtras struct {
+	// Sidecars were staged by StageSidecars; Copied names move with the tracks.
+	Sidecars SidecarResult
+}
+
+// PublishTracksWith is PublishTracks plus sidecars and manifest metadata.
+func PublishTracksWith(staging, finalOut, jobID string, files []string, mode PublishMode, extras PublicationExtras) (published []string, err error) {
 	log := slog.Default()
 	start := time.Now()
 	log.Info("publish tracks start",
@@ -90,7 +101,7 @@ func PublishTracks(staging, finalOut, jobID string, files []string, mode Publish
 	case PublishMergeInto:
 		return nil, errors.New("merge publish is not atomic; use directory replacement")
 	default:
-		return publishReplaceDir(staging, finalOut, jobID, files)
+		return publishReplaceDir(staging, finalOut, jobID, files, extras)
 	}
 }
 
@@ -103,7 +114,7 @@ func (m PublishMode) String() string {
 	}
 }
 
-func publishReplaceDir(staging, finalOut, jobID string, files []string) ([]string, error) {
+func publishReplaceDir(staging, finalOut, jobID string, files []string, extras PublicationExtras) ([]string, error) {
 	parent := filepath.Dir(finalOut)
 	base := filepath.Base(finalOut)
 	if parent == "" || base == "" || base == "." || base == string(filepath.Separator) {
@@ -139,7 +150,12 @@ func publishReplaceDir(staging, finalOut, jobID string, files []string) ([]strin
 		_ = osRemoveAll(publishDir)
 		return nil, err
 	}
-	manifest := publicationManifest{JobID: jobID}
+	sidecars, err := moveSidecars(extras.Sidecars, publishDir)
+	if err != nil {
+		_ = osRemoveAll(publishDir)
+		return nil, err
+	}
+	manifest := publicationManifest{JobID: jobID, Sidecars: sidecars}
 	for _, file := range files {
 		manifest.Files = append(manifest.Files, filepath.Base(file))
 	}
@@ -192,6 +208,27 @@ func moveTracks(staging, destDir string, files []string) error {
 		}
 	}
 	return nil
+}
+
+// moveSidecars renames staged sidecars into the publish directory. A name that
+// already exists there (a track or the manifest) is never overwritten.
+func moveSidecars(res SidecarResult, destDir string) ([]string, error) {
+	var moved []string
+	for _, name := range res.Copied {
+		if filepath.Base(name) != name || name == publicationFile {
+			continue
+		}
+		dst := filepath.Join(destDir, name)
+		if _, err := os.Lstat(dst); err == nil {
+			slog.Default().Warn("sidecar skipped: name already published", "name", name)
+			continue
+		}
+		if err := renamePath(filepath.Join(res.Dir, name), dst); err != nil {
+			return nil, err
+		}
+		moved = append(moved, name)
+	}
+	return moved, nil
 }
 
 func publishedPaths(finalOut string, files []string) []string {
