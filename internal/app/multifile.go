@@ -72,6 +72,7 @@ func (r JobRunner) splitFileGroups(ctx context.Context, job domain.Job, staging 
 			result, err = r.cutImage(ctx, filepath.Join(dir, imageName), cuePath, group, outDir, dir)
 		}
 		combined.Log = joinLogs(combined.Log, result.Log)
+		combined.PCMVerified = append(combined.PCMVerified, result.PCMVerified...)
 		combined.Duration += result.Duration
 		if err != nil {
 			return combined, fmt.Errorf("split %s: %w", imageName, err)

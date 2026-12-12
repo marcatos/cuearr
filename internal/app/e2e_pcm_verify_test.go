@@ -3,6 +3,8 @@ package app_test
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
@@ -144,6 +146,13 @@ func TestE2E_PCMBitExactAcrossSourcesAndPregap(t *testing.T) {
 			}
 			if !strings.Contains(finished.Log, "pcm_verified=true") {
 				t.Fatalf("job log has no PCM proof: %q", finished.Log)
+			}
+			manifest := readPCMManifest(t, finished.OutDir)
+			if manifest.PCMSHA256 != hex.EncodeToString(want[:]) {
+				t.Fatalf("manifest pcm_sha256=%q, independent hash %x", manifest.PCMSHA256, want)
+			}
+			if len(manifest.PCMVerified) != 1 || manifest.PCMVerified[0].Source != tc.image || manifest.PCMVerified[0].PCMSHA256 != manifest.PCMSHA256 {
+				t.Fatalf("manifest pcm_verified=%+v", manifest.PCMVerified)
 			}
 			if counter.Load() != 0 {
 				t.Fatalf("mismatch counter=%d", counter.Load())
@@ -307,4 +316,61 @@ func (c corruptingSampleSplitter) SplitSamples(ctx context.Context, src string, 
 		c.t.Fatalf("%v %s", err, out)
 	}
 	return res, nil
+}
+
+type pcmManifest struct {
+	PCMSHA256   string `json:"pcm_sha256"`
+	PCMVerified []struct {
+		Source    string `json:"source"`
+		PCMSHA256 string `json:"pcm_sha256"`
+	} `json:"pcm_verified"`
+}
+
+func readPCMManifest(t *testing.T, dir string) pcmManifest {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(dir, ".cuearr-publication.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m pcmManifest
+	if err := json.Unmarshal(data, &m); err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+func TestE2E_PCMManifestRecordsEveryMultiFileSource(t *testing.T) {
+	requireE2EExecutable(t, "flac")
+	requireE2EExecutable(t, "metaflac")
+	requireE2EExecutable(t, "shntool")
+	album := t.TempDir()
+	for i, name := range []string{"disc1.wav", "disc2.wav"} {
+		if err := os.WriteFile(filepath.Join(album, name), noiseWAV(44100, 2, 16, 44100*6, uint32(40+i)), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cue := "PERFORMER \"Cuearr\"\nTITLE \"Two Sources\"\n" +
+		"FILE \"disc1.wav\" WAVE\n  TRACK 01 AUDIO\n    TITLE \"A\"\n    INDEX 01 00:00:00\n  TRACK 02 AUDIO\n    TITLE \"B\"\n    INDEX 01 00:03:00\n" +
+		"FILE \"disc2.wav\" WAVE\n  TRACK 03 AUDIO\n    TITLE \"C\"\n    INDEX 01 00:00:00\n  TRACK 04 AUDIO\n    TITLE \"D\"\n    INDEX 01 00:03:00\n"
+	if err := os.WriteFile(filepath.Join(album, "album.cue"), []byte(cue), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	finished, err := runPCMJob(t, pcmRunner(&fakeJobStore{}, nil, domain.PregapDrop, nil), filepath.Join(album, "album.cue"), filepath.Join(album, "disc1.wav"))
+	if err != nil || finished.Status != domain.JobCompleted {
+		t.Fatalf("status=%q err=%v log=%q", finished.Status, err, finished.Log)
+	}
+	manifest := readPCMManifest(t, finished.OutDir)
+	if manifest.PCMSHA256 != "" {
+		t.Fatalf("multi-source album must not set a single pcm_sha256: %q", manifest.PCMSHA256)
+	}
+	if len(manifest.PCMVerified) != 2 {
+		t.Fatalf("pcm_verified=%+v", manifest.PCMVerified)
+	}
+	for i, name := range []string{"disc1.wav", "disc2.wav"} {
+		want, _ := pcmSHA(t, []string{filepath.Join(album, name)}, 0)
+		got := manifest.PCMVerified[i]
+		if got.Source != name || got.PCMSHA256 != hex.EncodeToString(want[:]) {
+			t.Fatalf("pcm_verified[%d]=%+v want %s %x", i, got, name, want)
+		}
+	}
 }

@@ -62,6 +62,9 @@ func (r JobRunner) cutImage(
 		return result, err
 	}
 	result.Log = joinLogs(result.Log, pcmLogLine(pcmSourcePath(imagePath, source), digest))
+	if digest != "" {
+		result.PCMVerified = append(result.PCMVerified, ports.PCMDigest{Source: filepath.Base(pcmSourcePath(imagePath, source)), SHA256: digest})
+	}
 	sheet := group
 	if len(sheet.Tracks) == 0 {
 		loaded, loadErr := r.cueSheet(cuePath)
@@ -96,6 +99,9 @@ func (r JobRunner) finishEncoded(ctx context.Context, original, imagePath, cuePa
 		return result, err
 	}
 	result.Log = joinLogs(result.Log, pcmLogLine(pcmSourcePath(original, imagePath), digest))
+	if digest != "" {
+		result.PCMVerified = append(result.PCMVerified, ports.PCMDigest{Source: filepath.Base(pcmSourcePath(original, imagePath)), SHA256: digest})
+	}
 	renamed, err := RenameSplitTracks(result.OutputFiles, group)
 	if err != nil {
 		return result, err

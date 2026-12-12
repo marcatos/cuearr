@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"syscall"
 	"time"
+
+	"github.com/marcatos/cuearr/internal/ports"
 )
 
 // ErrCrossDeviceRename indicates os.Rename cannot atomically move across filesystems.
@@ -76,6 +78,8 @@ func PublishTracks(staging, finalOut, jobID string, files []string, mode Publish
 type PublicationExtras struct {
 	// Sidecars were staged by StageSidecars; Copied names move with the tracks.
 	Sidecars SidecarResult
+	// PCMVerified is recorded in the publication manifest.
+	PCMVerified []ports.PCMDigest
 }
 
 // PublishTracksWith is PublishTracks plus sidecars and manifest metadata.
@@ -158,6 +162,12 @@ func publishReplaceDir(staging, finalOut, jobID string, files []string, extras P
 	manifest := publicationManifest{JobID: jobID, Sidecars: sidecars}
 	for _, file := range files {
 		manifest.Files = append(manifest.Files, filepath.Base(file))
+	}
+	for _, d := range extras.PCMVerified {
+		manifest.PCMVerified = append(manifest.PCMVerified, publicationPCM{Source: d.Source, PCMSHA256: d.SHA256})
+	}
+	if len(manifest.PCMVerified) == 1 {
+		manifest.PCMSHA256 = manifest.PCMVerified[0].PCMSHA256
 	}
 	data, err := json.Marshal(manifest)
 	if err != nil {

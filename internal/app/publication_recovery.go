@@ -20,8 +20,18 @@ const publicationFile = ".cuearr-publication.json"
 type publicationManifest struct {
 	JobID string   `json:"job_id"`
 	Files []string `json:"files"`
+	// PCMSHA256 is the verified PCM digest when the album has one source image.
+	PCMSHA256 string `json:"pcm_sha256,omitempty"`
+	// PCMVerified lists every source image proof (one per FILE for multi-file sheets).
+	PCMVerified []publicationPCM `json:"pcm_verified,omitempty"`
 	// Sidecars are copied artwork and rip logs; they are not tracks.
 	Sidecars []string `json:"sidecars,omitempty"`
+}
+
+// publicationPCM is one source image's verified PCM digest.
+type publicationPCM struct {
+	Source    string `json:"source"`
+	PCMSHA256 string `json:"pcm_sha256"`
 }
 
 // recoverPublications settles every job left in the publishing state. With

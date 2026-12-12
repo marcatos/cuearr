@@ -23,6 +23,15 @@ type SplitResult struct {
 	OutputFiles []string
 	Log         string
 	Duration    time.Duration
+	// PCMVerified holds one bit-exact proof per source image, in order.
+	PCMVerified []PCMDigest
+}
+
+// PCMDigest is the SHA-256 of decoded PCM that the split tracks were proven
+// to match, and the base name of the source image it covers.
+type PCMDigest struct {
+	Source string
+	SHA256 string
 }
 
 type CommandRunner interface {

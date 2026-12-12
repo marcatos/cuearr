@@ -122,7 +122,7 @@ func (r JobRunner) RunJob(ctx context.Context, job domain.Job, outDir string, in
 	}
 
 	stagedFiles := result.OutputFiles
-	extras := PublicationExtras{}
+	extras := PublicationExtras{PCMVerified: result.PCMVerified}
 	if r.copySidecars() {
 		extras.Sidecars = r.stageSidecars(job, staging, stagedFiles, log)
 		result.Log = joinLogs(result.Log, sidecarLog(extras.Sidecars))

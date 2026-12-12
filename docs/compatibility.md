@@ -40,7 +40,7 @@ Stable routes:
 ## Output on disk
 
 - Album folder `Artist - Album (Year)` (or `Artist - Album` without a year) under `out_dir`; track files `NN - Title.flac`, and `D-NN - Title.flac` for multi-disc sets.
-- `.cuearr-publication.json` in a published folder stays readable by every `v1.*` (it drives crash recovery).
+- `.cuearr-publication.json` in a published folder stays readable by every `v1.*` (it drives crash recovery). Fields are only added, never renamed: `job_id`, `files`, and the optional `pcm_sha256`, `pcm_verified` and `sidecars`; readers must ignore unknown fields.
 - Originals are never modified or deleted.
 
 ## SQLite database
