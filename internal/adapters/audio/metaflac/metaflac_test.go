@@ -144,6 +144,11 @@ func TestApplyTags_BuildsRemoveAndSetArgs(t *testing.T) {
 		"--remove-tag=ALBUM",
 		"--remove-tag=TRACKNUMBER",
 		"--remove-tag=DATE",
+		"--remove-tag=TRACKTOTAL",
+		"--remove-tag=TOTALTRACKS",
+		"--remove-tag=DISCNUMBER",
+		"--remove-tag=DISCTOTAL",
+		"--remove-tag=TOTALDISCS",
 		"--set-tag=TITLE=Track One",
 		"--set-tag=ARTIST=Artist",
 		"--set-tag=ALBUMARTIST=Album Artist",
@@ -154,6 +159,29 @@ func TestApplyTags_BuildsRemoveAndSetArgs(t *testing.T) {
 	}
 	if !reflect.DeepEqual(runner.calls[0], want) {
 		t.Fatalf("args=%v want=%v", runner.calls[0], want)
+	}
+}
+
+func TestApplyTags_WritesDiscAndTrackTotals(t *testing.T) {
+	runner := &seqRunner{responses: []runResult{{exitCode: 0}}}
+	c := metaflac.New(runner, "metaflac")
+	tags := ports.TrackTags{Title: "T", TrackNumber: "3", TrackTotal: "9", DiscNumber: "2", DiscTotal: "3"}
+	if err := c.ApplyTags(context.Background(), "/out/2-03.flac", tags); err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Join(runner.calls[0], " ")
+	for _, want := range []string{"--set-tag=TRACKTOTAL=9", "--set-tag=DISCNUMBER=2", "--set-tag=DISCTOTAL=3", "--set-tag=TOTALDISCS=3"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	runner = &seqRunner{responses: []runResult{{exitCode: 0}}}
+	c = metaflac.New(runner, "metaflac")
+	if err := c.ApplyTags(context.Background(), "/out/01.flac", ports.TrackTags{Title: "T", TrackNumber: "1", TrackTotal: "2"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(runner.calls[0], " "); strings.Contains(got, "--set-tag=DISC") || strings.Contains(got, "--set-tag=TOTALDISCS") {
+		t.Fatalf("single disc wrote disc tags: %s", got)
 	}
 }
 

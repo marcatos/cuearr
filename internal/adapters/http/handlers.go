@@ -9,9 +9,11 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/marcatos/cuearr/internal/adapters/auth"
+	"github.com/marcatos/cuearr/internal/adapters/notify"
 	"github.com/marcatos/cuearr/internal/domain"
 )
 
@@ -63,18 +65,30 @@ type settingsJSON struct {
 	MetricsEnabled          bool                 `json:"metrics_enabled"`
 	TrustedProxies          []string             `json:"trusted_proxies"`
 	WebhookURL              string               `json:"webhook_url"`
+	WebhookSecretSet        bool                 `json:"webhook_secret_set"`
 	PlexRefreshEnabled      bool                 `json:"plex_refresh_enabled"`
 	PlexURL                 string               `json:"plex_url"`
 	PlexTokenSet            bool                 `json:"plex_token_set"`
 	PlexSection             string               `json:"plex_section"`
 	PlexPathFrom            string               `json:"plex_path_from"`
 	PlexPathTo              string               `json:"plex_path_to"`
+	JellyfinRefreshEnabled  bool                 `json:"jellyfin_refresh_enabled"`
+	JellyfinURL             string               `json:"jellyfin_url"`
+	JellyfinAPIKeySet       bool                 `json:"jellyfin_api_key_set"`
+	JellyfinPathFrom        string               `json:"jellyfin_path_from"`
+	JellyfinPathTo          string               `json:"jellyfin_path_to"`
+	NavidromeRefreshEnabled bool                 `json:"navidrome_refresh_enabled"`
+	NavidromeURL            string               `json:"navidrome_url"`
+	NavidromeUsername       string               `json:"navidrome_username"`
+	NavidromePasswordSet    bool                 `json:"navidrome_password_set"`
+	CopySidecarAssets       bool                 `json:"copy_sidecar_assets"`
 	LidarrURL               string               `json:"lidarr_url"`
 	LidarrAPIKey            string               `json:"lidarr_api_key"`
 	LidarrAPIKeySet         bool                 `json:"lidarr_api_key_set"`
 	LidarrImportEnabled     bool                 `json:"lidarr_import_enabled"`
 	LidarrPathMap           []domain.PathMapRule `json:"lidarr_path_map"`
 	LidarrPollIntervalSec   int                  `json:"lidarr_poll_interval_sec"`
+	LidarrQueuePollSec      int                  `json:"lidarr_queue_poll_interval_sec"`
 	LidarrCommandTimeoutSec int                  `json:"lidarr_command_timeout_sec"`
 	Pregap                  string               `json:"pregap,omitempty"`
 	Auth                    authSettingsJSON     `json:"auth"`
@@ -92,17 +106,29 @@ type settingsPutJSON struct {
 	MetricsEnabled          bool                 `json:"metrics_enabled"`
 	TrustedProxies          []string             `json:"trusted_proxies"`
 	WebhookURL              string               `json:"webhook_url"`
+	WebhookSecret           string               `json:"webhook_secret"`
 	PlexRefreshEnabled      bool                 `json:"plex_refresh_enabled"`
 	PlexURL                 string               `json:"plex_url"`
 	PlexToken               string               `json:"plex_token"`
 	PlexSection             string               `json:"plex_section"`
 	PlexPathFrom            string               `json:"plex_path_from"`
 	PlexPathTo              string               `json:"plex_path_to"`
+	JellyfinRefreshEnabled  bool                 `json:"jellyfin_refresh_enabled"`
+	JellyfinURL             string               `json:"jellyfin_url"`
+	JellyfinAPIKey          string               `json:"jellyfin_api_key"`
+	JellyfinPathFrom        string               `json:"jellyfin_path_from"`
+	JellyfinPathTo          string               `json:"jellyfin_path_to"`
+	NavidromeRefreshEnabled bool                 `json:"navidrome_refresh_enabled"`
+	NavidromeURL            string               `json:"navidrome_url"`
+	NavidromeUsername       string               `json:"navidrome_username"`
+	NavidromePassword       string               `json:"navidrome_password"`
+	CopySidecarAssets       bool                 `json:"copy_sidecar_assets"`
 	LidarrURL               string               `json:"lidarr_url"`
 	LidarrAPIKey            string               `json:"lidarr_api_key"`
 	LidarrImportEnabled     bool                 `json:"lidarr_import_enabled"`
 	LidarrPathMap           []domain.PathMapRule `json:"lidarr_path_map"`
 	LidarrPollIntervalSec   int                  `json:"lidarr_poll_interval_sec"`
+	LidarrQueuePollSec      int                  `json:"lidarr_queue_poll_interval_sec"`
 	LidarrCommandTimeoutSec int                  `json:"lidarr_command_timeout_sec"`
 	Pregap                  string               `json:"pregap,omitempty"`
 	Auth                    *authSettingsJSON    `json:"auth"`
@@ -160,18 +186,30 @@ func settingsToJSON(s domain.Settings) settingsJSON {
 		MetricsEnabled:          s.MetricsEnabled,
 		TrustedProxies:          proxyList(s.TrustedProxies),
 		WebhookURL:              s.WebhookURL,
+		WebhookSecretSet:        s.WebhookSecret != "",
 		PlexRefreshEnabled:      s.PlexRefreshEnabled,
 		PlexURL:                 s.PlexURL,
 		PlexTokenSet:            s.PlexToken != "",
 		PlexSection:             s.PlexSection,
 		PlexPathFrom:            s.PlexPathFrom,
 		PlexPathTo:              s.PlexPathTo,
+		JellyfinRefreshEnabled:  s.JellyfinRefreshEnabled,
+		JellyfinURL:             s.JellyfinURL,
+		JellyfinAPIKeySet:       s.JellyfinAPIKey != "",
+		JellyfinPathFrom:        s.JellyfinPathFrom,
+		JellyfinPathTo:          s.JellyfinPathTo,
+		NavidromeRefreshEnabled: s.NavidromeRefreshEnabled,
+		NavidromeURL:            s.NavidromeURL,
+		NavidromeUsername:       s.NavidromeUsername,
+		NavidromePasswordSet:    s.NavidromePassword != "",
+		CopySidecarAssets:       s.CopySidecarAssets,
 		LidarrURL:               s.LidarrURL,
 		LidarrAPIKey:            "",
 		LidarrAPIKeySet:         s.LidarrAPIKey != "",
 		LidarrImportEnabled:     s.LidarrImportEnabled,
 		LidarrPathMap:           append([]domain.PathMapRule(nil), s.LidarrPathMap...),
 		LidarrPollIntervalSec:   s.LidarrPollIntervalSec,
+		LidarrQueuePollSec:      s.LidarrQueuePollInterval(),
 		LidarrCommandTimeoutSec: s.CommandTimeoutSeconds(),
 		Pregap:                  s.PregapMode(),
 		Auth: authSettingsJSON{
@@ -492,28 +530,49 @@ func (s *Server) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	for _, server := range []struct{ name, url string }{
+		{"jellyfin_url", body.JellyfinURL},
+		{"navidrome_url", body.NavidromeURL},
+	} {
+		if strings.TrimSpace(server.url) == "" {
+			continue
+		}
+		if err := notify.ValidateServerURL(server.url); err != nil {
+			writeError(w, http.StatusBadRequest, server.name+": "+err.Error())
+			return
+		}
+	}
 	settings := domain.Settings{
-		WatchDirs:               body.WatchDirs,
-		OutDir:                  body.OutDir,
-		InPlace:                 body.InPlace,
-		Engine:                  body.Engine,
-		MaxRetries:              body.MaxRetries,
-		RetryBackoffSec:         body.RetryBackoffSec,
-		MinFreeMB:               body.MinFreeMB,
-		MetricsEnabled:          body.MetricsEnabled,
-		TrustedProxies:          proxies,
-		WebhookURL:              body.WebhookURL,
-		PlexRefreshEnabled:      body.PlexRefreshEnabled,
-		PlexURL:                 body.PlexURL,
-		PlexSection:             body.PlexSection,
-		PlexPathFrom:            body.PlexPathFrom,
-		PlexPathTo:              body.PlexPathTo,
-		LidarrURL:               body.LidarrURL,
-		LidarrImportEnabled:     body.LidarrImportEnabled,
-		LidarrPathMap:           append([]domain.PathMapRule(nil), body.LidarrPathMap...),
-		LidarrPollIntervalSec:   body.LidarrPollIntervalSec,
-		LidarrCommandTimeoutSec: body.LidarrCommandTimeoutSec,
-		Pregap:                  body.Pregap,
+		WatchDirs:                  body.WatchDirs,
+		OutDir:                     body.OutDir,
+		InPlace:                    body.InPlace,
+		Engine:                     body.Engine,
+		MaxRetries:                 body.MaxRetries,
+		RetryBackoffSec:            body.RetryBackoffSec,
+		MinFreeMB:                  body.MinFreeMB,
+		MetricsEnabled:             body.MetricsEnabled,
+		TrustedProxies:             proxies,
+		WebhookURL:                 body.WebhookURL,
+		PlexRefreshEnabled:         body.PlexRefreshEnabled,
+		PlexURL:                    body.PlexURL,
+		PlexSection:                body.PlexSection,
+		PlexPathFrom:               body.PlexPathFrom,
+		PlexPathTo:                 body.PlexPathTo,
+		JellyfinRefreshEnabled:     body.JellyfinRefreshEnabled,
+		JellyfinURL:                strings.TrimSpace(body.JellyfinURL),
+		JellyfinPathFrom:           body.JellyfinPathFrom,
+		JellyfinPathTo:             body.JellyfinPathTo,
+		NavidromeRefreshEnabled:    body.NavidromeRefreshEnabled,
+		NavidromeURL:               strings.TrimSpace(body.NavidromeURL),
+		NavidromeUsername:          strings.TrimSpace(body.NavidromeUsername),
+		CopySidecarAssets:          body.CopySidecarAssets,
+		LidarrURL:                  body.LidarrURL,
+		LidarrImportEnabled:        body.LidarrImportEnabled,
+		LidarrPathMap:              append([]domain.PathMapRule(nil), body.LidarrPathMap...),
+		LidarrPollIntervalSec:      body.LidarrPollIntervalSec,
+		LidarrQueuePollIntervalSec: body.LidarrQueuePollSec,
+		LidarrCommandTimeoutSec:    body.LidarrCommandTimeoutSec,
+		Pregap:                     body.Pregap,
 	}
 	settings.MaxRetries = settings.MaxAttempts()
 	existing, err := s.deps.Settings.Get(r.Context())
@@ -522,13 +581,35 @@ func (s *Server) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	settings.Auth = existing.Auth
+	if body.WatchDirs == nil {
+		// watch_dirs omitted (or null): keep what is running instead of
+		// silently turning the watcher off. With nothing stored yet that is the
+		// CUEARR_WATCH_DIRS / YAML list GET already reports. An explicit []
+		// still clears the list.
+		settings.WatchDirs = append([]string(nil), existing.WatchDirs...)
+		if len(settings.WatchDirs) == 0 {
+			settings.WatchDirs = append([]string(nil), s.deps.WatchDirs...)
+		}
+	}
 	settings.LidarrAPIKey = existing.LidarrAPIKey
 	if body.LidarrAPIKey != "" {
 		settings.LidarrAPIKey = body.LidarrAPIKey
 	}
+	settings.WebhookSecret = existing.WebhookSecret
+	if body.WebhookSecret != "" {
+		settings.WebhookSecret = body.WebhookSecret
+	}
 	settings.PlexToken = existing.PlexToken
 	if body.PlexToken != "" {
 		settings.PlexToken = body.PlexToken
+	}
+	settings.JellyfinAPIKey = existing.JellyfinAPIKey
+	if body.JellyfinAPIKey != "" {
+		settings.JellyfinAPIKey = body.JellyfinAPIKey
+	}
+	settings.NavidromePassword = existing.NavidromePassword
+	if body.NavidromePassword != "" {
+		settings.NavidromePassword = body.NavidromePassword
 	}
 	if body.Auth != nil {
 		settings.Auth, err = mergeAuthSettings(existing.Auth, *body.Auth)
@@ -618,11 +699,65 @@ func (s *Server) handleLidarrTest(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "Set the Lidarr URL and API key, save, then test again."})
 		return
 	}
-	if err := s.deps.TestLidarr(r.Context(), settings.LidarrURL, settings.LidarrAPIKey); err != nil {
+	version, err := s.deps.TestLidarr(r.Context(), settings.LidarrURL, settings.LidarrAPIKey)
+	if err != nil {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Lidarr accepted the API key."})
+	message := "Lidarr accepted the API key."
+	resp := map[string]any{"ok": true, "message": message}
+	if version != "" {
+		resp["message"] = "Lidarr accepted the API key (Lidarr " + version + ")."
+		resp["version"] = version
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func (s *Server) handleJellyfinTest(w http.ResponseWriter, r *http.Request) {
+	if s.deps.TestJellyfin == nil {
+		writeError(w, http.StatusNotImplemented, "Jellyfin test is not configured")
+		return
+	}
+	settings, err := s.deps.Settings.Get(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if settings.JellyfinURL == "" || settings.JellyfinAPIKey == "" {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "Set the Jellyfin URL and API key, save, then test again."})
+		return
+	}
+	info, err := s.deps.TestJellyfin(r.Context(), settings.JellyfinURL, settings.JellyfinAPIKey)
+	if err != nil {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	message := "Jellyfin accepted the API key."
+	if info != "" {
+		message = "Jellyfin accepted the API key (" + info + ")."
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": message})
+}
+
+func (s *Server) handleNavidromeTest(w http.ResponseWriter, r *http.Request) {
+	if s.deps.TestNavidrome == nil {
+		writeError(w, http.StatusNotImplemented, "Navidrome test is not configured")
+		return
+	}
+	settings, err := s.deps.Settings.Get(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if settings.NavidromeURL == "" || settings.NavidromeUsername == "" || settings.NavidromePassword == "" {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "Set the Navidrome URL, username and password, save, then test again."})
+		return
+	}
+	if err := s.deps.TestNavidrome(r.Context(), settings.NavidromeURL, settings.NavidromeUsername, settings.NavidromePassword); err != nil {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Navidrome accepted the credentials."})
 }
 
 func loginClientKey(r *http.Request, trusted []string) string {

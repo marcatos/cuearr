@@ -45,6 +45,44 @@ jobs:
           govulncheck -version
           "$(go env GOPATH)/bin/govulncheck" ./...
 
+  corpus:
+    # Declared corpus (#40): every case in testdata/corpus/manifest.yaml runs
+    # through detection, the SQLite queue and the real split pipeline. Fails on
+    # any false completed, a completed pass rate under 95%, or a stale
+    # docs/corpus-report.md.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Install audio tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shntool flac ffmpeg wavpack
+      - name: Run corpus
+        env:
+          CUEARR_CORPUS_REPORT: ${{ runner.temp }}/corpus-report.md
+          CUEARR_CORPUS_JSON: ${{ runner.temp }}/corpus-report.json
+        run: go test -tags corpus -count=1 -v -run TestCorpus ./internal/corpus
+      - name: Pass-rate report
+        if: always()
+        run: |
+          if [ -f "${{ runner.temp }}/corpus-report.md" ]; then
+            cat "${{ runner.temp }}/corpus-report.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: corpus-report
+          path: |
+            ${{ runner.temp }}/corpus-report.md
+            ${{ runner.temp }}/corpus-report.json
+          if-no-files-found: ignore
+      - name: docs/corpus-report.md is current
+        run: diff -u docs/corpus-report.md "${{ runner.temp }}/corpus-report.md"
+
   web:
     runs-on: ubuntu-latest
     steps:

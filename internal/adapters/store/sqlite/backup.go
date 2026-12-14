@@ -148,11 +148,54 @@ func copyFile(src, dst string) error {
 	return nil
 }
 
+// readOnlyDSN opens path read-only through an SQLite URI filename. The path
+// is made absolute first: a relative path or a Windows drive path such as
+// C:/Users/... would otherwise land in the URI authority ("file://C:/...")
+// and SQLite rejects any authority other than empty or "localhost". The
+// modernc driver reports that rejection as "out of memory", which is how the
+// backup tests failed on Windows.
 func readOnlyDSN(path string) string {
-	u := url.URL{Scheme: "file", Path: filepath.ToSlash(path), RawQuery: "mode=ro"}
+	if abs, err := filepath.Abs(path); err == nil {
+		path = abs
+	}
+	return fileURI(filepath.ToSlash(path), "mode=ro")
+}
+
+// fileURI builds "file:///<path>?<query>" from a slash-separated path with an
+// empty authority. Drive paths gain a leading slash (file:///C:/db) and UNC
+// paths keep theirs (file:////server/share/db), as SQLite expects; url.URL
+// percent-encodes '?', '#', '%' and spaces so they stay part of the path.
+func fileURI(slashPath, query string) string {
+	if !strings.HasPrefix(slashPath, "/") {
+		slashPath = "/" + slashPath
+	}
+	u := url.URL{Scheme: "file", Path: slashPath, RawQuery: query}
 	return u.String()
 }
 
 func sqlString(value string) string {
 	return "'" + strings.ReplaceAll(value, "'", "''") + "'"
+}
+
+// OpenReadOnly opens an existing database with SQLite mode=ro. It never
+// creates, migrates or writes the file, so it works while the server is
+// stopped or refuses to start.
+func OpenReadOnly(path string) (*sql.DB, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, fmt.Errorf("open database read-only: %w", err)
+	}
+	if info.IsDir() {
+		return nil, fmt.Errorf("open database read-only: %s is a directory", path)
+	}
+	db, err := sql.Open("sqlite", readOnlyDSN(path))
+	if err != nil {
+		return nil, fmt.Errorf("open database read-only: %w", err)
+	}
+	db.SetMaxOpenConns(1)
+	if err := db.Ping(); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("open database read-only: %w", err)
+	}
+	return db, nil
 }

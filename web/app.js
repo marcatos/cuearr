@@ -226,6 +226,29 @@
     return "Request Lidarr import";
   }
 
+  // wireConnectionTest binds a Settings "Test <name> connection" button to
+  // POST /api/v1/<kind>/test, which tests the saved (not the typed) values.
+  function wireConnectionTest(kind, name, okText, errText) {
+    const btn = document.getElementById("btn-" + kind + "-test");
+    btn.onclick = async function () {
+      const msg = document.getElementById(kind + "-test-msg");
+      btn.disabled = true;
+      msg.innerHTML = '<p class="muted">Contacting ' + esc(name) + "…</p>";
+      try {
+        const result = await api("/api/v1/" + kind + "/test", { method: "POST" });
+        if (result.ok) {
+          msg.innerHTML = '<p class="msg ok">' + esc(result.message || okText) + "</p>";
+        } else {
+          msg.innerHTML = '<p class="msg err" role="alert">' + esc(result.error || errText) + "</p>";
+        }
+      } catch (e) {
+        msg.innerHTML = '<p class="msg err" role="alert">' + esc(e.message) + "</p>";
+      } finally {
+        btn.disabled = false;
+      }
+    };
+  }
+
   async function loadJobs() {
     const data = await api("/api/v1/jobs?limit=500");
     return data.jobs || [];
@@ -566,10 +589,18 @@
       '<div class="checkbox-row"><input type="checkbox" name="metrics_enabled" id="metrics_enabled"' +
       (s.metrics_enabled ? " checked" : "") +
       ' /><label for="metrics_enabled">Expose Prometheus metrics at /api/v1/metrics (still requires a login or API key)</label></div>' +
+      '<div class="checkbox-row"><input type="checkbox" name="copy_sidecar_assets" id="copy_sidecar_assets"' +
+      (s.copy_sidecar_assets ? " checked" : "") +
+      ' /><label for="copy_sidecar_assets">Copy sidecar artwork and rip logs</label></div>' +
+      '<p class="muted">Off by default; copies cover/folder artwork and rip logs into published album folders. Only cover, folder, front and album .jpg/.png (up to 25 MiB) and *.log / *.accurip (up to 5 MiB) from the album folder itself; symlinks, hidden files and subfolders are never copied.</p>' +
       "<h2>Notifications</h2>" +
       '<div class="form-row"><label for="webhook_url">Webhook URL (empty disables it)</label><input type="url" id="webhook_url" name="webhook_url" value="' +
       esc(s.webhook_url || "") +
       '" /></div>' +
+      '<div class="form-row"><label for="webhook_secret">Webhook signing secret (' +
+      (s.webhook_secret_set ? "set; " : "") +
+      'leave blank to keep)</label><input type="password" id="webhook_secret" name="webhook_secret" autocomplete="new-password" />' +
+      '<p class="muted">When set, every webhook carries X-Cuearr-Timestamp, X-Cuearr-Delivery and X-Cuearr-Signature: sha256=HMAC-SHA256(secret, timestamp + "." + body).</p></div>' +
       '<div class="checkbox-row"><input type="checkbox" name="plex_refresh_enabled" id="plex_refresh_enabled"' +
       (s.plex_refresh_enabled ? " checked" : "") +
       ' /><label for="plex_refresh_enabled">Refresh a Plex library path after a successful import</label></div>' +
@@ -586,6 +617,37 @@
       '<div class="form-row"><label for="plex_path_to">Same path as Plex sees it</label><input type="text" id="plex_path_to" name="plex_path_to" value="' +
       esc(s.plex_path_to || "") +
       '" /></div>' +
+      '<div class="checkbox-row"><input type="checkbox" name="jellyfin_refresh_enabled" id="jellyfin_refresh_enabled"' +
+      (s.jellyfin_refresh_enabled ? " checked" : "") +
+      ' /><label for="jellyfin_refresh_enabled">Tell Jellyfin about the album folder after a successful import</label></div>' +
+      '<div class="form-row"><label for="jellyfin_url">Jellyfin URL</label><input type="url" id="jellyfin_url" name="jellyfin_url" value="' +
+      esc(s.jellyfin_url || "") +
+      '" /></div>' +
+      '<div class="form-row"><label for="jellyfin_api_key">Jellyfin API key (leave blank to keep)</label><input type="password" id="jellyfin_api_key" name="jellyfin_api_key" autocomplete="new-password" placeholder="' +
+      (s.jellyfin_api_key_set ? "••••••••" : "") +
+      '" /></div>' +
+      '<p><button type="button" class="secondary" id="btn-jellyfin-test">Test Jellyfin connection</button></p>' +
+      '<div id="jellyfin-test-msg"></div>' +
+      '<div class="form-row"><label for="jellyfin_path_from">Path Cuearr publishes</label><input type="text" id="jellyfin_path_from" name="jellyfin_path_from" value="' +
+      esc(s.jellyfin_path_from || "") +
+      '" /></div>' +
+      '<div class="form-row"><label for="jellyfin_path_to">Same path as Jellyfin sees it</label><input type="text" id="jellyfin_path_to" name="jellyfin_path_to" value="' +
+      esc(s.jellyfin_path_to || "") +
+      '" /></div>' +
+      '<div class="checkbox-row"><input type="checkbox" name="navidrome_refresh_enabled" id="navidrome_refresh_enabled"' +
+      (s.navidrome_refresh_enabled ? " checked" : "") +
+      ' /><label for="navidrome_refresh_enabled">Start a Navidrome library scan after a successful import</label></div>' +
+      '<div class="form-row"><label for="navidrome_url">Navidrome URL</label><input type="url" id="navidrome_url" name="navidrome_url" value="' +
+      esc(s.navidrome_url || "") +
+      '" /></div>' +
+      '<div class="form-row"><label for="navidrome_username">Navidrome username</label><input type="text" id="navidrome_username" name="navidrome_username" value="' +
+      esc(s.navidrome_username || "") +
+      '" /></div>' +
+      '<div class="form-row"><label for="navidrome_password">Navidrome password (leave blank to keep)</label><input type="password" id="navidrome_password" name="navidrome_password" autocomplete="new-password" placeholder="' +
+      (s.navidrome_password_set ? "••••••••" : "") +
+      '" /></div>' +
+      '<p><button type="button" class="secondary" id="btn-navidrome-test">Test Navidrome connection</button></p>' +
+      '<div id="navidrome-test-msg"></div>' +
       "<h2>Lidarr connector</h2>" +
       '<p class="muted">After a verified split, Cuearr can ask Lidarr to scan the album folder. Save the URL and API key before testing the connection.</p>' +
       '<div class="checkbox-row"><input type="checkbox" name="lidarr_import_enabled" id="lidarr_import_enabled"' +
@@ -600,6 +662,9 @@
       '<div class="form-row"><label for="lidarr_poll_interval_sec">Poll interval (seconds, 0 disables polling)</label><input type="number" min="0" id="lidarr_poll_interval_sec" name="lidarr_poll_interval_sec" value="' +
       esc(String(s.lidarr_poll_interval_sec != null ? s.lidarr_poll_interval_sec : 300)) +
       '" /></div>' +
+      '<div class="form-row"><label for="lidarr_queue_poll_interval_sec">Queue poller interval (seconds, 0 disables; minimum 30)</label><input type="number" min="0" id="lidarr_queue_poll_interval_sec" name="lidarr_queue_poll_interval_sec" value="' +
+      esc(String(s.lidarr_queue_poll_interval_sec != null ? s.lidarr_queue_poll_interval_sec : 0)) +
+      '" /><p class="muted">Without a webhook: reads the Lidarr queue for finished downloads stuck in import pending or blocked, and splits the CUE+image albums it finds there.</p></div>' +
       '<div class="form-row"><label for="lidarr_command_timeout_sec">Lidarr command timeout (seconds)</label><input type="number" min="30" id="lidarr_command_timeout_sec" name="lidarr_command_timeout_sec" value="' +
       esc(String(s.lidarr_command_timeout_sec || 600)) +
       '" /><p class="muted">How long to wait for one import scan. A long album can take more than two minutes. The same wait blocks a second scan of that job.</p></div>' +
@@ -650,24 +715,9 @@
       '<div id="settings-msg"></div>' +
       '<button type="submit">Save settings</button>' +
       "</form>";
-    document.getElementById("btn-lidarr-test").onclick = async function () {
-      const btn = document.getElementById("btn-lidarr-test");
-      const msg = document.getElementById("lidarr-test-msg");
-      btn.disabled = true;
-      msg.innerHTML = '<p class="muted">Contacting Lidarr…</p>';
-      try {
-        const result = await api("/api/v1/lidarr/test", { method: "POST" });
-        if (result.ok) {
-          msg.innerHTML = '<p class="msg ok">' + esc(result.message || "Lidarr accepted the API key.") + "</p>";
-        } else {
-          msg.innerHTML = '<p class="msg err" role="alert">' + esc(result.error || "Lidarr did not accept the connection.") + "</p>";
-        }
-      } catch (e) {
-        msg.innerHTML = '<p class="msg err" role="alert">' + esc(e.message) + "</p>";
-      } finally {
-        btn.disabled = false;
-      }
-    };
+    wireConnectionTest("lidarr", "Lidarr", "Lidarr accepted the API key.", "Lidarr did not accept the connection.");
+    wireConnectionTest("jellyfin", "Jellyfin", "Jellyfin accepted the API key.", "Jellyfin did not accept the connection.");
+    wireConnectionTest("navidrome", "Navidrome", "Navidrome accepted the credentials.", "Navidrome did not accept the connection.");
     document.getElementById("btn-diagnostics").onclick = async function () {
       const btn = document.getElementById("btn-diagnostics");
       btn.disabled = true;
@@ -711,9 +761,14 @@
       }
       let lidarrPathMap;
       let lidarrPollInterval;
+      let lidarrQueuePollInterval;
       try {
         lidarrPathMap = parsePathMap(f.lidarr_path_map.value);
         lidarrPollInterval = parsePollInterval(f.lidarr_poll_interval_sec.value);
+        lidarrQueuePollInterval =
+          f.lidarr_queue_poll_interval_sec && String(f.lidarr_queue_poll_interval_sec.value).trim() !== ""
+            ? parsePollInterval(f.lidarr_queue_poll_interval_sec.value)
+            : 0;
       } catch (e) {
         msg.innerHTML = '<p class="msg err" role="alert">' + esc(e.message) + "</p>";
         return;
@@ -727,6 +782,7 @@
         retry_backoff_sec: parseInt(f.retry_backoff_sec.value, 10) || 15,
         min_free_mb: parseInt(f.min_free_mb.value, 10) || 256,
         metrics_enabled: f.metrics_enabled.checked,
+        copy_sidecar_assets: !!(f.copy_sidecar_assets && f.copy_sidecar_assets.checked),
         trusted_proxies: f.trusted_proxies.value.split("\n").map(function (line) {
           return line.trim();
         }).filter(Boolean),
@@ -736,9 +792,17 @@
         plex_section: f.plex_section.value.trim(),
         plex_path_from: f.plex_path_from.value.trim(),
         plex_path_to: f.plex_path_to.value.trim(),
+        jellyfin_refresh_enabled: !!(f.jellyfin_refresh_enabled && f.jellyfin_refresh_enabled.checked),
+        jellyfin_url: f.jellyfin_url ? f.jellyfin_url.value.trim() : "",
+        jellyfin_path_from: f.jellyfin_path_from ? f.jellyfin_path_from.value.trim() : "",
+        jellyfin_path_to: f.jellyfin_path_to ? f.jellyfin_path_to.value.trim() : "",
+        navidrome_refresh_enabled: !!(f.navidrome_refresh_enabled && f.navidrome_refresh_enabled.checked),
+        navidrome_url: f.navidrome_url ? f.navidrome_url.value.trim() : "",
+        navidrome_username: f.navidrome_username ? f.navidrome_username.value.trim() : "",
         lidarr_url: f.lidarr_url.value.trim(),
         lidarr_import_enabled: f.lidarr_import_enabled.checked,
         lidarr_poll_interval_sec: lidarrPollInterval,
+        lidarr_queue_poll_interval_sec: lidarrQueuePollInterval,
         lidarr_command_timeout_sec: parseInt(f.lidarr_command_timeout_sec.value, 10) || 600,
         lidarr_path_map: lidarrPathMap,
         pregap: f.keep_pregap.checked ? "keep" : "drop",
@@ -765,6 +829,15 @@
       if (f.plex_token.value) {
         body.plex_token = f.plex_token.value;
       }
+      if (f.webhook_secret && f.webhook_secret.value) {
+        body.webhook_secret = f.webhook_secret.value;
+      }
+      if (f.jellyfin_api_key && f.jellyfin_api_key.value) {
+        body.jellyfin_api_key = f.jellyfin_api_key.value;
+      }
+      if (f.navidrome_password && f.navidrome_password.value) {
+        body.navidrome_password = f.navidrome_password.value;
+      }
       try {
         await api("/api/v1/settings", { method: "PUT", body: body });
         msg.innerHTML = '<p class="msg ok">Saved.</p>';
@@ -772,6 +845,12 @@
         f.api_key.value = "";
         f.oidc_client_secret.value = "";
         f.lidarr_api_key.value = "";
+        if (f.jellyfin_api_key) {
+          f.jellyfin_api_key.value = "";
+        }
+        if (f.navidrome_password) {
+          f.navidrome_password.value = "";
+        }
         if (f.lidarr_api_key.placeholder || body.lidarr_api_key) {
           f.lidarr_api_key.placeholder = "••••••••";
         }

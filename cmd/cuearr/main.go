@@ -21,6 +21,7 @@ import (
 	"github.com/marcatos/cuearr/internal/adapters/audio/ffmpeg"
 	"github.com/marcatos/cuearr/internal/adapters/audio/flacsplit"
 	"github.com/marcatos/cuearr/internal/adapters/audio/metaflac"
+	"github.com/marcatos/cuearr/internal/adapters/audio/pcm"
 	"github.com/marcatos/cuearr/internal/adapters/audio/wavduration"
 	"github.com/marcatos/cuearr/internal/adapters/auth"
 	"github.com/marcatos/cuearr/internal/adapters/config"
@@ -41,7 +42,7 @@ var version = "dev"
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: cuearr <version|serve|healthcheck|backup|restore> [flags]")
+		fmt.Fprintln(os.Stderr, "usage: cuearr <version|serve|healthcheck|backup|restore|check|support-bundle> [flags]")
 		os.Exit(2)
 	}
 	switch os.Args[1] {
@@ -58,6 +59,10 @@ func main() {
 			fmt.Fprintf(os.Stderr, "healthcheck: %v\n", err)
 			os.Exit(1)
 		}
+	case "check":
+		os.Exit(runCheck(os.Args[2:], os.Stdout, os.Stderr))
+	case "support-bundle":
+		os.Exit(runSupportBundle(os.Args[2:], os.Stdout, os.Stderr))
 	case "backup":
 		if err := runBackup(os.Args[2:], logging.New("info")); err != nil {
 			fmt.Fprintf(os.Stderr, "backup: %v\n", err)
@@ -174,12 +179,17 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, scanAll fun
 		wg.Wait()
 	}()
 
+	mediaCounts := &app.MediaRefreshCounter{}
+	webhookDeliveries := &app.WebhookDeliveries{}
+	pcmMismatches := &app.PCMMismatchCounter{}
 	audioMetadata := metaflac.New(&execRunner{}, "metaflac")
 	wavMetadata := wavduration.New(log)
 	preflight := &app.Preflight{Probe: fsadapter.NewFileSafetyProbe(), Log: log}
 	worker := &app.Worker{
 		Store:          store,
 		SampleSplitter: flacsplit.New(&execRunner{}, "flac"),
+		PCM:            pcm.New("flac"),
+		PCMMismatches:  pcmMismatches,
 		Encoder:        audioMetadata,
 		Transcoder:     ffmpeg.New(&execRunner{}, "ffmpeg"),
 		Inspector:      audioMetadata,
@@ -190,9 +200,13 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, scanAll fun
 		Runtime:        runtimeCfg,
 		Importer:       importService,
 		Events: &app.Events{
-			Webhook: notify.Webhook{Client: &http.Client{Timeout: 5 * time.Second}, Log: log},
-			Plex:    notify.Plex{Client: &http.Client{Timeout: 5 * time.Second}, Log: log},
-			Log:     log,
+			Webhook:    notify.Webhook{Client: &http.Client{Timeout: 5 * time.Second}, Log: log},
+			Plex:       notify.Plex{Client: &http.Client{Timeout: 5 * time.Second}, Log: log},
+			Jellyfin:   notify.Jellyfin{Client: &http.Client{Timeout: 10 * time.Second}, Log: log},
+			Navidrome:  notify.Navidrome{Client: &http.Client{Timeout: 10 * time.Second}, Log: log},
+			Deliveries: webhookDeliveries,
+			Counts:     mediaCounts,
+			Log:        log,
 		},
 		Log: log,
 	}
@@ -212,6 +226,21 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, scanAll fun
 		defer wg.Done()
 		settings, _ := runtimeCfg.Snapshot()
 		_, _ = importService.ResumeRequestedImports(ctx, settings)
+	}()
+
+	queuePoller := &app.QueuePoller{
+		Reader: lidarrClient,
+		Enqueue: func(c context.Context, dir string) (domain.Job, bool, error) {
+			settings, _ := runtimeCfg.Snapshot()
+			return app.ScanDir(c, dir, store, settings.Engine, os.ReadFile, listDirEntries)
+		},
+		Log: log,
+	}
+	queuePoller.SetConfigured(runtimeSettings.LidarrQueuePollInterval())
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		runQueuePoller(ctx, runtimeCfg, queuePoller, log)
 	}()
 
 	watchers := newWatcherController(ctx, func(dir string) { scanCtx(ctx, dir) }, log)
@@ -239,6 +268,11 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, scanAll fun
 			settings, _ := runtimeCfg.Snapshot()
 			return settings
 		},
+		QueuePollStatus:    queuePoller.Status,
+		MediaRefreshCounts: mediaCounts.Snapshot,
+		PCMMismatches:      pcmMismatches.Load,
+		WebhookDeliveries:  webhookDeliveries.Snapshot,
+		WebhookFailures:    webhookDeliveries.Failures,
 		ApplySettings: func(_ context.Context, next domain.Settings) error {
 			nextSplitter, err := newSplitter(next.Engine)
 			if err != nil {
@@ -251,6 +285,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, scanAll fun
 				}
 			}
 			runtimeCfg.Apply(next, nextSplitter)
+			queuePoller.SetConfigured(next.LidarrQueuePollInterval())
 			log.Info("runtime settings applied",
 				"engine", next.Engine,
 				"watch_dirs", len(next.WatchDirs),
@@ -276,13 +311,19 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, scanAll fun
 		CheckShntool: func(c context.Context) error {
 			return shntool.New(&execRunner{}, "shntool").Available(c)
 		},
-		TestLidarr: func(c context.Context, rawURL, apiKey string) error {
+		TestLidarr: func(c context.Context, rawURL, apiKey string) (string, error) {
 			client := lidarr.Client{
 				BaseURL:    rawURL,
 				APIKey:     apiKey,
 				HTTPClient: &http.Client{Timeout: 10 * time.Second},
 			}
-			return client.Ping(c)
+			return client.Version(c)
+		},
+		TestJellyfin: func(c context.Context, rawURL, apiKey string) (string, error) {
+			return notify.Jellyfin{Client: &http.Client{Timeout: 10 * time.Second}, Log: log}.Ping(c, rawURL, apiKey)
+		},
+		TestNavidrome: func(c context.Context, rawURL, username, password string) error {
+			return notify.Navidrome{Client: &http.Client{Timeout: 10 * time.Second}, Log: log}.Ping(c, rawURL, username, password)
 		},
 		CheckMetaflac: func(c context.Context) error {
 			if err := exec.CommandContext(c, "metaflac", "--version").Run(); err != nil {
@@ -508,6 +549,10 @@ func (c *runtimeLidarrClient) AwaitImport(ctx context.Context, commandID int, ti
 	return c.client().AwaitImport(ctx, commandID, timeout)
 }
 
+func (c *runtimeLidarrClient) Queue(ctx context.Context) ([]ports.LidarrQueueItem, error) {
+	return c.client().Queue(ctx)
+}
+
 func (c *runtimeLidarrClient) client() lidarr.Client {
 	settings := c.settings()
 	return lidarr.Client{
@@ -572,11 +617,55 @@ func waitForImportPoll(
 	runtimeCfg *app.RuntimeConfig,
 	intervalFor func(int) time.Duration,
 ) (domain.Settings, bool) {
+	return waitForInterval(ctx, runtimeCfg, func(s domain.Settings) int { return s.LidarrPollIntervalSec }, intervalFor)
+}
+
+// runQueuePoller reads Lidarr's queue on lidarr_queue_poll_interval_sec. It is
+// idle while the interval is 0 or Lidarr is not configured, and wakes on any
+// settings change.
+func runQueuePoller(
+	ctx context.Context,
+	runtimeCfg *app.RuntimeConfig,
+	poller *app.QueuePoller,
+	log *slog.Logger,
+) {
+	started := time.Now()
+	polls := 0
+	defer func() {
+		log.Info("Lidarr queue poller stopped",
+			"polls", polls,
+			"total_ms", time.Since(started).Milliseconds(),
+		)
+	}()
+	log.Info("Lidarr queue poller started")
+	for {
+		settings, ready := waitForInterval(ctx, runtimeCfg,
+			func(s domain.Settings) int { return s.LidarrQueuePollInterval() },
+			func(seconds int) time.Duration { return time.Duration(seconds) * time.Second },
+		)
+		if !ready {
+			return
+		}
+		if settings.LidarrURL == "" || settings.LidarrAPIKey == "" {
+			log.Debug("Lidarr queue poll skipped", "reason", "lidarr url or api key empty")
+			continue
+		}
+		polls++
+		_, _ = poller.PollOnce(ctx, settings)
+	}
+}
+
+func waitForInterval(
+	ctx context.Context,
+	runtimeCfg *app.RuntimeConfig,
+	secondsOf func(domain.Settings) int,
+	intervalFor func(int) time.Duration,
+) (domain.Settings, bool) {
 	for {
 		settings, _, changed := runtimeCfg.SnapshotWithChanges()
 		interval := time.Duration(0)
-		if settings.LidarrPollIntervalSec > 0 {
-			interval = intervalFor(settings.LidarrPollIntervalSec)
+		if seconds := secondsOf(settings); seconds > 0 {
+			interval = intervalFor(seconds)
 		}
 		if interval <= 0 {
 			select {

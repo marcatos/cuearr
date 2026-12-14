@@ -206,8 +206,8 @@ test("settings submission preserves zero polling and sends connector values", as
   assert.match(browser.element("view").innerHTML, /id="lidarr_poll_interval_sec" name="lidarr_poll_interval_sec" value="0"/);
   const form = {};
   for (const name of ["watch_dirs", "out_dir", "in_place", "max_retries", "retry_backoff_sec", "min_free_mb",
-    "metrics_enabled", "trusted_proxies", "webhook_url", "plex_refresh_enabled", "plex_url", "plex_token", "plex_section", "plex_path_from", "plex_path_to", "lidarr_url",
-    "lidarr_import_enabled", "lidarr_poll_interval_sec", "lidarr_command_timeout_sec", "lidarr_path_map", "keep_pregap", "oidc_domains",
+    "metrics_enabled", "copy_sidecar_assets", "trusted_proxies", "webhook_url", "webhook_secret", "plex_refresh_enabled", "plex_url", "plex_token", "plex_section", "plex_path_from", "plex_path_to", "jellyfin_refresh_enabled", "jellyfin_url", "jellyfin_api_key", "jellyfin_path_from", "jellyfin_path_to", "navidrome_refresh_enabled", "navidrome_url", "navidrome_username", "navidrome_password", "lidarr_url",
+    "lidarr_import_enabled", "lidarr_poll_interval_sec", "lidarr_queue_poll_interval_sec", "lidarr_command_timeout_sec", "lidarr_path_map", "keep_pregap", "oidc_domains",
     "browser_api_key", "oidc_enabled", "oidc_issuer", "oidc_client_id", "oidc_redirect_url",
     "password", "api_key", "oidc_client_secret", "lidarr_api_key"]) {
     form[name] = { value: "", checked: false };
@@ -218,12 +218,20 @@ test("settings submission preserves zero polling and sends connector values", as
   form.lidarr_url.value = "http://lidarr:8686";
   form.lidarr_import_enabled.checked = true;
   form.lidarr_poll_interval_sec.value = "0";
+  form.lidarr_queue_poll_interval_sec.value = "120";
   form.lidarr_path_map.value = "/out=>/imports";
+  form.jellyfin_refresh_enabled.checked = true;
+  form.jellyfin_url.value = " http://jellyfin:8096 ";
+  form.jellyfin_api_key.value = "jf-secret";
+  form.navidrome_refresh_enabled.checked = true;
+  form.navidrome_url.value = "http://navidrome:4533";
+  form.navidrome_username.value = "admin";
   const submit = browser.element("settings-form").onsubmit({ preventDefault() {}, target: form });
   assert.equal(browser.requests[1].url, "/api/v1/settings");
   assert.equal(browser.requests[1].options.method, "PUT");
   const body = JSON.parse(browser.requests[1].options.body);
   assert.equal(body.lidarr_poll_interval_sec, 0);
+  assert.equal(body.lidarr_queue_poll_interval_sec, 120);
   assert.equal(body.lidarr_import_enabled, true);
   assert.equal(body.pregap, "drop");
   assert.equal(body.lidarr_url, "http://lidarr:8686");
@@ -231,9 +239,72 @@ test("settings submission preserves zero polling and sends connector values", as
   assert.deepEqual(body.trusted_proxies, ["10.0.0.0/8"]);
   assert.deepEqual(body.lidarr_path_map, [{ from: "/out", to: "/imports" }]);
   assert.equal(Object.hasOwn(body, "lidarr_api_key"), false);
+  assert.equal(body.jellyfin_refresh_enabled, true);
+  assert.equal(body.jellyfin_url, "http://jellyfin:8096");
+  assert.equal(body.jellyfin_api_key, "jf-secret");
+  assert.equal(body.navidrome_refresh_enabled, true);
+  assert.equal(body.navidrome_username, "admin");
+  assert.equal(Object.hasOwn(body, "navidrome_password"), false);
+  assert.equal(Object.hasOwn(body, "webhook_secret"), false, "blank webhook secret keeps the stored one");
+  assert.equal(body.copy_sidecar_assets, false, "sidecar copy stays off unless ticked");
   browser.respond(1, {});
   await submit;
   assert.match(browser.element("settings-msg").innerHTML, /Saved/);
+});
+
+test("sidecar copy toggle is off by default, explained, and saved when ticked", async function () {
+  const browser = browserAt("#/settings");
+  browser.respond(0, { engine: "shntool" });
+  await settle();
+  const html = browser.element("view").innerHTML;
+  assert.match(html, /name="copy_sidecar_assets" id="copy_sidecar_assets" \/>/);
+  assert.match(html, /Off by default; copies cover\/folder artwork and rip logs into published album folders/);
+  const form = {};
+  for (const name of ["watch_dirs", "out_dir", "in_place", "max_retries", "retry_backoff_sec", "min_free_mb",
+    "metrics_enabled", "copy_sidecar_assets", "trusted_proxies", "webhook_url", "plex_refresh_enabled", "plex_url", "plex_token", "plex_section", "plex_path_from", "plex_path_to", "lidarr_url",
+    "lidarr_import_enabled", "lidarr_poll_interval_sec", "lidarr_queue_poll_interval_sec", "lidarr_command_timeout_sec", "lidarr_path_map", "keep_pregap", "oidc_domains",
+    "browser_api_key", "oidc_enabled", "oidc_issuer", "oidc_client_id", "oidc_redirect_url",
+    "password", "api_key", "oidc_client_secret", "lidarr_api_key"]) {
+    form[name] = { value: "", checked: false };
+  }
+  form.copy_sidecar_assets.checked = true;
+  const submit = browser.element("settings-form").onsubmit({ preventDefault() {}, target: form });
+  const body = JSON.parse(browser.requests[1].options.body);
+  assert.equal(body.copy_sidecar_assets, true);
+  browser.respond(1, {});
+  await submit;
+});
+
+test("webhook secret is a write-only password field sent only when typed", async function () {
+  const browser = browserAt("#/settings");
+  browser.respond(0, { engine: "shntool", webhook_url: "https://hooks.example/x", webhook_secret_set: true });
+  await settle();
+  const html = browser.element("view").innerHTML;
+  assert.match(html, /<input type="password" id="webhook_secret" name="webhook_secret" autocomplete="new-password" \/>/);
+  assert.match(html, /Webhook signing secret \(set; leave blank to keep\)/);
+  assert.match(html, /X-Cuearr-Signature: sha256=HMAC-SHA256/);
+  const form = {};
+  for (const name of ["watch_dirs", "out_dir", "in_place", "max_retries", "retry_backoff_sec", "min_free_mb",
+    "metrics_enabled", "copy_sidecar_assets", "trusted_proxies", "webhook_url", "webhook_secret", "plex_refresh_enabled", "plex_url", "plex_token", "plex_section", "plex_path_from", "plex_path_to", "lidarr_url",
+    "lidarr_import_enabled", "lidarr_poll_interval_sec", "lidarr_queue_poll_interval_sec", "lidarr_command_timeout_sec", "lidarr_path_map", "keep_pregap", "oidc_domains",
+    "browser_api_key", "oidc_enabled", "oidc_issuer", "oidc_client_id", "oidc_redirect_url",
+    "password", "api_key", "oidc_client_secret", "lidarr_api_key"]) {
+    form[name] = { value: "", checked: false };
+  }
+  form.webhook_url.value = "https://hooks.example/x";
+  form.webhook_secret.value = "whsec-typed";
+  const submit = browser.element("settings-form").onsubmit({ preventDefault() {}, target: form });
+  const body = JSON.parse(browser.requests[1].options.body);
+  assert.equal(body.webhook_secret, "whsec-typed");
+  browser.respond(1, {});
+  await submit;
+});
+
+test("sidecar copy toggle renders checked when enabled", async function () {
+  const browser = browserAt("#/settings");
+  browser.respond(0, { engine: "shntool", copy_sidecar_assets: true });
+  await settle();
+  assert.match(browser.element("view").innerHTML, /name="copy_sidecar_assets" id="copy_sidecar_assets" checked \/>/);
 });
 
 test("empty queue explains the next step", async function () {
@@ -284,4 +355,48 @@ test("publishing jobs remain visible in the active queue", async function () {
   await settle();
   assert.match(browser.element("view").innerHTML, /publishing-job/);
   assert.match(browser.element("view").innerHTML, /status-publishing/);
+});
+
+for (const [kind, name, okResult, failResult] of [
+  ["jellyfin", "Jellyfin", { ok: true, message: "Jellyfin accepted the API key (den 10.10.3)." }, { ok: false, error: "jellyfin returned HTTP 401" }],
+  ["navidrome", "Navidrome", { ok: true, message: "Navidrome accepted the credentials." }, { ok: false, error: "navidrome ping failed: subsonic error 40" }],
+  ["lidarr", "Lidarr", { ok: true, message: "Lidarr accepted the API key." }, { ok: false, error: "lidarr returned HTTP 401" }],
+]) {
+  test(name + " test button posts to its endpoint and renders success and failure", async function () {
+    const browser = browserAt("#/settings");
+    browser.respond(0, { engine: "shntool", jellyfin_api_key_set: true, navidrome_password_set: true });
+    await settle();
+    const html = browser.element("view").innerHTML;
+    assert.match(html, new RegExp('id="btn-' + kind + '-test">Test ' + name + " connection<"));
+    assert.match(html, new RegExp('id="' + kind + '-test-msg"'));
+    const btn = browser.element("btn-" + kind + "-test");
+    const msg = browser.element(kind + "-test-msg");
+    let click = btn.onclick();
+    assert.equal(btn.disabled, true);
+    assert.match(msg.innerHTML, new RegExp("Contacting " + name));
+    assert.equal(browser.requests[1].url, "/api/v1/" + kind + "/test");
+    assert.equal(browser.requests[1].options.method, "POST");
+    browser.respond(1, okResult);
+    await click;
+    assert.equal(btn.disabled, false);
+    assert.match(msg.innerHTML, /class="msg ok"/);
+    assert.ok(msg.innerHTML.includes(okResult.message));
+    click = btn.onclick();
+    browser.respond(2, failResult);
+    await click;
+    assert.match(msg.innerHTML, /class="msg err" role="alert"/);
+    assert.ok(msg.innerHTML.includes(failResult.error));
+  });
+}
+
+test("connection test escapes server-provided error text", async function () {
+  const browser = browserAt("#/settings");
+  browser.respond(0, { engine: "shntool" });
+  await settle();
+  const click = browser.element("btn-jellyfin-test").onclick();
+  browser.respond(1, { ok: false, error: "<img src=x onerror=alert(1)>" });
+  await click;
+  const html = browser.element("jellyfin-test-msg").innerHTML;
+  assert.doesNotMatch(html, /<img/);
+  assert.match(html, /&lt;img/);
 });

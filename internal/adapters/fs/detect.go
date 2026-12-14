@@ -53,13 +53,10 @@ func walkCueDirs(ctx context.Context, dir string, depth, maxDepth int, seen map[
 	if err != nil {
 		return err
 	}
-	for _, e := range entries {
-		if !e.IsDir() && IsCueSheet(e.Name()) {
-			if _, ok := seen[dir]; !ok {
-				seen[dir] = struct{}{}
-				*out = append(*out, dir)
-			}
-			break
+	if albumCandidate(entries) {
+		if _, ok := seen[dir]; !ok {
+			seen[dir] = struct{}{}
+			*out = append(*out, dir)
 		}
 	}
 	if depth >= maxDepth {
@@ -75,4 +72,26 @@ func walkCueDirs(ctx context.Context, dir string, depth, maxDepth int, seen map[
 		}
 	}
 	return nil
+}
+
+// albumCandidate is true for a folder with a .cue file, or with no .cue and
+// exactly one lossless image that is a FLAC or WavPack (it may carry an
+// embedded CUE).
+func albumCandidate(entries []os.DirEntry) bool {
+	images := 0
+	flac := false
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		if IsCueSheet(e.Name()) {
+			return true
+		}
+		if IsLosslessImage(e.Name()) {
+			images++
+			lower := strings.ToLower(e.Name())
+			flac = strings.HasSuffix(lower, ".flac") || strings.HasSuffix(lower, ".wv")
+		}
+	}
+	return images == 1 && flac
 }

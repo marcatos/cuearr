@@ -38,3 +38,4 @@ task-*-report.md
 *-review-package.md
 
 .worktrees/
+soak-reports/

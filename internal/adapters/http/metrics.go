@@ -25,7 +25,20 @@ func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
-	_, _ = w.Write([]byte(renderMetrics(jobs)))
+	out := renderMetrics(jobs)
+	if s.deps.QueuePollStatus != nil {
+		out += renderQueuePollMetrics(s.deps.QueuePollStatus())
+	}
+	if s.deps.MediaRefreshCounts != nil {
+		out += renderMediaRefreshMetrics(s.deps.MediaRefreshCounts())
+	}
+	if s.deps.PCMMismatches != nil {
+		out += renderPCMMismatchMetrics(s.deps.PCMMismatches())
+	}
+	if s.deps.WebhookDeliveries != nil {
+		out += renderWebhookDeliveryMetrics(s.deps.WebhookDeliveries())
+	}
+	_, _ = w.Write([]byte(out))
 }
 
 func renderMetrics(jobs []domain.Job) string {

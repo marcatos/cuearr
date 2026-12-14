@@ -7,6 +7,103 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Multi-disc folder grouping:** discs in sibling folders (`CD1/`, `CD2/`, `Disc 2`, `CD 2 of 3`, each with its own CUE) now publish into one `Artist - Album (Year)` folder instead of failing the second disc with `album folder already holds another disc of this album`. Each disc replaces only its own tracks (a re-rip of disc 1 leaves disc 2 alone); the tracks already there are hard-linked, or copied where links are unsupported, into the new folder before the usual atomic swap, and tracks Lidarr already imported are not brought back. `.cuearr-publication.json` records `discs` (disc, job, files, PCM proof) and `disc_total`; manifests written before this release are read from their `1-01` file names. The job log says which discs stayed. `cuearr check --out` previews the join (`Joins:` line, `joins_discs` in `--json`).
+- **Disc marker dropped from the album title:** a trailing marker for the sheet's own disc (`Album (CD2)`, `Album - Disc 2 of 3`, `Album [Disk 2]`) is removed from the `ALBUM` tag and the folder name, so every disc of a box set gets the same album. A marker that names another disc, is glued to a word or is the whole title is left alone.
+- **`cuearr support-bundle --album <job id>`:** adds `album.json` with that job's status, import state, every attempt, the output folder name and the last 200 job log lines, with paths cut to base names and URL credentials stripped like the rest of the bundle. An unknown id exits `1` without writing an archive.
+- **Mount checks in the support bundle:** every bundle now carries `mounts.json`: for the data directory, the output folder and each watch folder (`CUEARR_OUT_DIR` / `CUEARR_WATCH_DIRS` override the saved settings, as in `serve`) whether it exists, is a directory, is readable/writable by the current user (`access(2)`, nothing is created; `null` on Windows) and its free space, plus plain-text warnings (missing folder, output not writable, watch folder not readable, less than 1 GiB free).
+- **Sidecar preview in `cuearr check`:** the report lists the artwork and rip logs that would be published with `copy_sidecar_assets` on (`sidecars` / `sidecars_skipped` in `--json`, `Sidecars:` lines in text), using the same allowlist, size caps, signature and collision rules as the publish step (`app.PreviewSidecars`, read-only).
+- **Corpus:** two more `sidecar` cases (`.accurip` + upper-case `RIP.LOG` published while `.m3u` and `.txt` stay behind; hidden `.cover.jpg`/`.rip.log` skipped); three multi-disc grouping cases (`REM DISCNUMBER` siblings, `(CD1)`/`(CD2)` title markers, three `CD n of 3` folders) and `layout-sibling-disc-total-mismatch` replacing `layout-sibling-disc-collision`; 103 declared cases, gate pass.
+- **Lidarr connection test reports the version:** `POST /api/v1/lidarr/test` now answers "Lidarr accepted the API key (Lidarr x.y.z)." and adds a `version` field, like the Jellyfin test.
+
+### Changed
+- **`ErrDiscCollision` is narrower:** it now refuses a sibling disc only when the published discs and the incoming sheet disagree on the disc total (or a disc number is beyond it), and still fails before the split without touching the published discs.
+
+### Documentation
+- **7-day soak started (#39):** `scripts/soak.sh 168h` and the published `ghcr.io/marcatos/cuearr:v0.12.3` container run on a dedicated test container until 2026-12-19; the results go in `docs/soak-<date>.md`.
+- **Lidarr queue poller live proof (#43):** `docs/lidarr-queue-proof-2026-12-12.md` records a real Transmission download that Lidarr 3.1.6 left in `importPending` then `importFailed`; the poller enqueued it once, split it and Lidarr imported the 4 tracks, with no webhook configured. README notes that Lidarr keeps its own `importFailed` queue item afterwards.
+
+## [0.12.3] - 2026-12-12
+
+### Documentation
+- **Unraid Community Applications (#42):** README makes the CA catalog the primary Unraid install path and links the support thread; the manual template URL and Compose stay as alternatives. `docs/unraid-ca-install-2026-12-12.md` records a fresh install from the live CA feed on Unraid 7.4.1 Pro (healthy, synthetic album split, database kept across a restart).
+
+### Fixed
+- **Plex refresh after a Lidarr import:** Lidarr moves the tracks out of `/out/<album>`, so `GET /library/sections/<id>/refresh?path=<old folder>` made Plex scan an empty path. A Lidarr-imported job now requests a full section refresh (`GET /library/sections/<id>/refresh`, no `path` query), the same fix Jellyfin got in 0.12.2. The targeted `?path=` scan (with `plex_path_from/to`) is kept for jobs Lidarr did not import. The `plex refresh requested` log line now carries `mode=section` or `mode=path`.
+
+## [0.12.2] - 2026-12-12
+
+### Fixed
+- **Jellyfin 12.4+ authentication (#44):** Jellyfin 12.4 ships with `EnableLegacyAuthorization` off, so the `X-Emby-Token` header got HTTP 401 on the Test button and on every refresh. Cuearr now sends `Authorization: MediaBrowser Token="<key>"` (refresh and `POST /api/v1/jellyfin/test`). A key with quotes, commas, spaces or control characters is refused before any request; the key never reaches logs or errors.
+- **Jellyfin refresh after a Lidarr import (#44):** Lidarr moves the tracks out of `/out/<album>`, so the targeted `/Library/Media/Updated` for that folder made Jellyfin scan an empty path and index nothing. A Lidarr-imported job now triggers `POST /Library/Refresh`; the targeted update (with `jellyfin_path_from/to` and the `/Library/Refresh` fallback) is kept for jobs Lidarr did not import.
+- **`watch_dirs` lost on the first settings save:** `PUT /api/v1/settings` without `watch_dirs` stored an empty list and stopped the watcher, even with `CUEARR_WATCH_DIRS` set. An omitted or `null` `watch_dirs` now keeps the current list (or the `CUEARR_WATCH_DIRS` / YAML list on a fresh database); an explicit `[]` still clears it.
+
+## [0.12.1] - 2026-12-12
+
+### Fixed
+- Release workflow: the Windows smoke job extracts the release zip with 7-Zip when `unzip` is missing (Git Bash on GitHub windows runners). The v0.12.0 tag failed this step, so its GitHub Release was not published; v0.12.1 carries the same code.
+
+## [0.12.0] - 2026-12-12
+
+### Added (B10)
+- **Multi-disc tags (B10-1):** every track gets `TRACKTOTAL` (tracks on its disc; a kept HTOA pregap is not counted). Albums with a disc number also get `DISCNUMBER`, plus `DISCTOTAL` and `TOTALDISCS` when the number of discs is known. The disc number comes from `REM DISCNUMBER` (`2` or `2/3`), `REM TOTALDISCS`/`REM DISCTOTAL`, the FILE order of a multi-FILE sheet, or a `CD2` / `Disc 2` / `CD 2 of 3` marker in the album title, the CUE file name or its folder. The scanner, `cuearr check` (new `disc_total` and per-track `tags` in `--json`) and the tagger share one derivation.
+- **Signed webhooks (B10-2):** optional write-only `webhook_secret`. When it is set, each POST carries `X-Cuearr-Timestamp`, `X-Cuearr-Delivery` and `X-Cuearr-Signature: sha256=<HMAC-SHA256(secret, timestamp + "." + body)>`. `X-Cuearr-Delivery` is sent on every webhook and stays the same across retries. New metric `cuearr_webhook_deliveries_total{event,result}` (`ok`, `retried_ok`, `failed`). `/api/v1/diagnostics` gains a `webhook` block that lists the last 20 failed deliveries with the host only and an error class.
+- **WavPack embedded CUE sheets (B10-4):** a `.wv` image with an APEv2 `Cuesheet` item (key matched case-insensitively, as written by foobar2000 and `wavpack -w`) and no sidecar `.cue` is now split like an embedded-CUE FLAC (#45): only a folder with exactly one image, at least two audio tracks, sidecar `.cue` always wins, the sheet is written to `<staging>/embedded.cue` and the watch folder is never written. Pure Go, no new binary: the footer is read at EOF or before a trailing ID3v1 tag, version 2000 only, and the tag is capped at 16 MiB and checked against the file size, so a corrupt file cannot exhaust memory. Watcher, startup scan and `cuearr check <folder|album.wv>` (`"source": "embedded-apev2"`) all see it; audio is decoded through the existing ffmpeg path and covered by the bit-exact PCM proof.
+- **Release smoke matrix (B10-3):** `scripts/smoke_binary.sh` runs each release binary on a native runner (linux-amd64, linux-arm64, windows-amd64) before `release` publishes. It checks version, `--help`, `check` exit 0/1, `serve` + `healthcheck` and `support-bundle`. Pull requests that touch the release path build and smoke-test without publishing.
+
+- `docs/releasing.md` now covers the whole release: pre-release checks (gofmt, vet, govulncheck, `CUEARR_REQUIRE_SHNTOOL=1 go test`, corpus, web tests, Unraid template tests), the local `scripts/smoke_binary.sh` run, tagging, what each `release.yml` job does (smoke matrix, SLSA provenance, SPDX SBOM, multi-arch image) and post-release verification.
+- Declared corpus grows to 98 cases: box-set disc tags (`REM DISCNUMBER 2/3` in `CD2/`, a `CD2` folder marker, `Disc 3 of 3` folder) asserting `DISCNUMBER`/`DISCTOTAL`/`TRACKTOTAL`, a new `sidecar` category (real JPEG cover and rip log published byte-identical; a script renamed `cover.jpg` and an `install.sh` never published), and WavPack APEv2 embedded sheets. New manifest fields `extra_base64`, `copy_sidecars`, `sidecars`, `absent`, `embed: apev2`; an empty tag value asserts the tag is absent.
+
+### Changed (B10)
+- The rejection for a one-track embedded sheet now reads `a single-track image is not split` (was `… single-track FLAC …`), since it also covers WavPack.
+- A one-FILE-per-track sheet (each FILE has one track and the track numbers are distinct) is treated as one disc: its files are now named `01 - …`, `02 - …` instead of `1-01 - …`, `2-02 - …`.
+- Sibling `CD1/`, `CD2/` folders without `REM DISCNUMBER` now get disc numbers from the folder name. A second disc that targets the same album folder is now refused with `ErrDiscCollision`; before, it silently replaced the first disc. Grouping sibling discs into one folder is still planned.
+
+### Added
+- Opt-in sidecar artwork and rip logs (B9): `copy_sidecar_assets` (Settings API and web UI, off by default) copies `cover|folder|front` `.jpg/.jpeg/.png` and `album.jpg/.png` (25 MiB cap, JPEG/PNG signature checked) and `*.log` / `*.accurip` (5 MiB cap) from the album's own source folder into the published album, inside the same atomic rename as the tracks. Symlinks, directories, hidden files, devices, FIFOs, `.cue`, audio and any other name are skipped; copies are `0644` and never overwrite a track or the manifest; copied and skipped files are listed in the job log, copied ones in the manifest (`sidecars`). A skipped file never fails the job.
+- The publication manifest (`.cuearr-publication.json`) records the verified PCM digest: `pcm_sha256` for a single-image album and `pcm_verified` (`source`, `pcm_sha256`) for every source image, including multi-file sheets.
+- `SECURITY.md` and `CONTRIBUTING.md` explain how to attach a redacted `cuearr support-bundle` archive to a bug report.
+- Bit-exact split proof (B9): before publish, the decoded PCM of the split tracks, joined in order, must have the same SHA-256 as the source image from track 1 `INDEX 01` (dropped HTOA pregap skipped; `pregap=keep` starts at 00:00:00) to EOF. Works for CD and hi-res, WAV, FLAC, WavPack/APE (via their staged FLAC decode), multi-file sheets, single-track encodes and embedded-CUE FLACs; streamed with constant memory and no new binary (WAV read in Go, FLAC via `flac -d --force-raw-format`). A mismatch fails the job before publish with `split output PCM does not match source image`; `/api/v1/metrics` adds `cuearr_verify_pcm_mismatches_total`; passing jobs log `pcm_verified=true … sha256=…`.
+- `cuearr support-bundle [--db PATH] [--out FILE] [--recent N]` (B9): offline, read-only (`mode=ro`) `.tar.gz` for bug reports with `summary.json` (versions, OS/arch, schema, tool versions), `settings.redacted.json`, `env.redacted.json` and `jobs-summary.json` (counts plus the last N failed/rejected jobs and attempts). All credentials, hashes, URL user-info and query values are `[REDACTED]`, unknown `CUEARR_*` values too. Exit `0` created, `1` runtime error, `2` usage. A test seeds sentinel secrets in every credential field and asserts none appear in the archive and the database is untouched.
+- `cuearr check <folder|album.cue|album.flac>` (B9): read-only preflight of one album folder. Runs the scanner's detection (sidecar or embedded CUE), encoding detection, CUE parsing and corpus policies, reads the FLAC/WAV header, previews pregap handling, track file names and lengths, the output folder and (with `--out`) the multi-disc collision check. Human-readable or `--json`; exit `0` would split, `1` rejected, `2` usage. Writes nothing: no SQLite, staging, output or temp files.
+- v1.0 upgrade gate (#39): a SQL fixture per released schema (`testdata/schemas/`, v0.1.0 → schema v3) restored, migrated and recovered in CI with a per-column no-data-loss check, plus `cuearr restore` on each fixture. CI fails when a release has no fixture or the schema changes without one.
+- `docs/compatibility.md`: the v1.x contract for `/api/v1`, config and `CUEARR_*` env, output layout, SQLite upgrades, CLI exit codes, container mounts and `--user 99:100`, and the deprecation policy. `docs/releasing.md` now requires the upgrade matrix and a 7-day soak before a `v1.*` tag.
+- Soak harness (`internal/soak`, `scripts/soak.sh`, `docs/soak.md`): synthetic albums through scan → split → publish with crash/restart, hot backup + restore, and goroutine/heap/fd/DB-size sampling. A fast mode runs in `go test ./...`.
+- Unraid Community Applications readiness (#42): `go test ./deploy/unraid` validates `cuearr.xml` (CA fields, https URLs, PNG icon, `--user 99:100`, not privileged, known `CUEARR_*` variables, masked secrets) and `ca_profile.xml` on every push. `docs/unraid-ca-submission.md` has the checklist and submission text.
+- Lidarr queue poller (#43): optional `lidarr_queue_poll_interval_sec` (off by default, minimum 30 s) reads `/api/v1/queue`, maps `importPending`/`importBlocked`/`importFailed` items back through the path map and enqueues CUE+image folders through the normal fingerprinted scanner, so albums reach Cuearr without a webhook. Counters in `/api/v1/metrics` (`cuearr_lidarr_queue_*`) and diagnostics; a Lidarr outage is counted, never fatal.
+- Jellyfin and Navidrome refresh after import (#44): Jellyfin `POST /Library/Media/Updated` for the published folder (fallback `/Library/Refresh`, `X-Emby-Token`, optional path rewrite) and Navidrome Subsonic `startScan` with salted token auth. Best effort next to Plex: retries twice on network errors/5xx, never changes job or import status, secrets write-only and redacted, URLs validated on save, `cuearr_media_refresh_total{server,result}` in metrics. See `docs/media-servers.md`.
+- FLAC images with an embedded CUE sheet and no sidecar `.cue` (#45): pure-Go reader for the `CUESHEET` Vorbis comment (preferred, has titles) and the `CUESHEET` metadata block. Only a folder with no `.cue` and exactly one FLAC is considered, the sheet needs at least two audio tracks, a sidecar `.cue` always wins, and the extracted sheet is written to the job's staging folder. Watcher, startup scan, Lidarr webhook and queue poller all pick these albums up; the fingerprint covers the embedded sheet.
+
+- Settings **Test Jellyfin connection** and **Test Navidrome connection** buttons (`POST /api/v1/jellyfin/test` → authenticated `/System/Info`, `POST /api/v1/navidrome/test` → Subsonic `/rest/ping` with salted token auth), single attempt, credentials never echoed.
+- Declared corpus grows to 91 cases with an `embedded` category (#40, #45): `CUESHEET` tag, block, tag+block, sidecar-wins and accented CRLF sheets complete; a plain FLAC without a sheet, a one-track embedded sheet and an embedded data track are rejected at detection. Manifest fields `embed`, `embed_cue`, `keep_sidecar`, `embed_tags`.
+
+### Changed
+- The declared corpus now generates seeded pseudo-random audio instead of digital silence, so the bit-exact proof catches any sample offset in every case.
+- Diagnostics export scrubs every persisted credential through the shared `Settings.SecretValues` list (also used by the support bundle), including URL passwords and webhook query secrets.
+- Startup refuses a database written by a newer schema (`database schema is newer than this cuearr`) instead of running older code on it, and checks every `jobs` column after migrating.
+
+### Fixed
+- Lidarr command wait: when the timeout expired while a poll request was in flight, the job failed with a generic request error instead of `lidarr command N timed out`. Also removes the timing flake in `TestClientRequestImportTimesOutWhileCommandRuns` under parallel CPU load.
+- Unraid template: the watch override was `CUEARR_WATCH_DIR`, which cuearr does not read; it is now `CUEARR_WATCH_DIRS`. `docs/branding/cuearr-icon.png` was a JPEG with a .png name and is now a real 512×512 PNG.
+- `cuearr restore` and the backup tests failed on Windows with `out of memory`: the read-only check built `file://C:/...`, so SQLite took the drive letter as the URI authority and rejected it. The same bug hit relative `--from` paths on every OS. Backup paths are now made absolute and passed as `file:///...` with spaces, `#`, `?` and `%` escaped.
+
+## [0.11.0] - 2026-12-12
+
+First B7 (v1.0 readiness) release: [#41](https://github.com/marcatos/cuearr/issues/41) supported toolchain and verifiable images, [#40](https://github.com/marcatos/cuearr/issues/40) declared corpus.
+
+### Added
+- Declared corpus of 83 synthetic cases (`testdata/corpus/manifest.yaml`) run through the real pipeline by the CI job `corpus`, with a pass-rate report in the job summary and `docs/corpus-report.md`; the job fails on any false completed or a completed pass rate under 95% (#40).
+- `govulncheck` in CI, SBOM + SLSA provenance (`mode=max`) and GitHub artifact attestations on release images and binaries, Dependabot for Go modules, Actions and Docker bases (#41).
+
+### Changed
+- Go 1.27.5 from `go.mod` for CI, release and the image; `golang` and `debian:trixie-slim` bases pinned by digest (#41).
+- Upgraded go-oidc v3.22.0 and go-jose v4.1.9 (fixes GO-2026-6813, GO-2026-6812, GO-2026-6810, GO-2026-4945), x/crypto, x/oauth2, x/sys, x/text.
+
+### Fixed
+- CUE sheets with classic Mac CR-only line endings are parsed (#40).
+- Latin-1/Windows-1252 sheets with an accent pair such as "ção" are no longer decoded as Shift-JIS (#40).
+- A 16-bit 44.1 kHz image with audio before track 1 INDEX 01 no longer fails under the default pregap drop: shntool's extra pregap file is discarded (#40).
+
 ## [0.10.4] - 2026-12-11
 
 Closes batch B5 ([#28](https://github.com/marcatos/cuearr/issues/28)).
@@ -186,7 +283,12 @@ These are the behavior changes an existing install must notice.
 
 - README, onboarding, and the competitive comparison describe this release, including PCM WAV+CUE and the separate Lidarr import state.
 
-[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.10.4...HEAD
+[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.12.3...HEAD
+[0.12.3]: https://github.com/marcatos/cuearr/compare/v0.12.2...v0.12.3
+[0.12.2]: https://github.com/marcatos/cuearr/compare/v0.12.1...v0.12.2
+[0.12.1]: https://github.com/marcatos/cuearr/compare/v0.12.0...v0.12.1
+[0.12.0]: https://github.com/marcatos/cuearr/compare/v0.11.0...v0.12.0
+[0.11.0]: https://github.com/marcatos/cuearr/compare/v0.10.4...v0.11.0
 [0.10.4]: https://github.com/marcatos/cuearr/compare/v0.10.3...v0.10.4
 [0.10.3]: https://github.com/marcatos/cuearr/compare/v0.10.2...v0.10.3
 [0.10.2]: https://github.com/marcatos/cuearr/compare/v0.10.1...v0.10.2

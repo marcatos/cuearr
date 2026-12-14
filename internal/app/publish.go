@@ -7,8 +7,12 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"sort"
+	"sync"
 	"syscall"
 	"time"
+
+	"github.com/marcatos/cuearr/internal/ports"
 )
 
 // ErrCrossDeviceRename indicates os.Rename cannot atomically move across filesystems.
@@ -69,6 +73,25 @@ func CleanupStaging(staging string) error {
 // that directory into place as a unit. PublishMergeInto is rejected because it
 // would expose a partial album.
 func PublishTracks(staging, finalOut, jobID string, files []string, mode PublishMode) (published []string, err error) {
+	return PublishTracksWith(staging, finalOut, jobID, files, mode, PublicationExtras{})
+}
+
+// PublicationExtras travel with the tracks into the same atomic rename.
+type PublicationExtras struct {
+	// Sidecars were staged by StageSidecars; Copied names move with the tracks.
+	Sidecars SidecarResult
+	// PCMVerified is recorded in the publication manifest.
+	PCMVerified []ports.PCMDigest
+	// Discs are the disc numbers this publication brings (from the sheet).
+	// When set, discs already published in finalOut that are not in Discs
+	// are kept next to the new tracks instead of being replaced.
+	Discs []int
+	// DiscTotal is the sheet's disc total, recorded in the manifest.
+	DiscTotal int
+}
+
+// PublishTracksWith is PublishTracks plus sidecars and manifest metadata.
+func PublishTracksWith(staging, finalOut, jobID string, files []string, mode PublishMode, extras PublicationExtras) (published []string, err error) {
 	log := slog.Default()
 	start := time.Now()
 	log.Info("publish tracks start",
@@ -90,7 +113,7 @@ func PublishTracks(staging, finalOut, jobID string, files []string, mode Publish
 	case PublishMergeInto:
 		return nil, errors.New("merge publish is not atomic; use directory replacement")
 	default:
-		return publishReplaceDir(staging, finalOut, jobID, files)
+		return publishReplaceDir(staging, finalOut, jobID, files, extras)
 	}
 }
 
@@ -103,7 +126,7 @@ func (m PublishMode) String() string {
 	}
 }
 
-func publishReplaceDir(staging, finalOut, jobID string, files []string) ([]string, error) {
+func publishReplaceDir(staging, finalOut, jobID string, files []string, extras PublicationExtras) ([]string, error) {
 	parent := filepath.Dir(finalOut)
 	base := filepath.Base(finalOut)
 	if parent == "" || base == "" || base == "." || base == string(filepath.Separator) {
@@ -134,14 +157,68 @@ func publishReplaceDir(staging, finalOut, jobID string, files []string) ([]strin
 	if err := osMkdirAll(publishDir, 0o755); err != nil {
 		return nil, fmt.Errorf("create publish dir %q: %w", publishDir, err)
 	}
+	unlock := lockAlbumDir(finalOut)
+	defer unlock()
 
 	if err := moveTracks(staging, publishDir, files); err != nil {
 		_ = osRemoveAll(publishDir)
 		return nil, err
 	}
-	manifest := publicationManifest{JobID: jobID}
+	sidecars, err := moveSidecars(extras.Sidecars, publishDir)
+	if err != nil {
+		_ = osRemoveAll(publishDir)
+		return nil, err
+	}
+	manifest := publicationManifest{JobID: jobID, Sidecars: sidecars}
 	for _, file := range files {
 		manifest.Files = append(manifest.Files, filepath.Base(file))
+	}
+	var ownPCM []publicationPCM
+	for _, d := range extras.PCMVerified {
+		ownPCM = append(ownPCM, publicationPCM{Source: d.Source, PCMSHA256: d.SHA256})
+	}
+	manifest.PCMVerified = append(manifest.PCMVerified, ownPCM...)
+	if len(extras.Discs) > 0 {
+		incoming := map[int]bool{}
+		for _, d := range extras.Discs {
+			incoming[d] = true
+		}
+		joined, err := joinPublishedDiscs(finalOut, publishDir, incoming)
+		if err != nil {
+			_ = osRemoveAll(publishDir)
+			return nil, err
+		}
+		own := discFiles(files, extras.Discs)
+		for _, disc := range extras.Discs {
+			entry := publicationDisc{Disc: disc, JobID: jobID, Files: own[disc]}
+			if len(extras.Discs) == 1 {
+				entry.PCMVerified = ownPCM
+			}
+			manifest.Discs = append(manifest.Discs, entry)
+		}
+		for _, d := range joined.Discs {
+			manifest.Discs = append(manifest.Discs, d)
+			manifest.Files = append(manifest.Files, d.Files...)
+			manifest.PCMVerified = append(manifest.PCMVerified, d.PCMVerified...)
+		}
+		sort.Slice(manifest.Discs, func(i, j int) bool { return manifest.Discs[i].Disc < manifest.Discs[j].Disc })
+		sort.Strings(manifest.Files)
+		manifest.Sidecars = append(manifest.Sidecars, joined.Sidecars...)
+		manifest.DiscTotal = extras.DiscTotal
+		if manifest.DiscTotal == 0 && len(joined.Discs) > 0 {
+			manifest.DiscTotal = joined.DiscTotal
+		}
+		if len(joined.Discs) > 0 {
+			kept := make([]int, 0, len(joined.Discs))
+			for _, d := range joined.Discs {
+				kept = append(kept, d.Disc)
+			}
+			slog.Default().Info("publish joined discs", "final_out", finalOut, "job_id", jobID,
+				"discs", extras.Discs, "kept_discs", kept)
+		}
+	}
+	if len(manifest.PCMVerified) == 1 {
+		manifest.PCMSHA256 = manifest.PCMVerified[0].PCMSHA256
 	}
 	data, err := json.Marshal(manifest)
 	if err != nil {
@@ -183,6 +260,17 @@ func publishReplaceDir(staging, finalOut, jobID string, files []string) ([]strin
 	return publishedPaths(finalOut, files), nil
 }
 
+// albumDirLocks serialises publications into the same album folder so two
+// discs of one box set finishing together cannot drop each other's tracks.
+var albumDirLocks sync.Map
+
+func lockAlbumDir(finalOut string) func() {
+	v, _ := albumDirLocks.LoadOrStore(filepath.Clean(finalOut), &sync.Mutex{})
+	mu := v.(*sync.Mutex)
+	mu.Lock()
+	return mu.Unlock
+}
+
 func moveTracks(staging, destDir string, files []string) error {
 	for _, name := range files {
 		src := trackSourcePath(staging, name)
@@ -192,6 +280,27 @@ func moveTracks(staging, destDir string, files []string) error {
 		}
 	}
 	return nil
+}
+
+// moveSidecars renames staged sidecars into the publish directory. A name that
+// already exists there (a track or the manifest) is never overwritten.
+func moveSidecars(res SidecarResult, destDir string) ([]string, error) {
+	var moved []string
+	for _, name := range res.Copied {
+		if filepath.Base(name) != name || name == publicationFile {
+			continue
+		}
+		dst := filepath.Join(destDir, name)
+		if _, err := os.Lstat(dst); err == nil {
+			slog.Default().Warn("sidecar skipped: name already published", "name", name)
+			continue
+		}
+		if err := renamePath(filepath.Join(res.Dir, name), dst); err != nil {
+			return nil, err
+		}
+		moved = append(moved, name)
+	}
+	return moved, nil
 }
 
 func publishedPaths(finalOut string, files []string) []string {

@@ -43,6 +43,10 @@ type Settings struct {
 	LidarrImportEnabled   bool
 	LidarrPathMap         []PathMapRule
 	LidarrPollIntervalSec int
+	// LidarrQueuePollIntervalSec reads Lidarr's queue for finished downloads
+	// stuck in importPending/importBlocked and enqueues CUE+image albums found
+	// there. Zero disables it; positive values below 30 are raised to 30.
+	LidarrQueuePollIntervalSec int
 	// LidarrCommandTimeoutSec is how long to wait for one DownloadedAlbumsScan.
 	// Zero uses DefaultCommandTimeoutSec.
 	LidarrCommandTimeoutSec int
@@ -65,6 +69,9 @@ type Settings struct {
 	// WebhookURL receives JSON when a job completes, fails, or imports.
 	// Empty disables outbound webhooks.
 	WebhookURL string
+	// WebhookSecret, when set, signs every webhook POST with HMAC-SHA256
+	// (X-Cuearr-Timestamp, X-Cuearr-Signature). Write-only in the API.
+	WebhookSecret string
 	// PlexRefreshEnabled asks Plex to refresh one path after a successful import.
 	PlexRefreshEnabled bool
 	PlexURL            string
@@ -73,7 +80,24 @@ type Settings struct {
 	// PlexPathFrom/To rewrite the published directory into the path Plex sees.
 	PlexPathFrom string
 	PlexPathTo   string
-	Auth         AuthSettings
+	// JellyfinRefreshEnabled posts the published folder to Jellyfin after a
+	// successful import. JellyfinPathFrom/To rewrite it into Jellyfin's view.
+	JellyfinRefreshEnabled bool
+	JellyfinURL            string
+	JellyfinAPIKey         string
+	JellyfinPathFrom       string
+	JellyfinPathTo         string
+	// NavidromeRefreshEnabled starts a Navidrome (Subsonic) library scan after
+	// a successful import. Navidrome has no per-folder refresh.
+	NavidromeRefreshEnabled bool
+	NavidromeURL            string
+	NavidromeUsername       string
+	NavidromePassword       string
+	// CopySidecarAssets copies allowlisted artwork (cover/folder/front/album
+	// .jpg/.png) and rip logs (*.log, *.accurip) from the source folder into
+	// the published album folder. Off by default.
+	CopySidecarAssets bool
+	Auth              AuthSettings
 }
 
 func (s Settings) CommandTimeoutSeconds() int {
@@ -106,12 +130,21 @@ func (s Settings) MaxAttempts() int {
 }
 
 func (s Settings) PlexPath(published string) string {
-	from := strings.TrimRight(s.PlexPathFrom, `/\`)
+	return rewritePrefix(published, s.PlexPathFrom, s.PlexPathTo)
+}
+
+// JellyfinPath rewrites the published directory into the path Jellyfin sees.
+func (s Settings) JellyfinPath(published string) string {
+	return rewritePrefix(published, s.JellyfinPathFrom, s.JellyfinPathTo)
+}
+
+func rewritePrefix(published, fromPrefix, toPrefix string) string {
+	from := strings.TrimRight(fromPrefix, `/\`)
 	if from == "" || !strings.HasPrefix(published, from) {
 		return published
 	}
 	rest := published[len(from):]
-	return strings.TrimRight(s.PlexPathTo, `/\`) + rest
+	return strings.TrimRight(toPrefix, `/\`) + rest
 }
 
 func (s Settings) MinFreeBytes() uint64 {

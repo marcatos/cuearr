@@ -28,6 +28,8 @@ type Worker struct {
 	InPlace        bool
 	Log            *slog.Logger
 	Interval       time.Duration
+	PCM            ports.PCMReader
+	PCMMismatches  *PCMMismatchCounter
 }
 
 func (w *Worker) logger() *slog.Logger {
@@ -125,7 +127,7 @@ func (w *Worker) runOnce(ctx context.Context) (err error) {
 		Store: w.Store, Splitter: splitter, SampleSplitter: w.SampleSplitter, Encoder: w.Encoder, Transcoder: w.Transcoder, Inspector: w.Inspector,
 		WAVInspector: w.WAVInspector, Tagger: w.Tagger,
 		Preflight: w.Preflight, ReadFile: w.ReadFile, Log: log,
-		Importer: w.Importer,
+		Importer: w.Importer, PCM: w.PCM, PCMMismatches: w.PCMMismatches,
 	}
 	if w.Runtime != nil {
 		runner.Settings = func() domain.Settings {

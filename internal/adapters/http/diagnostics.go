@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/marcatos/cuearr/internal/domain"
+	"github.com/marcatos/cuearr/internal/ports"
 )
 
 const (
@@ -49,9 +50,31 @@ type diagnosticsJSON struct {
 	MaxRetries          int                            `json:"max_retries"`
 	LidarrImportEnabled bool                           `json:"lidarr_import_enabled"`
 	LidarrHost          string                         `json:"lidarr_host"`
+	LidarrQueuePoller   *ports.QueuePollStatus         `json:"lidarr_queue_poller,omitempty"`
+	MediaServers        diagnosticsMediaJSON           `json:"media_servers"`
+	Webhook             diagnosticsWebhookJSON         `json:"webhook"`
 	Auth                diagnosticsAuthJSON            `json:"auth"`
 	Tools               map[string]diagnosticsToolJSON `json:"tools"`
 	Jobs                []diagnosticsJobJSON           `json:"jobs"`
+}
+
+// diagnosticsWebhookJSON never carries the secret or the URL path/query.
+type diagnosticsWebhookJSON struct {
+	Enabled        bool                   `json:"enabled"`
+	Host           string                 `json:"host"`
+	Signed         bool                   `json:"signed"`
+	RecentFailures []ports.WebhookFailure `json:"recent_failures"`
+}
+
+type diagnosticsMediaServerJSON struct {
+	Enabled bool   `json:"enabled"`
+	Host    string `json:"host"`
+}
+
+type diagnosticsMediaJSON struct {
+	Plex      diagnosticsMediaServerJSON `json:"plex"`
+	Jellyfin  diagnosticsMediaServerJSON `json:"jellyfin"`
+	Navidrome diagnosticsMediaServerJSON `json:"navidrome"`
 }
 
 type diagnosticsProbe struct {
@@ -113,9 +136,28 @@ func (s *Server) handleDiagnostics(w http.ResponseWriter, r *http.Request) {
 		},
 		Tools: tools,
 		Jobs:  make([]diagnosticsJobJSON, 0, len(jobs)),
+		MediaServers: diagnosticsMediaJSON{
+			Plex:      diagnosticsMediaServerJSON{Enabled: settings.PlexRefreshEnabled, Host: redactedLidarrHost(settings.PlexURL)},
+			Jellyfin:  diagnosticsMediaServerJSON{Enabled: settings.JellyfinRefreshEnabled, Host: redactedLidarrHost(settings.JellyfinURL)},
+			Navidrome: diagnosticsMediaServerJSON{Enabled: settings.NavidromeRefreshEnabled, Host: redactedLidarrHost(settings.NavidromeURL)},
+		},
+	}
+	out.Webhook = diagnosticsWebhookJSON{
+		Enabled:        strings.TrimSpace(settings.WebhookURL) != "",
+		Host:           redactedLidarrHost(settings.WebhookURL),
+		Signed:         settings.WebhookSecret != "",
+		RecentFailures: []ports.WebhookFailure{},
+	}
+	if s.deps.WebhookFailures != nil {
+		out.Webhook.RecentFailures = append(out.Webhook.RecentFailures, s.deps.WebhookFailures()...)
+	}
+	if s.deps.QueuePollStatus != nil {
+		status := s.deps.QueuePollStatus()
+		status.LastError = redactKnownSecrets(status.LastError, settings.Auth, settings.LidarrAPIKey, settings.PlexToken, settings.JellyfinAPIKey, settings.NavidromePassword)
+		out.LidarrQueuePoller = &status
 	}
 	for _, job := range jobs {
-		out.Jobs = append(out.Jobs, diagnosticsJobToJSON(job, settings.Auth, settings.LidarrAPIKey))
+		out.Jobs = append(out.Jobs, diagnosticsJobToJSON(job, settings.Auth, settings.SecretValues()...))
 	}
 
 	writeJSON(w, http.StatusOK, out)
@@ -172,8 +214,8 @@ func (s *Server) probeDiagnosticsTools(ctx context.Context, auth domain.AuthSett
 	return tools
 }
 
-func diagnosticsJobToJSON(job domain.Job, auth domain.AuthSettings, lidarrAPIKey string) diagnosticsJobJSON {
-	logText := redactJobText(job.Log, job, auth, lidarrAPIKey)
+func diagnosticsJobToJSON(job domain.Job, auth domain.AuthSettings, secrets ...string) diagnosticsJobJSON {
+	logText := redactJobText(job.Log, job, auth, secrets...)
 	return diagnosticsJobJSON{
 		ID:           job.ID,
 		Status:       job.Status,
@@ -181,7 +223,7 @@ func diagnosticsJobToJSON(job domain.Job, auth domain.AuthSettings, lidarrAPIKey
 		CueFile:      filepath.Base(job.CuePath),
 		ImageFile:    filepath.Base(job.ImagePath),
 		Log:          truncateUTF8(logText, diagnosticsLogLimit),
-		Error:        redactJobText(job.Error, job, auth, lidarrAPIKey),
+		Error:        redactJobText(job.Error, job, auth, secrets...),
 		AttemptCount: job.AttemptCount,
 	}
 }
@@ -207,6 +249,8 @@ func redactJobText(text string, job domain.Job, auth domain.AuthSettings, extraS
 	return text
 }
 
+// redactKnownSecrets scrubs auth secrets plus extraSecrets. Callers pass
+// domain.Settings.SecretValues so this list and the support bundle's stay in step.
 func redactKnownSecrets(text string, auth domain.AuthSettings, extraSecrets ...string) string {
 	secrets := []string{auth.PasswordHash, auth.APIKey, auth.OIDCClientSecret}
 	secrets = append(secrets, extraSecrets...)
