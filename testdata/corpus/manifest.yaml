@@ -1776,14 +1776,156 @@ cases:
           TITLE "Second"
           INDEX 01 00:00:00
 
-  - id: "layout-sibling-disc-collision"
+  - id: "layout-sibling-disc-group"
     category: "layout"
-    note: "CD2/ would replace the published CD1/ disc"
+    note: "CD2/ joins the CD1/ disc already published: one album folder, disc 1 kept, disc 2 tagged DISCNUMBER=2"
+    dir: "Box/CD2"
+    prior:
+      - dir: "Box/CD1"
+        cue: |
+          REM DISCNUMBER 1
+          PERFORMER "Cuearr Test"
+          TITLE "Corpus Album"
+          FILE "album.flac" WAVE
+            TRACK 01 AUDIO
+              TITLE "Disc 1 One"
+              INDEX 01 00:00:00
+            TRACK 02 AUDIO
+              TITLE "Disc 1 Two"
+              INDEX 01 00:03:00
+    expect: "completed"
+    tracks: 4
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "1-01 - Disc 1 One.flac"
+      - "1-02 - Disc 1 Two.flac"
+      - "2-01 - Disc 2 One.flac"
+      - "2-02 - Disc 2 Two.flac"
+    tags:
+      "1-01 - Disc 1 One.flac":
+        DISCNUMBER: "1"
+        ALBUM: "Corpus Album"
+      "2-02 - Disc 2 Two.flac":
+        DISCNUMBER: "2"
+        TRACKTOTAL: "2"
+        ALBUM: "Corpus Album"
+    cue: |
+      REM DISCNUMBER 2
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Disc 2 One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Disc 2 Two"
+          INDEX 01 00:03:00
+
+  - id: "layout-sibling-disc-title-marker"
+    category: "layout"
+    note: "No REM DISCNUMBER: TITLE \"Corpus Album (CD1)\" / \"(CD2)\" set the disc, the marker leaves the ALBUM tag and both discs share one folder"
+    dir: "Box/Disc 2"
+    prior:
+      - dir: "Box/Disc 1"
+        cue: |
+          PERFORMER "Cuearr Test"
+          TITLE "Corpus Album (CD1)"
+          FILE "album.flac" WAVE
+            TRACK 01 AUDIO
+              TITLE "Disc 1 One"
+              INDEX 01 00:00:00
+            TRACK 02 AUDIO
+              TITLE "Disc 1 Two"
+              INDEX 01 00:03:00
+    expect: "completed"
+    tracks: 4
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "1-01 - Disc 1 One.flac"
+      - "1-02 - Disc 1 Two.flac"
+      - "2-01 - Disc 2 One.flac"
+      - "2-02 - Disc 2 Two.flac"
+    tags:
+      "2-01 - Disc 2 One.flac":
+        DISCNUMBER: "2"
+        DISCTOTAL: ""
+        ALBUM: "Corpus Album"
+      "1-02 - Disc 1 Two.flac":
+        ALBUM: "Corpus Album"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album (CD2)"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Disc 2 One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Disc 2 Two"
+          INDEX 01 00:03:00
+
+  - id: "layout-sibling-three-discs"
+    category: "layout"
+    note: "\"CD 1 of 3\" .. \"CD 3 of 3\" folders publish disc by disc into one album with DISCTOTAL=3"
+    dir: "Box/CD 3 of 3"
+    prior:
+      - dir: "Box/CD 1 of 3"
+        cue: |
+          PERFORMER "Cuearr Test"
+          TITLE "Corpus Album"
+          FILE "album.flac" WAVE
+            TRACK 01 AUDIO
+              TITLE "Disc 1 One"
+              INDEX 01 00:00:00
+            TRACK 02 AUDIO
+              TITLE "Disc 1 Two"
+              INDEX 01 00:03:00
+      - dir: "Box/CD 2 of 3"
+        cue: |
+          PERFORMER "Cuearr Test"
+          TITLE "Corpus Album"
+          FILE "album.flac" WAVE
+            TRACK 01 AUDIO
+              TITLE "Disc 2 One"
+              INDEX 01 00:00:00
+            TRACK 02 AUDIO
+              TITLE "Disc 2 Two"
+              INDEX 01 00:03:00
+    expect: "completed"
+    tracks: 6
+    album_dir: "Cuearr Test - Corpus Album"
+    files:
+      - "1-01 - Disc 1 One.flac"
+      - "1-02 - Disc 1 Two.flac"
+      - "2-01 - Disc 2 One.flac"
+      - "2-02 - Disc 2 Two.flac"
+      - "3-01 - Disc 3 One.flac"
+      - "3-02 - Disc 3 Two.flac"
+    tags:
+      "1-01 - Disc 1 One.flac":
+        DISCNUMBER: "1"
+        DISCTOTAL: "3"
+      "3-02 - Disc 3 Two.flac":
+        DISCNUMBER: "3"
+        DISCTOTAL: "3"
+    cue: |
+      PERFORMER "Cuearr Test"
+      TITLE "Corpus Album"
+      FILE "album.flac" WAVE
+        TRACK 01 AUDIO
+          TITLE "Disc 3 One"
+          INDEX 01 00:00:00
+        TRACK 02 AUDIO
+          TITLE "Disc 3 Two"
+          INDEX 01 00:03:00
+
+  - id: "layout-sibling-disc-total-mismatch"
+    category: "layout"
+    note: "Disc 2 of a 2-disc set would join disc 1 of a 3-disc set in the same folder: refused before the split, disc 1 left alone"
     dir: "CD2"
     prior:
       - dir: "CD1"
         cue: |
-          REM DISCNUMBER 1
+          REM DISCNUMBER 1/3
           PERFORMER "Cuearr Test"
           TITLE "Corpus Album"
           FILE "album.flac" WAVE
@@ -1796,7 +1938,7 @@ cases:
     expect: "rejected"
     error: "already holds another disc"
     cue: |
-      REM DISCNUMBER 2
+      REM DISCNUMBER 2/2
       PERFORMER "Cuearr Test"
       TITLE "Corpus Album"
       FILE "album.flac" WAVE

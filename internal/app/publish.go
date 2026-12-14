@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"sort"
+	"sync"
 	"syscall"
 	"time"
 
@@ -80,6 +82,12 @@ type PublicationExtras struct {
 	Sidecars SidecarResult
 	// PCMVerified is recorded in the publication manifest.
 	PCMVerified []ports.PCMDigest
+	// Discs are the disc numbers this publication brings (from the sheet).
+	// When set, discs already published in finalOut that are not in Discs
+	// are kept next to the new tracks instead of being replaced.
+	Discs []int
+	// DiscTotal is the sheet's disc total, recorded in the manifest.
+	DiscTotal int
 }
 
 // PublishTracksWith is PublishTracks plus sidecars and manifest metadata.
@@ -149,6 +157,8 @@ func publishReplaceDir(staging, finalOut, jobID string, files []string, extras P
 	if err := osMkdirAll(publishDir, 0o755); err != nil {
 		return nil, fmt.Errorf("create publish dir %q: %w", publishDir, err)
 	}
+	unlock := lockAlbumDir(finalOut)
+	defer unlock()
 
 	if err := moveTracks(staging, publishDir, files); err != nil {
 		_ = osRemoveAll(publishDir)
@@ -163,8 +173,49 @@ func publishReplaceDir(staging, finalOut, jobID string, files []string, extras P
 	for _, file := range files {
 		manifest.Files = append(manifest.Files, filepath.Base(file))
 	}
+	var ownPCM []publicationPCM
 	for _, d := range extras.PCMVerified {
-		manifest.PCMVerified = append(manifest.PCMVerified, publicationPCM{Source: d.Source, PCMSHA256: d.SHA256})
+		ownPCM = append(ownPCM, publicationPCM{Source: d.Source, PCMSHA256: d.SHA256})
+	}
+	manifest.PCMVerified = append(manifest.PCMVerified, ownPCM...)
+	if len(extras.Discs) > 0 {
+		incoming := map[int]bool{}
+		for _, d := range extras.Discs {
+			incoming[d] = true
+		}
+		joined, err := joinPublishedDiscs(finalOut, publishDir, incoming)
+		if err != nil {
+			_ = osRemoveAll(publishDir)
+			return nil, err
+		}
+		own := discFiles(files, extras.Discs)
+		for _, disc := range extras.Discs {
+			entry := publicationDisc{Disc: disc, JobID: jobID, Files: own[disc]}
+			if len(extras.Discs) == 1 {
+				entry.PCMVerified = ownPCM
+			}
+			manifest.Discs = append(manifest.Discs, entry)
+		}
+		for _, d := range joined.Discs {
+			manifest.Discs = append(manifest.Discs, d)
+			manifest.Files = append(manifest.Files, d.Files...)
+			manifest.PCMVerified = append(manifest.PCMVerified, d.PCMVerified...)
+		}
+		sort.Slice(manifest.Discs, func(i, j int) bool { return manifest.Discs[i].Disc < manifest.Discs[j].Disc })
+		sort.Strings(manifest.Files)
+		manifest.Sidecars = append(manifest.Sidecars, joined.Sidecars...)
+		manifest.DiscTotal = extras.DiscTotal
+		if manifest.DiscTotal == 0 && len(joined.Discs) > 0 {
+			manifest.DiscTotal = joined.DiscTotal
+		}
+		if len(joined.Discs) > 0 {
+			kept := make([]int, 0, len(joined.Discs))
+			for _, d := range joined.Discs {
+				kept = append(kept, d.Disc)
+			}
+			slog.Default().Info("publish joined discs", "final_out", finalOut, "job_id", jobID,
+				"discs", extras.Discs, "kept_discs", kept)
+		}
 	}
 	if len(manifest.PCMVerified) == 1 {
 		manifest.PCMSHA256 = manifest.PCMVerified[0].PCMSHA256
@@ -207,6 +258,17 @@ func publishReplaceDir(staging, finalOut, jobID string, files []string, extras P
 	}
 
 	return publishedPaths(finalOut, files), nil
+}
+
+// albumDirLocks serialises publications into the same album folder so two
+// discs of one box set finishing together cannot drop each other's tracks.
+var albumDirLocks sync.Map
+
+func lockAlbumDir(finalOut string) func() {
+	v, _ := albumDirLocks.LoadOrStore(filepath.Clean(finalOut), &sync.Mutex{})
+	mu := v.(*sync.Mutex)
+	mu.Lock()
+	return mu.Unlock
 }
 
 func moveTracks(staging, destDir string, files []string) error {
