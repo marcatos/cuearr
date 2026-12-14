@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"strings"
 	"time"
 
@@ -26,6 +27,20 @@ func (s ImportService) AfterSplitComplete(
 	ctx context.Context,
 	job domain.Job,
 	settings domain.Settings,
+) (domain.Job, error) {
+	return s.afterSplit(ctx, job, settings, false)
+}
+
+// afterSplit requests the Lidarr import of a completed job. With manual unset,
+// a disc of a grouped box set whose album folder still lacks other discs is
+// skipped instead: Lidarr rejects a partial album ("Has missing tracks"), and
+// the last disc to publish asks for the whole folder. A manual request always
+// goes to Lidarr.
+func (s ImportService) afterSplit(
+	ctx context.Context,
+	job domain.Job,
+	settings domain.Settings,
+	manual bool,
 ) (result domain.Job, resultErr error) {
 	start := time.Now()
 	log := s.logger()
@@ -50,6 +65,15 @@ func (s ImportService) AfterSplitComplete(
 		strings.TrimSpace(settings.LidarrURL) == "" ||
 		strings.TrimSpace(settings.LidarrAPIKey) == "" {
 		return s.skipIfPending(ctx, job, "Lidarr import disabled or not configured")
+	}
+
+	group := readDiscGroup(job.OutDir)
+	if !manual {
+		if missing := group.missing(); len(missing) > 0 {
+			return s.skipIfPending(ctx, job, fmt.Sprintf(
+				"waiting for disc %s of %d: Lidarr rejects a partial album, so the import is requested when the last disc is published",
+				joinInts(missing), group.total))
+		}
 	}
 
 	now := s.now()
@@ -80,7 +104,88 @@ func (s ImportService) AfterSplitComplete(
 		return result, requestErr
 	}
 	log.Info("Lidarr import request completed", "job_id", job.ID, "output_dir", job.OutDir)
+	s.markSiblingDiscsImported(ctx, result, group, now)
 	return result, nil
+}
+
+// discGroup is what a grouped album folder's manifest says about its discs,
+// read before Lidarr moves the folder away.
+type discGroup struct {
+	total int
+	jobs  map[int]string // disc -> job that published it
+}
+
+func readDiscGroup(outDir string) discGroup {
+	if strings.TrimSpace(outDir) == "" {
+		return discGroup{}
+	}
+	manifest, ok := readPublication(outDir)
+	if !ok || manifest.DiscTotal < 2 {
+		return discGroup{}
+	}
+	group := discGroup{total: manifest.DiscTotal, jobs: map[int]string{}}
+	for _, disc := range manifestDiscs(manifest) {
+		if disc.Disc >= 1 && len(disc.Files) > 0 {
+			group.jobs[disc.Disc] = disc.JobID
+		}
+	}
+	return group
+}
+
+// missing lists the discs of a grouped box set that the album folder does not
+// hold yet. It is empty for anything that is not a known multi-disc group.
+func (g discGroup) missing() []int {
+	if g.total < 2 || len(g.jobs) == 0 {
+		return nil
+	}
+	var out []int
+	for disc := 1; disc <= g.total; disc++ {
+		if _, ok := g.jobs[disc]; !ok {
+			out = append(out, disc)
+		}
+	}
+	return out
+}
+
+// markSiblingDiscsImported records that Lidarr imported the other discs of the
+// box set together with this job's folder, so their jobs do not keep showing a
+// skipped or failed import for tracks Lidarr already has.
+func (s ImportService) markSiblingDiscsImported(ctx context.Context, imported domain.Job, group discGroup, now time.Time) {
+	if len(group.jobs) < 2 || len(group.missing()) > 0 {
+		return
+	}
+	for disc, id := range group.jobs {
+		if id == "" || id == imported.ID {
+			continue
+		}
+		sibling, err := s.Store.Get(ctx, id)
+		if err != nil {
+			s.logger().Warn("sibling disc job lookup failed", "job_id", id, "disc", disc, "error", err.Error())
+			continue
+		}
+		if sibling.Status != domain.JobCompleted || sibling.OutDir != imported.OutDir {
+			continue
+		}
+		if sibling.ImportStatus != domain.ImportNone && sibling.ImportStatus != "" &&
+			sibling.ImportStatus != domain.ImportSkipped && sibling.ImportStatus != domain.ImportFailed {
+			continue
+		}
+		done := domain.CompleteImportOK(sibling, now)
+		if err := s.Store.Update(ctx, done); err != nil {
+			s.logger().Warn("sibling disc import state not saved", "job_id", id, "disc", disc, "error", err.Error())
+			continue
+		}
+		s.logger().Info("sibling disc imported with album folder",
+			"job_id", id, "disc", disc, "imported_by", imported.ID, "output_dir", imported.OutDir)
+	}
+}
+
+func joinInts(values []int) string {
+	parts := make([]string, len(values))
+	for i, v := range values {
+		parts[i] = strconv.Itoa(v)
+	}
+	return strings.Join(parts, ", ")
 }
 
 // RequestImportForJob is the manual/API path for completed jobs.
@@ -89,20 +194,30 @@ func (s ImportService) RequestImportForJob(
 	jobID string,
 	settings domain.Settings,
 ) (domain.Job, error) {
+	return s.requestImportForJob(ctx, jobID, settings, true)
+}
+
+func (s ImportService) requestImportForJob(
+	ctx context.Context,
+	jobID string,
+	settings domain.Settings,
+	manual bool,
+) (domain.Job, error) {
 	start := time.Now()
-	s.logger().Info("manual import request start", "job_id", jobID)
+	s.logger().Info("import request start", "job_id", jobID, "manual", manual)
 	job, err := s.Store.Get(ctx, jobID)
 	if err != nil {
-		s.logger().Error("manual import request lookup failed",
+		s.logger().Error("import request lookup failed",
 			"job_id", jobID,
 			"total_ms", time.Since(start).Milliseconds(),
 			"error", err.Error(),
 		)
 		return domain.Job{}, err
 	}
-	result, err := s.AfterSplitComplete(ctx, job, settings)
-	s.logger().Info("manual import request finished",
+	result, err := s.afterSplit(ctx, job, settings, manual)
+	s.logger().Info("import request finished",
 		"job_id", jobID,
+		"manual", manual,
 		"import_status", result.ImportStatus,
 		"total_ms", time.Since(start).Milliseconds(),
 		"ok", err == nil,
@@ -149,7 +264,7 @@ func (s ImportService) PollPendingImports(
 				continue
 			}
 			n++
-			if _, err := s.RequestImportForJob(ctx, job.ID, settings); err != nil && !errors.Is(err, domain.ErrConflict) {
+			if _, err := s.requestImportForJob(ctx, job.ID, settings, false); err != nil && !errors.Is(err, domain.ErrConflict) {
 				requestErrors = append(requestErrors, fmt.Errorf("job %s: %w", job.ID, err))
 			}
 		}

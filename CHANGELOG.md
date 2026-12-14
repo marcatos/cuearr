@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Multi-disc Lidarr import waits for the last disc:** Lidarr refuses a single disc of a multi-disc release ("Has missing tracks"), so the first disc of a grouped box set used to end `import_status=failed` even though Lidarr imported its tracks with the last disc, and the safety-net poller kept re-sending it. Automatic import requests (after a split, the poller, publication recovery) for an album folder whose manifest still lacks discs are now `skipped` with "waiting for disc N of M…". When the complete folder is imported, the other disc jobs in the manifest are marked `imported` too. **Retry Lidarr import** still sends the folder as it is.
+
+### Documentation
+- **Live multi-disc Lidarr proof (B10 #1):** `docs/lidarr-multidisc-proof-2026-12-14.md`: Lidarr 3.1.6 imported a CD1/CD2 box set grouped by v0.13.0 as one 26-track album, with `DISCNUMBER`/`DISCTOTAL` tags. A re-rip of disc 1 left the disc 2 files byte-identical (same inodes), and Lidarr replaced the album on the next full import.
+
 ## [0.13.0] - 2026-12-14
 
 ### Added
