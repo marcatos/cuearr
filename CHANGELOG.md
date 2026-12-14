@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-14
+
 ### Added
 - **Multi-disc folder grouping:** discs in sibling folders (`CD1/`, `CD2/`, `Disc 2`, `CD 2 of 3`, each with its own CUE) now publish into one `Artist - Album (Year)` folder instead of failing the second disc with `album folder already holds another disc of this album`. Each disc replaces only its own tracks (a re-rip of disc 1 leaves disc 2 alone); the tracks already there are hard-linked, or copied where links are unsupported, into the new folder before the usual atomic swap, and tracks Lidarr already imported are not brought back. `.cuearr-publication.json` records `discs` (disc, job, files, PCM proof) and `disc_total`; manifests written before this release are read from their `1-01` file names. The job log says which discs stayed. `cuearr check --out` previews the join (`Joins:` line, `joins_discs` in `--json`).
 - **Disc marker dropped from the album title:** a trailing marker for the sheet's own disc (`Album (CD2)`, `Album - Disc 2 of 3`, `Album [Disk 2]`) is removed from the `ALBUM` tag and the folder name, so every disc of a box set gets the same album. A marker that names another disc, is glued to a word or is the whole title is left alone.
@@ -20,8 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`ErrDiscCollision` is narrower:** it now refuses a sibling disc only when the published discs and the incoming sheet disagree on the disc total (or a disc number is beyond it), and still fails before the split without touching the published discs.
 
 ### Documentation
-- **7-day soak started (#39):** `scripts/soak.sh 168h` and the published `ghcr.io/marcatos/cuearr:v0.12.3` container run on a dedicated test container until 2026-12-19; the results go in `docs/soak-<date>.md`.
+- **7-day soak started (#39):** `scripts/soak.sh 168h` and the published `ghcr.io/marcatos/cuearr:v0.12.3` container ran on a dedicated test container from 2026-12-12 22:33 CET. A crash of the test host stopped it on 2026-12-14 around 04:05 CET (about 29.5 h in, with no Cuearr fault seen), so the 7-day run has to be restarted; the results go in `docs/soak-<date>.md`.
 - **Lidarr queue poller live proof (#43):** `docs/lidarr-queue-proof-2026-12-12.md` records a real Transmission download that Lidarr 3.1.6 left in `importPending` then `importFailed`; the poller enqueued it once, split it and Lidarr imported the 4 tracks, with no webhook configured. README notes that Lidarr keeps its own `importFailed` queue item afterwards.
+
+### Dependencies
+- **Go modules (#46):** `modernc.org/sqlite` 1.34.5 → 1.64.0 (with `modernc.org/libc` 1.80.1, `mathutil` 1.7.1, `memory` 1.12.1) and `github.com/fsnotify/fsnotify` 1.9.0 → 1.10.1; indirect `go-humanize` 1.1.0, `go-isatty` 0.0.24, `go-strftime` 1.1.0. Schema upgrade matrix and corpus unchanged and green.
+- **GitHub Actions (#47):** `actions/checkout` 4 → 7, `actions/setup-go` 5 → 7, `actions/setup-node` 4 → 7, `actions/upload-artifact` 4 → 7, `actions/download-artifact` 4 → 8, `actions/attest-build-provenance` 2 → 4, `docker/setup-buildx-action` 3 → 4, `docker/build-push-action` 6 → 7, `docker/setup-qemu-action` 3 → 4, `docker/login-action` 3 → 4, `softprops/action-gh-release` 2 → 3.
 
 ## [0.12.3] - 2026-12-12
 
@@ -283,7 +289,8 @@ These are the behavior changes an existing install must notice.
 
 - README, onboarding, and the competitive comparison describe this release, including PCM WAV+CUE and the separate Lidarr import state.
 
-[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.12.3...HEAD
+[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/marcatos/cuearr/compare/v0.12.3...v0.13.0
 [0.12.3]: https://github.com/marcatos/cuearr/compare/v0.12.2...v0.12.3
 [0.12.2]: https://github.com/marcatos/cuearr/compare/v0.12.1...v0.12.2
 [0.12.1]: https://github.com/marcatos/cuearr/compare/v0.12.0...v0.12.1
