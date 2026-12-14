@@ -54,7 +54,8 @@ func (r JobRunner) RunJob(ctx context.Context, job domain.Job, outDir string, in
 		finished.OutDir = finalOut
 		return r.failJob(ctx, finished, ports.SplitResult{}, err, log)
 	}
-	if sheet, err := r.cueSheet(job.CuePath); err == nil {
+	sheet, sheetErr := r.cueSheet(job.CuePath)
+	if sheetErr == nil {
 		if err := checkDiscCollision(finalOut, job.ID, sheet); err != nil {
 			finished := running
 			finished.OutDir = finalOut
@@ -123,6 +124,13 @@ func (r JobRunner) RunJob(ctx context.Context, job domain.Job, outDir string, in
 
 	stagedFiles := result.OutputFiles
 	extras := PublicationExtras{PCMVerified: result.PCMVerified}
+	if sheetErr == nil {
+		extras.Discs = sortedDiscs(sheetDiscs(sheet))
+		extras.DiscTotal = sheet.DiscTotal
+		if kept, err := PreviewDiscJoin(finalOut, sheet); err == nil && len(kept) > 0 {
+			result.Log = joinLogs(result.Log, discJoinLog(extras.Discs, kept))
+		}
+	}
 	if r.copySidecars() {
 		extras.Sidecars = r.stageSidecars(job, staging, stagedFiles, log)
 		result.Log = joinLogs(result.Log, sidecarLog(extras.Sidecars))

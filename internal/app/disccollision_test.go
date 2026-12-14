@@ -29,11 +29,64 @@ func discSheet(disc int) domain.CueSheet {
 	return domain.CueSheet{Tracks: []domain.CueTrack{{Number: 1, Disc: disc}, {Number: 2, Disc: disc}}}
 }
 
-func TestCheckDiscCollision_RejectsOtherDiscFromOtherJob(t *testing.T) {
+func publishedBoxSet(t *testing.T, total int, files ...string) string {
+	t.Helper()
+	dir := publishedAlbum(t, "job-cd1", files...)
+	data, _ := json.Marshal(publicationManifest{JobID: "job-cd1", Files: files, DiscTotal: total})
+	if err := os.WriteFile(filepath.Join(dir, publicationFile), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func discSheetOf(disc, total int) domain.CueSheet {
+	s := discSheet(disc)
+	s.DiscTotal = total
+	return s
+}
+
+func TestCheckDiscCollision_OtherDiscOfSameBoxSetJoins(t *testing.T) {
 	dir := publishedAlbum(t, "job-cd1", "1-01 - One.flac", "1-02 - Two.flac")
-	err := checkDiscCollision(dir, "job-cd2", discSheet(2))
-	if !errors.Is(err, ErrDiscCollision) {
+	if err := checkDiscCollision(dir, "job-cd2", discSheet(2)); err != nil {
 		t.Fatalf("err=%v", err)
+	}
+	kept, err := PreviewDiscJoin(dir, discSheet(2))
+	if err != nil || len(kept) != 1 || kept[0] != 1 {
+		t.Fatalf("kept=%v err=%v", kept, err)
+	}
+	if kept, err := PreviewDiscJoin(dir, discSheet(1)); err != nil || len(kept) != 0 {
+		t.Fatalf("re-rip of disc 1 keeps nothing: kept=%v err=%v", kept, err)
+	}
+}
+
+func TestCheckDiscCollision_RejectsDifferentBoxSet(t *testing.T) {
+	cases := map[string]struct {
+		dir   func(t *testing.T) string
+		sheet domain.CueSheet
+	}{
+		"disc totals differ": {
+			dir:   func(t *testing.T) string { return publishedBoxSet(t, 3, "1-01 - One.flac") },
+			sheet: discSheetOf(2, 2),
+		},
+		"disc beyond the published total": {
+			dir:   func(t *testing.T) string { return publishedBoxSet(t, 2, "1-01 - One.flac") },
+			sheet: discSheet(3),
+		},
+		"published disc beyond the sheet total": {
+			dir:   func(t *testing.T) string { return publishedAlbum(t, "job-cd3", "3-01 - One.flac") },
+			sheet: discSheetOf(1, 2),
+		},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := c.dir(t)
+			if err := checkDiscCollision(dir, "job-x", c.sheet); !errors.Is(err, ErrDiscCollision) {
+				t.Fatalf("err=%v", err)
+			}
+			if _, err := PreviewDiscJoin(dir, c.sheet); !errors.Is(err, ErrDiscCollision) {
+				t.Fatalf("preview err=%v", err)
+			}
+		})
 	}
 }
 

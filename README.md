@@ -157,7 +157,7 @@ cuearr check --json --pregap keep --out /out "/watch/Artist - Album"
 docker exec cuearr cuearr check "/watch/Artist - Album"
 ```
 
-It runs the same detection as the scanner (sidecar `.cue`, a FLAC with an embedded `CUESHEET`, or a WavPack with an APEv2 `Cuesheet` tag), reports the sheet encoding, artist/album/year/discs, every track with its start, length and output file name, the image header (FLAC STREAMINFO or WAV format and duration), pregap handling and the output folder, and lists warnings. `--out` also runs the multi-disc collision check against that output root. It is strictly read-only: no SQLite, no staging folder, no output, no temp files, and the image is not hashed. Exit code `0` = would split, `1` = rejected or not an album (the reason is printed), `2` = usage error.
+It runs the same detection as the scanner (sidecar `.cue`, a FLAC with an embedded `CUESHEET`, or a WavPack with an APEv2 `Cuesheet` tag), reports the sheet encoding, artist/album/year/discs, every track with its start, length and output file name, the image header (FLAC STREAMINFO or WAV format and duration), pregap handling and the output folder, and lists warnings. `--out` also previews multi-disc grouping against that output root: `Joins: disc [1] …` (`joins_discs` in `--json`) when the album folder already holds other discs of the same box set, or the rejection when they belong to a different one. It is strictly read-only: no SQLite, no staging folder, no output, no temp files, and the image is not hashed. Exit code `0` = would split, `1` = rejected or not an album (the reason is printed), `2` = usage error.
 
 ### Bug-report bundle: `cuearr support-bundle`
 
@@ -199,6 +199,10 @@ Triggers: On Download / On Import. Full walkthrough: [Lidarr/Plex demo path](doc
 Both can be on at once; the second trigger for the same album is a no-op.
 
 Response: `{"job_id":"…","created":true|false}` (idempotent per album fingerprint).
+
+## Multi-disc box sets
+
+Discs in one folder with one CUE sheet (`REM DISCNUMBER` per `FILE`) and discs in sibling folders (`CD1/`, `CD2/`, `Disc 2`, `CD 2 of 3`, each with its own CUE) both end up in **one** album folder, `Artist - Album (Year)`, with `1-01 - …`, `2-01 - …` file names and `DISCNUMBER` / `DISCTOTAL` / `TRACKTOTAL` tags. Each sibling disc is its own job: it joins the folder and replaces only its own tracks, so a re-rip of disc 1 never touches disc 2. A trailing disc marker in the album title (`Album (CD2)`) is dropped from the `ALBUM` tag so Lidarr and media servers see one album. Two discs whose sheets disagree on the disc total are refused instead of mixed. With Lidarr, each disc triggers its own import scan; Lidarr imports the tracks it can match and the next disc joins whatever is still in the folder. Details: [corpus policies](docs/corpus-policies.md).
 
 ## Bit-exact verification
 

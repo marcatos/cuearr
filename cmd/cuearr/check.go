@@ -31,24 +31,27 @@ const (
 // CheckReport is what "cuearr check" prints. It is computed without writing
 // anything: no staging folder, no SQLite, no output folder, no temp files.
 type CheckReport struct {
-	Path      string       `json:"path"`
-	Verdict   string       `json:"verdict"` // "would_split" or "rejected"
-	Error     string       `json:"error,omitempty"`
-	Source    string       `json:"source,omitempty"` // sidecar, embedded-tag, embedded-block, embedded-apev2
-	CuePath   string       `json:"cue_path,omitempty"`
-	Encoding  string       `json:"encoding,omitempty"`
-	Artist    string       `json:"artist,omitempty"`
-	Album     string       `json:"album,omitempty"`
-	Date      string       `json:"date,omitempty"`
-	Genre     string       `json:"genre,omitempty"`
-	Discs     []int        `json:"discs,omitempty"`
-	DiscTotal int          `json:"disc_total,omitempty"`
-	Pregap    string       `json:"pregap"`
-	AlbumDir  string       `json:"album_dir,omitempty"`
-	OutputDir string       `json:"output_dir,omitempty"`
-	Images    []CheckImage `json:"images,omitempty"`
-	Tracks    []CheckTrack `json:"tracks,omitempty"`
-	Warnings  []string     `json:"warnings,omitempty"`
+	Path      string `json:"path"`
+	Verdict   string `json:"verdict"` // "would_split" or "rejected"
+	Error     string `json:"error,omitempty"`
+	Source    string `json:"source,omitempty"` // sidecar, embedded-tag, embedded-block, embedded-apev2
+	CuePath   string `json:"cue_path,omitempty"`
+	Encoding  string `json:"encoding,omitempty"`
+	Artist    string `json:"artist,omitempty"`
+	Album     string `json:"album,omitempty"`
+	Date      string `json:"date,omitempty"`
+	Genre     string `json:"genre,omitempty"`
+	Discs     []int  `json:"discs,omitempty"`
+	DiscTotal int    `json:"disc_total,omitempty"`
+	Pregap    string `json:"pregap"`
+	AlbumDir  string `json:"album_dir,omitempty"`
+	OutputDir string `json:"output_dir,omitempty"`
+	// JoinsDiscs lists the discs already published in OutputDir that stay
+	// next to this disc (sibling CD1/, CD2/ folders grouped into one album).
+	JoinsDiscs []int        `json:"joins_discs,omitempty"`
+	Images     []CheckImage `json:"images,omitempty"`
+	Tracks     []CheckTrack `json:"tracks,omitempty"`
+	Warnings   []string     `json:"warnings,omitempty"`
 	// Sidecars previews the allowlisted artwork and rip logs that would be
 	// published with the tracks when copy_sidecar_assets is on.
 	Sidecars        []string           `json:"sidecars,omitempty"`
@@ -275,10 +278,12 @@ func CheckAlbum(ctx context.Context, target, pregap, outRoot string) CheckReport
 
 	if outRoot != "" && report.AlbumDir != "" {
 		report.OutputDir = filepath.Join(outRoot, report.AlbumDir)
-		if err := app.CheckDiscCollision(report.OutputDir, sheet); err != nil {
+		kept, err := app.PreviewDiscJoin(report.OutputDir, sheet)
+		if err != nil {
 			return reject(err)
 		}
-		if _, err := os.Stat(report.OutputDir); err == nil {
+		report.JoinsDiscs = kept
+		if _, err := os.Stat(report.OutputDir); err == nil && len(kept) == 0 {
 			report.Warnings = append(report.Warnings, "output folder already exists; publishing replaces the tracks it owns")
 		}
 	}
@@ -435,6 +440,9 @@ func writeCheckText(w io.Writer, r CheckReport) {
 	}
 	if r.AlbumDir != "" {
 		fmt.Fprintf(w, "Output:   %s\n", firstNonEmpty(r.OutputDir, r.AlbumDir))
+	}
+	if len(r.JoinsDiscs) > 0 {
+		fmt.Fprintf(w, "Joins:    disc %v already published there stays; this sheet replaces only disc %v\n", r.JoinsDiscs, r.Discs)
 	}
 	if len(r.Tracks) > 0 {
 		fmt.Fprintf(w, "Tracks:   %d (pregap: %s)\n", len(r.Tracks), r.Pregap)
