@@ -41,7 +41,7 @@ func postTest(t *testing.T, ts *httptest.Server, path string, withKey bool) (int
 func TestJellyfinTestEndpointAgainstFakeServer(t *testing.T) {
 	const key = "jf-endpoint-key"
 	jellyfin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/System/Info" || r.Header.Get("X-Emby-Token") != key {
+		if r.URL.Path != "/System/Info" || r.Header.Get("Authorization") != "MediaBrowser Token=\""+key+"\"" || r.Header.Get("X-Emby-Token") != "" {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}

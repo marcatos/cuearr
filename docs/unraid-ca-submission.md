@@ -1,6 +1,6 @@
 # Unraid Community Applications submission (#42)
 
-Status: the repository is ready to submit. The submission itself, the forum support thread and the fresh install from CA are owner steps and have not been done yet.
+Status: done. Cuearr was approved and is live in the [CA catalog](https://ca.unraid.net/apps?category=all&q=Cuearr) (marcatos' Repository), the [support thread](https://forums.unraid.net/topic/201591-support-cuearr-split-imagecue-albums-for-lidarrplex/) is public, and a fresh install from CA passed on 2026-12-12 ([record](unraid-ca-install-2026-12-12.md)). The checklist below is kept for future template changes.
 
 ## What CI checks on every push and pull request
 
@@ -55,7 +55,7 @@ Every URL must return 200, and the GHCR package must be public. Check this after
 - **Image:** `ghcr.io/marcatos/cuearr:latest` (linux/amd64, linux/arm64; native `HEALTHCHECK`)
 - **Category:** `MediaApp:Music Tools:`
 - **License:** MIT
-- **Support:** https://github.com/marcatos/cuearr/issues
+- **Support:** https://forums.unraid.net/topic/201591-support-cuearr-split-imagecue-albums-for-lidarrplex/ (bugs: https://github.com/marcatos/cuearr/issues)
 - **Short description:** Splits lossless image+CUE albums into verified per-track FLACs so Lidarr and Plex can import them.
 
 ### Forum support thread (draft)

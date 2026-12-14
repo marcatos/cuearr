@@ -43,7 +43,9 @@ func TestEvents_CompletedAndImportedCanRefreshPlex(t *testing.T) {
 	if len(hooks.events) != 2 || hooks.events[0] != "completed" || hooks.events[1] != "imported" {
 		t.Fatalf("events=%v", hooks.events)
 	}
-	if len(plex.calls) != 1 || plex.calls[0] != "4 /data/music/Artist - Album" {
+	// Lidarr moved the tracks away from /out/Artist - Album: Plex gets a full
+	// section refresh (empty path) instead of a scan of the stale folder.
+	if len(plex.calls) != 1 || plex.calls[0] != "4 " {
 		t.Fatalf("plex=%v", plex.calls)
 	}
 }

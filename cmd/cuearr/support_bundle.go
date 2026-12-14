@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	cuearrfs "github.com/marcatos/cuearr/internal/adapters/fs"
 	"github.com/marcatos/cuearr/internal/adapters/store/sqlite"
 	"github.com/marcatos/cuearr/internal/domain"
 )
@@ -59,6 +60,7 @@ type bundleJob struct {
 	AlbumFolder  string              `json:"album_folder,omitempty"`
 	CueFile      string              `json:"cue_file,omitempty"`
 	ImageFile    string              `json:"image_file,omitempty"`
+	OutputFolder string              `json:"output_folder,omitempty"`
 	Error        string              `json:"error,omitempty"`
 	ImportStatus string              `json:"import_status,omitempty"`
 	ImportError  string              `json:"import_error,omitempty"`
@@ -68,6 +70,37 @@ type bundleJob struct {
 	StartedAt    string              `json:"started_at,omitempty"`
 	FinishedAt   string              `json:"finished_at,omitempty"`
 }
+
+// bundleAlbum is album.json: one job selected with --album, with its
+// attempts and the redacted tail of its job log.
+type bundleAlbum struct {
+	bundleJob
+	LogTail []string `json:"log_tail"`
+}
+
+// bundleMount is one path check in mounts.json. Readable/Writable are null
+// when the platform cannot tell without writing.
+type bundleMount struct {
+	Role      string  `json:"role"` // data_dir, out_dir, watch_dir
+	Path      string  `json:"path"`
+	Exists    bool    `json:"exists"`
+	IsDir     bool    `json:"is_dir"`
+	Readable  *bool   `json:"readable"`
+	Writable  *bool   `json:"writable"`
+	FreeBytes *uint64 `json:"free_bytes,omitempty"`
+	Error     string  `json:"error,omitempty"`
+}
+
+type bundleMounts struct {
+	Checks   []bundleMount `json:"checks"`
+	Warnings []string      `json:"warnings"`
+}
+
+// lowFreeSpace is the free-space level below which mounts.json warns.
+const lowFreeSpace = 1 << 30
+
+// albumLogTail is how many job log lines album.json keeps.
+const albumLogTail = 200
 
 type bundleJobs struct {
 	Total          int            `json:"total"`
@@ -94,8 +127,9 @@ func runSupportBundle(args []string, stdout, stderr io.Writer) int {
 	dbPath := fs.String("db", defaultBundleDB(), "SQLite database to read (opened read-only)")
 	out := fs.String("out", "", "archive to create (default cuearr-support-bundle-<UTC timestamp>.tar.gz)")
 	recent := fs.Int("recent", 50, "number of recent failed or rejected jobs to include")
+	album := fs.String("album", "", "job id to include in full (attempts, redacted paths and log tail) as album.json")
 	fs.Usage = func() {
-		fmt.Fprintln(stderr, "usage: cuearr support-bundle [--db PATH] [--out FILE.tar.gz] [--recent N]")
+		fmt.Fprintln(stderr, "usage: cuearr support-bundle [--db PATH] [--out FILE.tar.gz] [--recent N] [--album JOB_ID]")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -111,7 +145,7 @@ func runSupportBundle(args []string, stdout, stderr io.Writer) int {
 	if *out == "" {
 		*out = "cuearr-support-bundle-" + now.Format("20060102T150405Z") + ".tar.gz"
 	}
-	files, err := buildSupportBundle(context.Background(), *dbPath, *recent, now, os.Environ())
+	files, err := buildSupportBundle(context.Background(), *dbPath, *recent, strings.TrimSpace(*album), now, os.Environ())
 	if err != nil {
 		fmt.Fprintf(stderr, "support-bundle: %v\n", err)
 		return bundleExitRuntime
@@ -129,7 +163,7 @@ type bundleFile struct {
 	data []byte
 }
 
-func buildSupportBundle(ctx context.Context, dbPath string, recent int, now time.Time, environ []string) ([]bundleFile, error) {
+func buildSupportBundle(ctx context.Context, dbPath string, recent int, album string, now time.Time, environ []string) ([]bundleFile, error) {
 	db, err := sqlite.OpenReadOnly(dbPath)
 	if err != nil {
 		return nil, err
@@ -165,6 +199,17 @@ func buildSupportBundle(ctx context.Context, dbPath string, recent int, now time
 		{"settings.redacted.json", settingsDoc},
 		{"env.redacted.json", envDoc},
 		{"jobs-summary.json", jobs},
+		{"mounts.json", mountChecks(dbPath, settings, environ)},
+	}
+	if album != "" {
+		doc, err := albumDetail(ctx, db, album)
+		if err != nil {
+			return nil, err
+		}
+		docs = append(docs, struct {
+			name string
+			v    any
+		}{"album.json", doc})
 	}
 	files := make([]bundleFile, 0, len(docs))
 	for _, d := range docs {
@@ -373,4 +418,130 @@ func writeBundleArchive(path string, files []bundleFile, now time.Time) (err err
 		return fmt.Errorf("write archive: %w", err)
 	}
 	return nil
+}
+
+const albumQuery = "SELECT id, status, engine, cue_path, image_path, out_dir, error_text, import_status, import_error, " +
+	"attempt_count, attempt_log, log_text, created_at, COALESCE(started_at, ''), COALESCE(finished_at, '') FROM jobs WHERE id = ?"
+
+// albumDetail reads one job for album.json. Paths are cut to base names and
+// URLs in free text lose their credentials, as in jobs-summary.json.
+func albumDetail(ctx context.Context, db *sql.DB, id string) (bundleAlbum, error) {
+	var a bundleAlbum
+	var cue, image, outDir, attempts, logText string
+	err := db.QueryRowContext(ctx, albumQuery, id).Scan(&a.ID, &a.Status, &a.Engine, &cue, &image, &outDir, &a.Error,
+		&a.ImportStatus, &a.ImportError, &a.AttemptCount, &attempts, &logText, &a.CreatedAt, &a.StartedAt, &a.FinishedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return a, fmt.Errorf("--album: no job with id %q", id)
+	}
+	if err != nil {
+		return a, fmt.Errorf("read job %q: %w", id, err)
+	}
+	a.AlbumFolder = filepath.Base(filepath.Dir(cue))
+	a.CueFile = filepath.Base(cue)
+	a.ImageFile = filepath.Base(image)
+	if outDir != "" {
+		a.OutputFolder = filepath.Base(outDir)
+	}
+	scrub := func(text string) string {
+		if outDir != "" && len(outDir) > 1 {
+			text = strings.ReplaceAll(text, outDir, filepath.Base(outDir))
+		}
+		return scrubFreeText(text, cue, image)
+	}
+	a.Error = scrub(a.Error)
+	a.ImportError = scrub(a.ImportError)
+	if err := json.Unmarshal([]byte(attempts), &a.Attempts); err != nil || a.Attempts == nil {
+		a.Attempts = []domain.JobAttempt{}
+	}
+	for i := range a.Attempts {
+		a.Attempts[i].Error = scrub(a.Attempts[i].Error)
+	}
+	a.LogTail = []string{}
+	lines := strings.Split(strings.TrimRight(logText, "\n"), "\n")
+	if len(lines) > albumLogTail {
+		lines = lines[len(lines)-albumLogTail:]
+	}
+	for _, line := range lines {
+		if line != "" {
+			a.LogTail = append(a.LogTail, scrub(line))
+		}
+	}
+	return a, nil
+}
+
+// mountChecks reports, without writing anything, whether the data directory
+// and the output folder are writable, the watch folders readable, and how
+// much space is free. CUEARR_OUT_DIR / CUEARR_WATCH_DIRS override the saved
+// settings, as they do in "cuearr serve".
+func mountChecks(dbPath string, settings domain.Settings, environ []string) bundleMounts {
+	env := map[string]string{}
+	for _, kv := range environ {
+		if k, v, ok := strings.Cut(kv, "="); ok {
+			env[k] = v
+		}
+	}
+	outDir := settings.OutDir
+	if v := strings.TrimSpace(env["CUEARR_OUT_DIR"]); v != "" {
+		outDir = v
+	}
+	watch := settings.WatchDirs
+	if v := strings.TrimSpace(env["CUEARR_WATCH_DIRS"]); v != "" {
+		watch = nil
+		for _, d := range strings.Split(v, ",") {
+			if d = strings.TrimSpace(d); d != "" {
+				watch = append(watch, d)
+			}
+		}
+	}
+	res := bundleMounts{Checks: []bundleMount{}, Warnings: []string{}}
+	add := func(role, path string, needWrite bool) {
+		m := checkMount(role, path)
+		res.Checks = append(res.Checks, m)
+		switch {
+		case !m.Exists:
+			res.Warnings = append(res.Warnings, fmt.Sprintf("%s %s does not exist", role, path))
+		case !m.IsDir:
+			res.Warnings = append(res.Warnings, fmt.Sprintf("%s %s is not a directory", role, path))
+		case needWrite && m.Writable != nil && !*m.Writable:
+			res.Warnings = append(res.Warnings, fmt.Sprintf("%s %s is not writable by this user", role, path))
+		case !needWrite && m.Readable != nil && !*m.Readable:
+			res.Warnings = append(res.Warnings, fmt.Sprintf("%s %s is not readable by this user", role, path))
+		}
+		if m.FreeBytes != nil && needWrite && *m.FreeBytes < lowFreeSpace {
+			res.Warnings = append(res.Warnings, fmt.Sprintf("%s %s has less than 1 GiB free", role, path))
+		}
+	}
+	add("data_dir", filepath.Dir(dbPath), true)
+	if outDir != "" {
+		add("out_dir", outDir, true)
+	} else {
+		res.Warnings = append(res.Warnings, "out_dir is not configured")
+	}
+	if len(watch) == 0 {
+		res.Warnings = append(res.Warnings, "no watch_dirs configured")
+	}
+	for _, d := range watch {
+		add("watch_dir", d, false)
+	}
+	return res
+}
+
+func checkMount(role, path string) bundleMount {
+	m := bundleMount{Role: role, Path: path}
+	info, err := os.Stat(path)
+	if err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			m.Error = err.Error()
+		}
+		return m
+	}
+	m.Exists, m.IsDir = true, info.IsDir()
+	if !m.IsDir {
+		return m
+	}
+	m.Readable, m.Writable = pathAccess(path)
+	if free, err := cuearrfs.FreeSpace(path); err == nil {
+		m.FreeBytes = &free
+	}
+	return m
 }

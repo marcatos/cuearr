@@ -18,7 +18,7 @@
 
 ## Status
 
-**v0.11.0** is the current release: [binaries + notes](https://github.com/marcatos/cuearr/releases/tag/v0.11.0), container [`ghcr.io/marcatos/cuearr:v0.11.0`](https://github.com/marcatos/cuearr/pkgs/container/cuearr) (`:latest` tracks the newest tag). Changes on `main` that are not in that image are under **Unreleased** in the [changelog](CHANGELOG.md). See [releasing](docs/releasing.md).
+**v0.12.3** is the current release: [binaries + notes](https://github.com/marcatos/cuearr/releases/tag/v0.12.3), container [`ghcr.io/marcatos/cuearr:v0.12.3`](https://github.com/marcatos/cuearr/pkgs/container/cuearr) (`:latest` tracks the newest tag). Changes on `main` that are not in that image are under **Unreleased** in the [changelog](CHANGELOG.md). See [releasing](docs/releasing.md).
 
 **Shipped:** **B1**–**B3** (verified splits, [file reliability](docs/file-reliability.md), [assisted beta](docs/beta.md)) · **B4** Lidarr import state/connector + WAV+CUE · **B6** [competitive comparison](docs/competitive-comparison.md) · **B5** [corpus policies](docs/corpus-policies.md) and [SQLite backup](docs/sqlite-backup.md)
 
@@ -79,7 +79,7 @@ Pick what you already run:
 | Platform | Start here |
 |----------|------------|
 | **Docker Compose** | [`deploy/docker`](deploy/docker) |
-| **Unraid** | [`deploy/unraid/cuearr.xml`](deploy/unraid/cuearr.xml) · [CA submission checklist](docs/unraid-ca-submission.md) |
+| **Unraid** | [Community Applications](https://ca.unraid.net/apps?category=all&q=Cuearr) · [support thread](https://forums.unraid.net/topic/201591-support-cuearr-split-imagecue-albums-for-lidarrplex/) · [`deploy/unraid/cuearr.xml`](deploy/unraid/cuearr.xml) · [CA install check](docs/unraid-ca-install-2026-12-12.md) |
 | **Proxmox VE** | [`deploy/proxmox/cuearr-install.sh`](deploy/proxmox/cuearr-install.sh) |
 | **Kubernetes** | [`deploy/helm/cuearr`](deploy/helm/cuearr) |
 | **Bare metal / LXC binary** | [Releases](https://github.com/marcatos/cuearr/releases) or build below |
@@ -98,10 +98,17 @@ Open **http://\<host\>:8787**. Volumes: `cuearr-data` → `/data`, `./watch` →
 
 ### Unraid
 
-1. Docker → Add Container → Template, or copy [`cuearr.xml`](deploy/unraid/cuearr.xml) into `/boot/config/plugins/dockerMan/templates-user/`.
-2. Map **appdata** → `/data`, incoming image+CUE → `/watch`, Lidarr-ready tracks → `/out`.
-3. Set `CUEARR_INITIAL_PASSWORD` on first boot.
+**Recommended: Community Applications.** Cuearr is in the [Unraid Community Applications catalog](https://ca.unraid.net/apps?category=all&q=Cuearr) (marcatos' Repository). Support thread: [[Support] Cuearr](https://forums.unraid.net/topic/201591-support-cuearr-split-imagecue-albums-for-lidarrplex/).
+
+1. **Apps** tab → search `Cuearr` → **Install**.
+2. Map **appdata** → `/data` (default `/mnt/user/appdata/cuearr`), incoming image+CUE → `/watch`, Lidarr-ready tracks → `/out`.
+3. Set `CUEARR_INITIAL_PASSWORD` (required on first boot unless you set `CUEARR_API_KEY`).
 4. Leave **Extra Parameters** at `--user 99:100`. The image runs as uid 1000, and Unraid creates the share folders as `nobody:users` (99:100), so without it Cuearr stops with `unable to open database file`.
+5. **Apply**. The container reports `healthy` within a minute; the Web UI is on port 8787.
+
+A fresh install from the live CA feed was checked on Unraid 7.4.1 Pro on 2026-12-12 ([record](docs/unraid-ca-install-2026-12-12.md)).
+
+**Manual template (without CA):** Docker → Add Container → Template URL `https://raw.githubusercontent.com/marcatos/cuearr/main/deploy/unraid/cuearr.xml`, or copy [`cuearr.xml`](deploy/unraid/cuearr.xml) into `/boot/config/plugins/dockerMan/templates-user/`, then follow steps 2–5. Docker Compose (above) also works on Unraid.
 
 Icon URL (CA / template):  
 `https://raw.githubusercontent.com/marcatos/cuearr/main/docs/branding/cuearr-icon.png`
@@ -150,17 +157,18 @@ cuearr check --json --pregap keep --out /out "/watch/Artist - Album"
 docker exec cuearr cuearr check "/watch/Artist - Album"
 ```
 
-It runs the same detection as the scanner (sidecar `.cue`, a FLAC with an embedded `CUESHEET`, or a WavPack with an APEv2 `Cuesheet` tag), reports the sheet encoding, artist/album/year/discs, every track with its start, length and output file name, the image header (FLAC STREAMINFO or WAV format and duration), pregap handling and the output folder, and lists warnings. `--out` also runs the multi-disc collision check against that output root. It is strictly read-only: no SQLite, no staging folder, no output, no temp files, and the image is not hashed. Exit code `0` = would split, `1` = rejected or not an album (the reason is printed), `2` = usage error.
+It runs the same detection as the scanner (sidecar `.cue`, a FLAC with an embedded `CUESHEET`, or a WavPack with an APEv2 `Cuesheet` tag), reports the sheet encoding, artist/album/year/discs, every track with its start, length and output file name, the image header (FLAC STREAMINFO or WAV format and duration), pregap handling and the output folder, and lists warnings. `--out` also previews multi-disc grouping against that output root: `Joins: disc [1] …` (`joins_discs` in `--json`) when the album folder already holds other discs of the same box set, or the rejection when they belong to a different one. It is strictly read-only: no SQLite, no staging folder, no output, no temp files, and the image is not hashed. Exit code `0` = would split, `1` = rejected or not an album (the reason is printed), `2` = usage error.
 
 ### Bug-report bundle: `cuearr support-bundle`
 
 ```bash
 cuearr support-bundle                                   # reads $CUEARR_DB_PATH, else $CUEARR_DATA_DIR/cuearr.db, else /data/cuearr.db
 cuearr support-bundle --db /data/cuearr.db --out /tmp/bundle.tar.gz --recent 20
+cuearr support-bundle --album <job id>                  # adds album.json for one failed album
 docker exec cuearr cuearr support-bundle --out /data/bundle.tar.gz
 ```
 
-Writes `cuearr-support-bundle-<UTC timestamp>.tar.gz` with one folder `cuearr-support-bundle/` holding `summary.json` (cuearr, Go, OS/arch, schema version, `shntool`/`flac`/`metaflac` versions), `settings.redacted.json`, `env.redacted.json` (`CUEARR_*` only) and `jobs-summary.json` (counts by status plus the last N failed or rejected jobs with their attempts). Every API key, token, password, password hash, OIDC/webhook/session secret, URL user-info and query value is replaced with `[REDACTED]`; unknown `CUEARR_*` variables are listed with a redacted value; job paths are reduced to file names. The database is opened with SQLite `mode=ro`, so it works while the server is stopped or will not start, and nothing in the data, watch or output folders is written. It never overwrites an existing archive. Exit code `0` = created, `1` = runtime error (missing database, unwritable output), `2` = usage error. Read the JSON before attaching it to a public issue.
+Writes `cuearr-support-bundle-<UTC timestamp>.tar.gz` with one folder `cuearr-support-bundle/` holding `summary.json` (cuearr, Go, OS/arch, schema version, `shntool`/`flac`/`metaflac` versions), `settings.redacted.json`, `env.redacted.json` (`CUEARR_*` only) , `jobs-summary.json` (counts by status plus the last N failed or rejected jobs with their attempts) and `mounts.json` (data, output and watch folders: exists, readable/writable by this user, free space, warnings). `--album <job id>` adds `album.json` with that job's attempts, output folder name and the last 200 log lines. Every API key, token, password, password hash, OIDC/webhook/session secret, URL user-info and query value is replaced with `[REDACTED]`; unknown `CUEARR_*` variables are listed with a redacted value; job paths are reduced to file names. The database is opened with SQLite `mode=ro`, so it works while the server is stopped or will not start, and nothing in the data, watch or output folders is written. It never overwrites an existing archive. Exit code `0` = created, `1` = runtime error (missing database, unwritable output), `2` = usage error. Read the JSON before attaching it to a public issue.
 
 ## Typical *arr wiring
 
@@ -179,7 +187,7 @@ Triggers: On Download / On Import. Full walkthrough: [Lidarr/Plex demo path](doc
 
 **Custom script:** [`scripts/lidarr-custom-script.sh`](scripts/lidarr-custom-script.sh) with `CUEARR_URL` + `CUEARR_API_KEY` (same endpoint as the webhook).
 
-**Queue poller (no webhook):** Settings → Lidarr connector → *Queue poller interval* (`lidarr_queue_poll_interval_sec`, off by default, minimum 30 s). Cuearr reads Lidarr's `GET /api/v1/queue`, keeps only finished downloads in `importPending`, `importBlocked` or `importFailed`, maps `outputPath` back through the path map, and enqueues the folder when it holds a CUE+image album. Items Lidarr can already import are never touched, and the same folder is enqueued once (fingerprint dedup).
+**Queue poller (no webhook):** Settings → Lidarr connector → *Queue poller interval* (`lidarr_queue_poll_interval_sec`, off by default, minimum 30 s). Cuearr reads Lidarr's `GET /api/v1/queue`, keeps only finished downloads in `importPending`, `importBlocked` or `importFailed`, maps `outputPath` back through the path map, and enqueues the folder when it holds a CUE+image album. Items Lidarr can already import are never touched, and the same folder is enqueued once (fingerprint dedup). After the split is imported, Lidarr still shows its original download as `importFailed`; Cuearr never edits Lidarr's queue, so remove that item from Activity yourself. Live proof: [docs/lidarr-queue-proof-2026-12-12.md](docs/lidarr-queue-proof-2026-12-12.md).
 
 | | Webhook / custom script | Queue poller |
 |---|---|---|
@@ -191,6 +199,10 @@ Triggers: On Download / On Import. Full walkthrough: [Lidarr/Plex demo path](doc
 Both can be on at once; the second trigger for the same album is a no-op.
 
 Response: `{"job_id":"…","created":true|false}` (idempotent per album fingerprint).
+
+## Multi-disc box sets
+
+Discs in one folder with one CUE sheet (`REM DISCNUMBER` per `FILE`) and discs in sibling folders (`CD1/`, `CD2/`, `Disc 2`, `CD 2 of 3`, each with its own CUE) both end up in **one** album folder, `Artist - Album (Year)`, with `1-01 - …`, `2-01 - …` file names and `DISCNUMBER` / `DISCTOTAL` / `TRACKTOTAL` tags. Each sibling disc is its own job: it joins the folder and replaces only its own tracks, so a re-rip of disc 1 never touches disc 2. A trailing disc marker in the album title (`Album (CD2)`) is dropped from the `ALBUM` tag so Lidarr and media servers see one album. Two discs whose sheets disagree on the disc total are refused instead of mixed. With Lidarr, each disc triggers its own import scan; Lidarr imports the tracks it can match and the next disc joins whatever is still in the folder. Details: [corpus policies](docs/corpus-policies.md).
 
 ## Bit-exact verification
 

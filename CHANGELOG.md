@@ -7,7 +7,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added (B10, unreleased)
+### Added
+- **Multi-disc folder grouping:** discs in sibling folders (`CD1/`, `CD2/`, `Disc 2`, `CD 2 of 3`, each with its own CUE) now publish into one `Artist - Album (Year)` folder instead of failing the second disc with `album folder already holds another disc of this album`. Each disc replaces only its own tracks (a re-rip of disc 1 leaves disc 2 alone); the tracks already there are hard-linked, or copied where links are unsupported, into the new folder before the usual atomic swap, and tracks Lidarr already imported are not brought back. `.cuearr-publication.json` records `discs` (disc, job, files, PCM proof) and `disc_total`; manifests written before this release are read from their `1-01` file names. The job log says which discs stayed. `cuearr check --out` previews the join (`Joins:` line, `joins_discs` in `--json`).
+- **Disc marker dropped from the album title:** a trailing marker for the sheet's own disc (`Album (CD2)`, `Album - Disc 2 of 3`, `Album [Disk 2]`) is removed from the `ALBUM` tag and the folder name, so every disc of a box set gets the same album. A marker that names another disc, is glued to a word or is the whole title is left alone.
+- **`cuearr support-bundle --album <job id>`:** adds `album.json` with that job's status, import state, every attempt, the output folder name and the last 200 job log lines, with paths cut to base names and URL credentials stripped like the rest of the bundle. An unknown id exits `1` without writing an archive.
+- **Mount checks in the support bundle:** every bundle now carries `mounts.json`: for the data directory, the output folder and each watch folder (`CUEARR_OUT_DIR` / `CUEARR_WATCH_DIRS` override the saved settings, as in `serve`) whether it exists, is a directory, is readable/writable by the current user (`access(2)`, nothing is created; `null` on Windows) and its free space, plus plain-text warnings (missing folder, output not writable, watch folder not readable, less than 1 GiB free).
+- **Sidecar preview in `cuearr check`:** the report lists the artwork and rip logs that would be published with `copy_sidecar_assets` on (`sidecars` / `sidecars_skipped` in `--json`, `Sidecars:` lines in text), using the same allowlist, size caps, signature and collision rules as the publish step (`app.PreviewSidecars`, read-only).
+- **Corpus:** two more `sidecar` cases (`.accurip` + upper-case `RIP.LOG` published while `.m3u` and `.txt` stay behind; hidden `.cover.jpg`/`.rip.log` skipped); three multi-disc grouping cases (`REM DISCNUMBER` siblings, `(CD1)`/`(CD2)` title markers, three `CD n of 3` folders) and `layout-sibling-disc-total-mismatch` replacing `layout-sibling-disc-collision`; 103 declared cases, gate pass.
+- **Lidarr connection test reports the version:** `POST /api/v1/lidarr/test` now answers "Lidarr accepted the API key (Lidarr x.y.z)." and adds a `version` field, like the Jellyfin test.
+
+### Changed
+- **`ErrDiscCollision` is narrower:** it now refuses a sibling disc only when the published discs and the incoming sheet disagree on the disc total (or a disc number is beyond it), and still fails before the split without touching the published discs.
+
+### Documentation
+- **7-day soak started (#39):** `scripts/soak.sh 168h` and the published `ghcr.io/marcatos/cuearr:v0.12.3` container run on a dedicated test container until 2026-12-19; the results go in `docs/soak-<date>.md`.
+- **Lidarr queue poller live proof (#43):** `docs/lidarr-queue-proof-2026-12-12.md` records a real Transmission download that Lidarr 3.1.6 left in `importPending` then `importFailed`; the poller enqueued it once, split it and Lidarr imported the 4 tracks, with no webhook configured. README notes that Lidarr keeps its own `importFailed` queue item afterwards.
+
+## [0.12.3] - 2026-12-12
+
+### Documentation
+- **Unraid Community Applications (#42):** README makes the CA catalog the primary Unraid install path and links the support thread; the manual template URL and Compose stay as alternatives. `docs/unraid-ca-install-2026-12-12.md` records a fresh install from the live CA feed on Unraid 7.4.1 Pro (healthy, synthetic album split, database kept across a restart).
+
+### Fixed
+- **Plex refresh after a Lidarr import:** Lidarr moves the tracks out of `/out/<album>`, so `GET /library/sections/<id>/refresh?path=<old folder>` made Plex scan an empty path. A Lidarr-imported job now requests a full section refresh (`GET /library/sections/<id>/refresh`, no `path` query), the same fix Jellyfin got in 0.12.2. The targeted `?path=` scan (with `plex_path_from/to`) is kept for jobs Lidarr did not import. The `plex refresh requested` log line now carries `mode=section` or `mode=path`.
+
+## [0.12.2] - 2026-12-12
+
+### Fixed
+- **Jellyfin 12.4+ authentication (#44):** Jellyfin 12.4 ships with `EnableLegacyAuthorization` off, so the `X-Emby-Token` header got HTTP 401 on the Test button and on every refresh. Cuearr now sends `Authorization: MediaBrowser Token="<key>"` (refresh and `POST /api/v1/jellyfin/test`). A key with quotes, commas, spaces or control characters is refused before any request; the key never reaches logs or errors.
+- **Jellyfin refresh after a Lidarr import (#44):** Lidarr moves the tracks out of `/out/<album>`, so the targeted `/Library/Media/Updated` for that folder made Jellyfin scan an empty path and index nothing. A Lidarr-imported job now triggers `POST /Library/Refresh`; the targeted update (with `jellyfin_path_from/to` and the `/Library/Refresh` fallback) is kept for jobs Lidarr did not import.
+- **`watch_dirs` lost on the first settings save:** `PUT /api/v1/settings` without `watch_dirs` stored an empty list and stopped the watcher, even with `CUEARR_WATCH_DIRS` set. An omitted or `null` `watch_dirs` now keeps the current list (or the `CUEARR_WATCH_DIRS` / YAML list on a fresh database); an explicit `[]` still clears it.
+
+## [0.12.1] - 2026-12-12
+
+### Fixed
+- Release workflow: the Windows smoke job extracts the release zip with 7-Zip when `unzip` is missing (Git Bash on GitHub windows runners). The v0.12.0 tag failed this step, so its GitHub Release was not published; v0.12.1 carries the same code.
+
+## [0.12.0] - 2026-12-12
+
+### Added (B10)
 - **Multi-disc tags (B10-1):** every track gets `TRACKTOTAL` (tracks on its disc; a kept HTOA pregap is not counted). Albums with a disc number also get `DISCNUMBER`, plus `DISCTOTAL` and `TOTALDISCS` when the number of discs is known. The disc number comes from `REM DISCNUMBER` (`2` or `2/3`), `REM TOTALDISCS`/`REM DISCTOTAL`, the FILE order of a multi-FILE sheet, or a `CD2` / `Disc 2` / `CD 2 of 3` marker in the album title, the CUE file name or its folder. The scanner, `cuearr check` (new `disc_total` and per-track `tags` in `--json`) and the tagger share one derivation.
 - **Signed webhooks (B10-2):** optional write-only `webhook_secret`. When it is set, each POST carries `X-Cuearr-Timestamp`, `X-Cuearr-Delivery` and `X-Cuearr-Signature: sha256=<HMAC-SHA256(secret, timestamp + "." + body)>`. `X-Cuearr-Delivery` is sent on every webhook and stays the same across retries. New metric `cuearr_webhook_deliveries_total{event,result}` (`ok`, `retried_ok`, `failed`). `/api/v1/diagnostics` gains a `webhook` block that lists the last 20 failed deliveries with the host only and an error class.
 - **WavPack embedded CUE sheets (B10-4):** a `.wv` image with an APEv2 `Cuesheet` item (key matched case-insensitively, as written by foobar2000 and `wavpack -w`) and no sidecar `.cue` is now split like an embedded-CUE FLAC (#45): only a folder with exactly one image, at least two audio tracks, sidecar `.cue` always wins, the sheet is written to `<staging>/embedded.cue` and the watch folder is never written. Pure Go, no new binary: the footer is read at EOF or before a trailing ID3v1 tag, version 2000 only, and the tag is capped at 16 MiB and checked against the file size, so a corrupt file cannot exhaust memory. Watcher, startup scan and `cuearr check <folder|album.wv>` (`"source": "embedded-apev2"`) all see it; audio is decoded through the existing ffmpeg path and covered by the bit-exact PCM proof.
@@ -16,7 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `docs/releasing.md` now covers the whole release: pre-release checks (gofmt, vet, govulncheck, `CUEARR_REQUIRE_SHNTOOL=1 go test`, corpus, web tests, Unraid template tests), the local `scripts/smoke_binary.sh` run, tagging, what each `release.yml` job does (smoke matrix, SLSA provenance, SPDX SBOM, multi-arch image) and post-release verification.
 - Declared corpus grows to 98 cases: box-set disc tags (`REM DISCNUMBER 2/3` in `CD2/`, a `CD2` folder marker, `Disc 3 of 3` folder) asserting `DISCNUMBER`/`DISCTOTAL`/`TRACKTOTAL`, a new `sidecar` category (real JPEG cover and rip log published byte-identical; a script renamed `cover.jpg` and an `install.sh` never published), and WavPack APEv2 embedded sheets. New manifest fields `extra_base64`, `copy_sidecars`, `sidecars`, `absent`, `embed: apev2`; an empty tag value asserts the tag is absent.
 
-### Changed (B10, unreleased)
+### Changed (B10)
 - The rejection for a one-track embedded sheet now reads `a single-track image is not split` (was `… single-track FLAC …`), since it also covers WavPack.
 - A one-FILE-per-track sheet (each FILE has one track and the track numbers are distinct) is treated as one disc: its files are now named `01 - …`, `02 - …` instead of `1-01 - …`, `2-02 - …`.
 - Sibling `CD1/`, `CD2/` folders without `REM DISCNUMBER` now get disc numbers from the folder name. A second disc that targets the same album folder is now refused with `ErrDiscCollision`; before, it silently replaced the first disc. Grouping sibling discs into one folder is still planned.
@@ -245,7 +283,12 @@ These are the behavior changes an existing install must notice.
 
 - README, onboarding, and the competitive comparison describe this release, including PCM WAV+CUE and the separate Lidarr import state.
 
-[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.10.4...HEAD
+[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.12.3...HEAD
+[0.12.3]: https://github.com/marcatos/cuearr/compare/v0.12.2...v0.12.3
+[0.12.2]: https://github.com/marcatos/cuearr/compare/v0.12.1...v0.12.2
+[0.12.1]: https://github.com/marcatos/cuearr/compare/v0.12.0...v0.12.1
+[0.12.0]: https://github.com/marcatos/cuearr/compare/v0.11.0...v0.12.0
+[0.11.0]: https://github.com/marcatos/cuearr/compare/v0.10.4...v0.11.0
 [0.10.4]: https://github.com/marcatos/cuearr/compare/v0.10.3...v0.10.4
 [0.10.3]: https://github.com/marcatos/cuearr/compare/v0.10.2...v0.10.3
 [0.10.2]: https://github.com/marcatos/cuearr/compare/v0.10.1...v0.10.2

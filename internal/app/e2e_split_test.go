@@ -293,7 +293,7 @@ func assertExportedTags(t *testing.T, path string, want, absent []string) {
 	}
 }
 
-func TestE2E_RunJobTagsDiscFromSiblingFolderAndRefusesOtherDisc(t *testing.T) {
+func TestE2E_RunJobGroupsSiblingDiscFoldersIntoOneAlbum(t *testing.T) {
 	requireE2EExecutable(t, "shntool")
 	requireE2EExecutable(t, "metaflac")
 	requireE2EExecutable(t, "flac")
@@ -344,14 +344,43 @@ func TestE2E_RunJobTagsDiscFromSiblingFolderAndRefusesOtherDisc(t *testing.T) {
 	}
 	assertExportedTags(t, filepath.Join(first.OutDir, "1-02 - B.flac"),
 		[]string{"TRACKNUMBER=2", "TRACKTOTAL=2", "DISCNUMBER=1", "DISCTOTAL=2", "ALBUM=Box Set"}, nil)
-	// Disc 2 targets the same album folder: ErrDiscCollision keeps disc 1 intact.
+	disc1Before, err := os.Stat(filepath.Join(first.OutDir, "1-01 - A.flac"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Disc 2 targets the same album folder and joins it: disc 1 stays.
 	second := run("CD2")
-	if second.Status != domain.JobFailed || !strings.Contains(second.Error, app.ErrDiscCollision.Error()) {
-		t.Fatalf("disc 2 status=%q err=%q", second.Status, second.Error)
+	if second.Status != domain.JobCompleted {
+		t.Fatalf("disc 2 status=%q err=%q log=%q", second.Status, second.Error, second.Log)
 	}
-	if _, err := os.Stat(filepath.Join(first.OutDir, "1-01 - A.flac")); err != nil {
-		t.Fatalf("disc 1 track lost: %v", err)
+	if second.OutDir != first.OutDir {
+		t.Fatalf("disc 2 out dir=%q want %q", second.OutDir, first.OutDir)
 	}
+	if !strings.Contains(second.Log, "disc 2 joins the album folder; disc 1 already published there stays") {
+		t.Fatalf("log=%q", second.Log)
+	}
+	entries, err := os.ReadDir(first.OutDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, e := range entries {
+		if strings.HasSuffix(e.Name(), ".flac") {
+			names = append(names, e.Name())
+		}
+	}
+	sort.Strings(names)
+	if strings.Join(names, ",") != "1-01 - A.flac,1-02 - B.flac,2-01 - A.flac,2-02 - B.flac" {
+		t.Fatalf("files=%v", names)
+	}
+	disc1After, err := os.Stat(filepath.Join(first.OutDir, "1-01 - A.flac"))
+	if err != nil || !os.SameFile(disc1Before, disc1After) {
+		t.Fatalf("disc 1 track was rewritten instead of kept: %v", err)
+	}
+	assertExportedTags(t, filepath.Join(first.OutDir, "2-02 - B.flac"),
+		[]string{"TRACKNUMBER=2", "TRACKTOTAL=2", "DISCNUMBER=2", "DISCTOTAL=2", "ALBUM=Box Set"}, nil)
+	assertExportedTags(t, filepath.Join(first.OutDir, "1-02 - B.flac"),
+		[]string{"DISCNUMBER=1", "DISCTOTAL=2"}, nil)
 }
 
 func TestE2E_RunJobEncodesSingleTrackFiles(t *testing.T) {

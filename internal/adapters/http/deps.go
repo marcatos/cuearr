@@ -24,7 +24,9 @@ type Deps struct {
 	CheckSQLite     func(ctx context.Context) error
 	CheckShntool    func(ctx context.Context) error
 	CheckMetaflac   func(ctx context.Context) error
-	TestLidarr      func(ctx context.Context, url, apiKey string) error
+	// TestLidarr checks a Lidarr URL and API key and returns the Lidarr
+	// version (empty when Lidarr did not report one).
+	TestLidarr func(ctx context.Context, url, apiKey string) (string, error)
 	// TestJellyfin checks a Jellyfin URL and API key and returns a short
 	// server description ("name version") for the Settings page.
 	TestJellyfin func(ctx context.Context, url, apiKey string) (string, error)

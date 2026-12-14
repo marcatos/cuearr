@@ -581,6 +581,16 @@ func (s *Server) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	settings.Auth = existing.Auth
+	if body.WatchDirs == nil {
+		// watch_dirs omitted (or null): keep what is running instead of
+		// silently turning the watcher off. With nothing stored yet that is the
+		// CUEARR_WATCH_DIRS / YAML list GET already reports. An explicit []
+		// still clears the list.
+		settings.WatchDirs = append([]string(nil), existing.WatchDirs...)
+		if len(settings.WatchDirs) == 0 {
+			settings.WatchDirs = append([]string(nil), s.deps.WatchDirs...)
+		}
+	}
 	settings.LidarrAPIKey = existing.LidarrAPIKey
 	if body.LidarrAPIKey != "" {
 		settings.LidarrAPIKey = body.LidarrAPIKey
@@ -689,11 +699,18 @@ func (s *Server) handleLidarrTest(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "Set the Lidarr URL and API key, save, then test again."})
 		return
 	}
-	if err := s.deps.TestLidarr(r.Context(), settings.LidarrURL, settings.LidarrAPIKey); err != nil {
+	version, err := s.deps.TestLidarr(r.Context(), settings.LidarrURL, settings.LidarrAPIKey)
+	if err != nil {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Lidarr accepted the API key."})
+	message := "Lidarr accepted the API key."
+	resp := map[string]any{"ok": true, "message": message}
+	if version != "" {
+		resp["message"] = "Lidarr accepted the API key (Lidarr " + version + ")."
+		resp["version"] = version
+	}
+	writeJSON(w, http.StatusOK, resp)
 }
 
 func (s *Server) handleJellyfinTest(w http.ResponseWriter, r *http.Request) {

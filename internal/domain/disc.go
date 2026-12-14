@@ -55,7 +55,22 @@ func DetectDiscMarker(s string) (disc, total int, ok bool) {
 // same disc only fills a missing disc total. Scanner, "cuearr check" and the
 // tagger all load sheets through this so file names, the disc-collision check
 // and DISCNUMBER tags agree.
+//
+// When the sheet ends up with exactly one disc number, a disc marker for that
+// same disc at the end of the album TITLE ("Album (CD2)", "Album - Disc 2 of
+// 3", "Album [Disk 2]") is dropped from the title, so every disc of a box set
+// gets the same ALBUM tag and the same "Artist - Album (Year)" folder.
 func (s CueSheet) WithDiscHint(cuePath string) CueSheet {
+	out := s.withDiscNumbers(cuePath)
+	if discs := sheetDiscNumbers(out); len(discs) == 1 {
+		if title, ok := StripAlbumDiscMarker(out.Title, discs[0]); ok {
+			out.Title = title
+		}
+	}
+	return out
+}
+
+func (s CueSheet) withDiscNumbers(cuePath string) CueSheet {
 	if len(s.Tracks) == 0 {
 		return s
 	}
@@ -104,6 +119,38 @@ func (s CueSheet) WithDiscHint(cuePath string) CueSheet {
 		out.DiscTotal = total
 	}
 	return out
+}
+
+// titleDiscSuffix matches a disc marker at the very end of an album title,
+// optionally in brackets and after a separator: "Album (CD2)", "Album - Disc 2",
+// "Album [Disc 2 of 3]", "Album, CD 2/3", "Album CD2".
+var titleDiscSuffix = regexp.MustCompile(`(?i)^(.*?)([\s,;:\-–—]*)([(\[{]?)\s*(?:cd|disc|disk)[ _.\-]*(\d{1,2})(?:\s*(?:of|/)\s*\d{1,2})?\s*([)\]}]?)\s*$`)
+
+// StripAlbumDiscMarker removes a trailing marker for disc from an album title.
+// It returns false, and the title unchanged, when the title has no trailing
+// marker, the marker names another disc, the marker is glued to a word
+// ("AlbumCD2"), its brackets do not pair up, or nothing would be left.
+func StripAlbumDiscMarker(title string, disc int) (string, bool) {
+	m := titleDiscSuffix.FindStringSubmatch(title)
+	if m == nil {
+		return title, false
+	}
+	base, sep, open, num, closing := m[1], m[2], m[3], m[4], m[5]
+	if n, _ := strconv.Atoi(num); n != disc || n < 1 {
+		return title, false
+	}
+	pairs := map[string]string{"(": ")", "[": "]", "{": "}"}
+	if open != "" && closing != pairs[open] || open == "" && closing != "" {
+		return title, false
+	}
+	if sep == "" && open == "" {
+		return title, false
+	}
+	base = strings.TrimRight(base, " \t,;:-–—")
+	if strings.TrimSpace(base) == "" {
+		return title, false
+	}
+	return base, true
 }
 
 func sheetDiscNumbers(s CueSheet) []int {

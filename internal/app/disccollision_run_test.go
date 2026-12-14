@@ -13,9 +13,10 @@ import (
 	"github.com/marcatos/cuearr/internal/ports"
 )
 
-// Disc 2 in a sibling CD2/ folder must not replace disc 1 that another job
-// already published into the same "Artist - Album (Year)" folder.
-func TestRunJob_SiblingDiscFolderDoesNotReplacePublishedDisc(t *testing.T) {
+// Disc 2 of a 2-disc set in a sibling CD2/ folder must not join (or replace)
+// disc 1 of a 3-disc set that another job already published into the same
+// "Artist - Album (Year)" folder: the job fails before the split.
+func TestRunJob_SiblingDiscOfOtherBoxSetDoesNotTouchPublishedDisc(t *testing.T) {
 	ctx := context.Background()
 	out := t.TempDir()
 	final := filepath.Join(out, "Cuearr - Double (2020)")
@@ -26,7 +27,7 @@ func TestRunJob_SiblingDiscFolderDoesNotReplacePublishedDisc(t *testing.T) {
 	if err := os.WriteFile(disc1, []byte("disc one"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	manifest := `{"job_id":"job-cd1","files":["1-01 - Song.flac"]}`
+	manifest := `{"job_id":"job-cd1","files":["1-01 - Song.flac"],"disc_total":3}`
 	if err := os.WriteFile(filepath.Join(final, ".cuearr-publication.json"), []byte(manifest), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +39,7 @@ func TestRunJob_SiblingDiscFolderDoesNotReplacePublishedDisc(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(album, "album.wav"), classicWAV(48000, 1, 16, 2), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cue := "REM DATE 2020\nPERFORMER \"Cuearr\"\nTITLE \"Double\"\nREM DISCNUMBER 2\nFILE \"album.wav\" WAVE\n" +
+	cue := "REM DATE 2020\nPERFORMER \"Cuearr\"\nTITLE \"Double\"\nREM DISCNUMBER 2\nREM TOTALDISCS 2\nFILE \"album.wav\" WAVE\n" +
 		"  TRACK 01 AUDIO\n    TITLE \"Song\"\n    INDEX 01 00:00:00\n"
 	job := domain.Job{
 		ID: "job-cd2", Fingerprint: "fp-cd2",
