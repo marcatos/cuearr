@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`ErrDiscCollision` is narrower:** it now refuses a sibling disc only when the published discs and the incoming sheet disagree on the disc total (or a disc number is beyond it), and still fails before the split without touching the published discs.
 
 ### Documentation
-- **7-day soak started (#39):** `scripts/soak.sh 168h` and the published `ghcr.io/marcatos/cuearr:v0.12.3` container ran on a dedicated test container from 2026-12-12 22:33 CET. A crash of the test host stopped it on 2026-12-14 around 04:05 CET (about 29.5 h in, with no Cuearr fault seen), so the 7-day run has to be restarted; the results go in `docs/soak-<date>.md`.
+- **7-day soak (#39):** `scripts/soak.sh 168h` and the published `ghcr.io/marcatos/cuearr:v0.12.3` container started on a dedicated test container on 2026-12-12 22:33 CET. A power outage interrupted it on 2026-12-14 after about 29.5 h with 0 failures; it was restarted from zero the same day (2026-12-14 10:45 CET) on v0.12.3, and the new 7-day run ends around 2026-12-21 10:46 CET. The results go in `docs/soak-<date>.md`.
 - **Lidarr queue poller live proof (#43):** `docs/lidarr-queue-proof-2026-12-12.md` records a real Transmission download that Lidarr 3.1.6 left in `importPending` then `importFailed`; the poller enqueued it once, split it and Lidarr imported the 4 tracks, with no webhook configured. README notes that Lidarr keeps its own `importFailed` queue item afterwards.
 
 ### Dependencies
