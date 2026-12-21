@@ -36,9 +36,9 @@ Project Status: **Todo** = active ready · **Blocked** = waiting on dependency �
 
 ## Active priorities (now)
 
-**B7 — v1.0 production readiness & distribution** (code complete, shipped in v0.12.0; two manual gates left before `v1.0.0`):
+**B7 — v1.0 production readiness & distribution** (complete, shipped in `v1.0.0`):
 
-1. [#39](https://github.com/marcatos/cuearr/issues/39) upgrade and compatibility gate — **in CI**: a fixture per released schema restored and migrated (`testdata/schemas/`), the [v1 compatibility contract](compatibility.md), the [soak harness](soak.md) fast mode. **Left:** the 7-day soak on a test host — **running** since 2026-12-12 22:39 CET on a dedicated test container (`scripts/soak.sh 168h` + the published `v0.12.3` image), due 2026-12-19.
+1. [#39](https://github.com/marcatos/cuearr/issues/39) upgrade and compatibility gate — **in CI**: a fixture per released schema restored and migrated (`testdata/schemas/`), the [v1 compatibility contract](compatibility.md), the [soak harness](soak.md) fast mode. **Done:** 7-day soak recorded in [soak-2026-12-21.md](soak-2026-12-21.md) (plus 48h `v0.13.0` verification soak and live multi-disc Lidarr proof).
 2. ~~[#40](https://github.com/marcatos/cuearr/issues/40) declared corpus of ≥50 synthetic cases with a pass-rate report~~ — **done in v0.11.0**: 83 cases (91 on `main` with the embedded-CUE cases), CI job `corpus` gates zero false `completed` and ≥95% ([report](corpus-report.md)).
 3. ~~[#41](https://github.com/marcatos/cuearr/issues/41) supported Go toolchain, digest-pinned bases, SBOM/provenance, `govulncheck`~~ — **done in v0.11.0**: Go 1.27.5 from `go.mod`, digest-pinned trixie bases with Dependabot, `govulncheck` clean, SBOM + provenance + GitHub attestations ([releasing](releasing.md#supply-chain-sbom-and-provenance)).
 4. [#42](https://github.com/marcatos/cuearr/issues/42) Unraid Community Applications — **template validated in CI** with a [submission checklist](unraid-ca-submission.md). **Left:** the CA submission and one install from CA.

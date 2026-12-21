@@ -7,10 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-21
+
 ### Fixed
 - **Multi-disc Lidarr import waits for the last disc:** Lidarr refuses a single disc of a multi-disc release ("Has missing tracks"), so the first disc of a grouped box set used to end `import_status=failed` even though Lidarr imported its tracks with the last disc, and the safety-net poller kept re-sending it. Automatic import requests (after a split, the poller, publication recovery) for an album folder whose manifest still lacks discs are now `skipped` with "waiting for disc N of M…". When the complete folder is imported, the other disc jobs in the manifest are marked `imported` too. **Retry Lidarr import** still sends the folder as it is.
 
 ### Documentation
+- **v1.0.0 soak gate (#39):** `docs/soak-2026-12-21.md` records the 7-day container soak (504 albums / 505 jobs, 0 damaged originals, 0 unexpected restarts, daily backups verified), the Go soak harness (113h 22m, 309,250 albums, 0 failures; OOM tracked post-v1 in #59) and the 48-hour `v0.13.0` verification soak (151,087 albums, 0 failed, mid-split kill recovered).
 - **Live multi-disc Lidarr proof (B10 #1):** `docs/lidarr-multidisc-proof-2026-12-14.md`: Lidarr 3.1.6 imported a CD1/CD2 box set grouped by v0.13.0 as one 26-track album, with `DISCNUMBER`/`DISCTOTAL` tags. A re-rip of disc 1 left the disc 2 files byte-identical (same inodes), and Lidarr replaced the album on the next full import.
 
 ## [0.13.0] - 2026-12-14
@@ -295,7 +298,8 @@ These are the behavior changes an existing install must notice.
 
 - README, onboarding, and the competitive comparison describe this release, including PCM WAV+CUE and the separate Lidarr import state.
 
-[Unreleased]: https://github.com/marcatos/cuearr/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/marcatos/cuearr/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/marcatos/cuearr/compare/v0.13.0...v1.0.0
 [0.13.0]: https://github.com/marcatos/cuearr/compare/v0.12.3...v0.13.0
 [0.12.3]: https://github.com/marcatos/cuearr/compare/v0.12.2...v0.12.3
 [0.12.2]: https://github.com/marcatos/cuearr/compare/v0.12.1...v0.12.2
