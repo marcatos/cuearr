@@ -23,7 +23,7 @@ Cuearr reads an embedded sheet only when the folder has **no** `.cue` file and e
 |---|---|
 | permission / read-only | Fix ownership on the source and on the output directory, then retry. |
 | no space | Free space on the output volume, then retry. |
-| multiple CUE | Leave one `.cue` in the album folder. |
+| multiple CUE | Enable Prefer FLAC CUE for matching FLAC/WAV alternatives, or leave one `.cue` in the album folder. |
 | image file not found | Copy every audio file named in the CUE into that folder. |
 | duration / track count | The image and the CUE are not the same album, or the indexes do not match the audio length. |
 | single-track image | Cuearr encodes that image with `flac` instead of asking shntool to cut a single index at `00:00:00`. Install `flac` and retry if the encoder is missing. |

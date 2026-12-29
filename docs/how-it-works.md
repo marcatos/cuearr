@@ -1,5 +1,7 @@
 # How Cuearr works
 
+**Prefer FLAC CUE** optionally resolves a unique FLAC sheet with matching WAV alternatives; other ambiguities remain rejected. Use `cuearr check --prefer-flac-cue <album-folder>` to preview this option.
+
 What Cuearr does with an album, what `completed` guarantees, and the facts behind auth and configuration. Options are listed in [settings](settings.md).
 
 ## What it does

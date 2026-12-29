@@ -98,6 +98,11 @@ func BuildSplitPlan(dir string, sheet CueSheet, entries []DirEntry) (SplitPlan, 
 		return SplitPlan{}, err
 	}
 
+	return BuildSplitPlanForCue(dir, cueName, sheet, entries)
+}
+
+// BuildSplitPlanForCue builds a plan for an explicitly selected CUE.
+func BuildSplitPlanForCue(dir, cueName string, sheet CueSheet, entries []DirEntry) (SplitPlan, error) {
 	imageNames := sheet.ImageNames()
 	if len(imageNames) == 0 {
 		if name := pickSingleAudio(entries); name != "" {

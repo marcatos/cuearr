@@ -2,10 +2,13 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	fsadapter "github.com/marcatos/cuearr/internal/adapters/fs"
@@ -19,6 +22,19 @@ func DetectAlbum(
 	listDir func(string) ([]domain.DirEntry, error),
 	statFile func(string) (domain.FileStat, error),
 	hashFile func(string) (string, error),
+) (domain.SplitPlan, error) {
+	return DetectAlbumWithPreference(ctx, dir, readFile, listDir, statFile, hashFile, false)
+}
+
+// DetectAlbumWithPreference optionally resolves alternate WAV/FLAC sheets.
+func DetectAlbumWithPreference(
+	ctx context.Context,
+	dir string,
+	readFile func(string) ([]byte, error),
+	listDir func(string) ([]domain.DirEntry, error),
+	statFile func(string) (domain.FileStat, error),
+	hashFile func(string) (string, error),
+	preferFLAC bool,
 ) (domain.SplitPlan, error) {
 	if err := ctx.Err(); err != nil {
 		return domain.SplitPlan{}, err
@@ -36,6 +52,9 @@ func DetectAlbum(
 	}
 
 	cueName, err := domain.PickSingleCueFile(entries)
+	if preferFLAC && errors.Is(err, domain.ErrAmbiguousCue) {
+		cueName, err = pickFLACAlternate(dir, entries, readFile)
+	}
 	if err != nil {
 		return domain.SplitPlan{}, err
 	}
@@ -55,7 +74,7 @@ func DetectAlbum(
 	}
 	sheet = sheet.WithDiscHint(cuePath)
 
-	plan, err := domain.BuildSplitPlan(dir, sheet, entries)
+	plan, err := domain.BuildSplitPlanForCue(dir, cueName, sheet, entries)
 	if err != nil {
 		return domain.SplitPlan{}, err
 	}
@@ -77,6 +96,63 @@ func DetectAlbum(
 	}
 	plan.Fingerprint = domain.FingerprintAlbum(plan.CuePath, cueBytes, images)
 	return plan, nil
+}
+
+// pickFLACAlternate resolves only a unique FLAC sheet accompanied by WAV
+// alternatives for the same image basenames. Other ambiguities stay rejected.
+func pickFLACAlternate(dir string, entries []domain.DirEntry, readFile func(string) ([]byte, error)) (string, error) {
+	var preferred string
+	var flacStems []string
+	var wavStems [][]string
+	for _, entry := range entries {
+		if !strings.EqualFold(filepath.Ext(entry.Name), ".cue") {
+			continue
+		}
+		if domain.SafeImageName(entry.Name) != nil {
+			return "", domain.ErrAmbiguousCue
+		}
+		data, err := readFile(filepath.Join(dir, entry.Name))
+		if err != nil {
+			return "", domain.ErrAmbiguousCue
+		}
+		sheet, err := domain.ParseCue(data)
+		if err != nil || len(sheet.Tracks) == 0 || len(sheet.Files) == 0 {
+			return "", domain.ErrAmbiguousCue
+		}
+		ext := strings.ToLower(filepath.Ext(sheet.Files[0].Name))
+		var stems []string
+		for _, file := range sheet.Files {
+			if domain.SafeImageName(file.Name) != nil || len(file.Tracks) == 0 ||
+				!strings.EqualFold(filepath.Ext(file.Name), ext) {
+				return "", domain.ErrAmbiguousCue
+			}
+			stems = append(stems, strings.ToLower(strings.TrimSuffix(file.Name, filepath.Ext(file.Name))))
+		}
+		switch ext {
+		case ".flac":
+			if preferred != "" {
+				return "", domain.ErrAmbiguousCue
+			}
+			if _, err := domain.BuildSplitPlanForCue(dir, entry.Name, sheet, entries); err != nil {
+				return "", domain.ErrAmbiguousCue
+			}
+			preferred, flacStems = entry.Name, stems
+		case ".wav":
+			wavStems = append(wavStems, stems)
+		default:
+			return "", domain.ErrAmbiguousCue
+		}
+	}
+	if preferred == "" || len(wavStems) == 0 {
+		return "", domain.ErrAmbiguousCue
+	}
+	for _, stems := range wavStems {
+		if !slices.Equal(stems, flacStems) {
+			return "", domain.ErrAmbiguousCue
+		}
+	}
+	slog.Default().Info("preferred FLAC CUE over alternate WAV sheets", "dir", dir, "cue", preferred)
+	return preferred, nil
 }
 
 func statImageFile(path string) (domain.FileStat, error) {

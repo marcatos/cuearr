@@ -158,7 +158,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, scanAll fun
 
 	scanCtx := func(c context.Context, dir string) {
 		settings, _ := runtimeCfg.Snapshot()
-		_, created, scanErr := app.ScanDir(c, dir, store, settings.Engine, os.ReadFile, listDirEntries)
+		_, created, scanErr := app.ScanDirWithPreference(c, dir, store, settings.Engine, os.ReadFile, listDirEntries, settings.PreferFLACCue)
 		if scanErr != nil {
 			if errors.Is(scanErr, domain.ErrImageNotFound) {
 				log.Debug("scan skipped", "dir", dir, "reason", scanErr.Error())
@@ -232,7 +232,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, scanAll fun
 		Reader: lidarrClient,
 		Enqueue: func(c context.Context, dir string) (domain.Job, bool, error) {
 			settings, _ := runtimeCfg.Snapshot()
-			return app.ScanDir(c, dir, store, settings.Engine, os.ReadFile, listDirEntries)
+			return app.ScanDirWithPreference(c, dir, store, settings.Engine, os.ReadFile, listDirEntries, settings.PreferFLACCue)
 		},
 		Log: log,
 	}
@@ -295,7 +295,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, scanAll fun
 		},
 		CreateJob: func(c context.Context, path string) (domain.Job, bool, error) {
 			settings, _ := runtimeCfg.Snapshot()
-			return app.ScanDir(c, path, store, settings.Engine, os.ReadFile, listDirEntries)
+			return app.ScanDirWithPreference(c, path, store, settings.Engine, os.ReadFile, listDirEntries, settings.PreferFLACCue)
 		},
 		RequestImport: func(c context.Context, jobID string) (domain.Job, error) {
 			settings, _ := runtimeCfg.Snapshot()

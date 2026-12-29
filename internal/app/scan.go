@@ -32,7 +32,12 @@ func ScanDir(
 	readFile func(string) ([]byte, error),
 	listDir func(string) ([]domain.DirEntry, error),
 ) (domain.Job, bool, error) {
-	plan, err := DetectAlbum(ctx, dir, readFile, listDir, nil, nil)
+	return ScanDirWithPreference(ctx, dir, store, engine, readFile, listDir, false)
+}
+
+// ScanDirWithPreference applies the same optional CUE preference to all scan sources.
+func ScanDirWithPreference(ctx context.Context, dir string, store ports.JobStore, engine string, readFile func(string) ([]byte, error), listDir func(string) ([]domain.DirEntry, error), preferFLAC bool) (domain.Job, bool, error) {
+	plan, err := DetectAlbumWithPreference(ctx, dir, readFile, listDir, nil, nil, preferFLAC)
 	if err != nil {
 		return domain.Job{}, false, err
 	}

@@ -82,6 +82,7 @@ type settingsJSON struct {
 	NavidromeUsername       string               `json:"navidrome_username"`
 	NavidromePasswordSet    bool                 `json:"navidrome_password_set"`
 	CopySidecarAssets       bool                 `json:"copy_sidecar_assets"`
+	PreferFLACCue           bool                 `json:"prefer_flac_cue"`
 	LidarrURL               string               `json:"lidarr_url"`
 	LidarrAPIKey            string               `json:"lidarr_api_key"`
 	LidarrAPIKeySet         bool                 `json:"lidarr_api_key_set"`
@@ -123,6 +124,7 @@ type settingsPutJSON struct {
 	NavidromeUsername       string               `json:"navidrome_username"`
 	NavidromePassword       string               `json:"navidrome_password"`
 	CopySidecarAssets       bool                 `json:"copy_sidecar_assets"`
+	PreferFLACCue           bool                 `json:"prefer_flac_cue"`
 	LidarrURL               string               `json:"lidarr_url"`
 	LidarrAPIKey            string               `json:"lidarr_api_key"`
 	LidarrImportEnabled     bool                 `json:"lidarr_import_enabled"`
@@ -203,6 +205,7 @@ func settingsToJSON(s domain.Settings) settingsJSON {
 		NavidromeUsername:       s.NavidromeUsername,
 		NavidromePasswordSet:    s.NavidromePassword != "",
 		CopySidecarAssets:       s.CopySidecarAssets,
+		PreferFLACCue:           s.PreferFLACCue,
 		LidarrURL:               s.LidarrURL,
 		LidarrAPIKey:            "",
 		LidarrAPIKeySet:         s.LidarrAPIKey != "",
@@ -566,6 +569,7 @@ func (s *Server) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 		NavidromeURL:               strings.TrimSpace(body.NavidromeURL),
 		NavidromeUsername:          strings.TrimSpace(body.NavidromeUsername),
 		CopySidecarAssets:          body.CopySidecarAssets,
+		PreferFLACCue:              body.PreferFLACCue,
 		LidarrURL:                  body.LidarrURL,
 		LidarrImportEnabled:        body.LidarrImportEnabled,
 		LidarrPathMap:              append([]domain.PathMapRule(nil), body.LidarrPathMap...),
