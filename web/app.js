@@ -592,7 +592,11 @@
       '<div class="checkbox-row"><input type="checkbox" name="copy_sidecar_assets" id="copy_sidecar_assets"' +
       (s.copy_sidecar_assets ? " checked" : "") +
       ' /><label for="copy_sidecar_assets">Copy sidecar artwork and rip logs</label></div>' +
-      '<p class="muted">Off by default; copies cover/folder artwork and rip logs into published album folders. Only cover, folder, front and album .jpg/.png (up to 25 MiB) and *.log / *.accurip (up to 5 MiB) from the album folder itself; symlinks, hidden files and subfolders are never copied.</p>' +
+      '<p class="muted">Off by default; copies cover/folder artwork and rip logs into published album folders. Only cover, folder, front and album .jpg/.png (up to 25 MiB) and *.log / *.accurip (up to 5 MiB) from the album folder itself; symlinks and hidden files are never copied. Subfolders require the option below.</p>' +
+      '<div class="checkbox-row"><input type="checkbox" name="copy_artwork_dirs" id="copy_artwork_dirs"' +
+      (s.copy_artwork_dirs ? " checked" : "") +
+      ' /><label for="copy_artwork_dirs">Include artwork directories</label></div>' +
+      '<p class="muted">Requires sidecar copying. Includes JPEG, PNG, TIFF and PDF files in Artwork, Art, Scans, Covers or Booklet folders. Existing size and count limits apply.</p>' +
       "<h2>Notifications</h2>" +
       '<div class="form-row"><label for="webhook_url">Webhook URL (empty disables it)</label><input type="url" id="webhook_url" name="webhook_url" value="' +
       esc(s.webhook_url || "") +
@@ -783,6 +787,7 @@
         min_free_mb: parseInt(f.min_free_mb.value, 10) || 256,
         metrics_enabled: f.metrics_enabled.checked,
         copy_sidecar_assets: !!(f.copy_sidecar_assets && f.copy_sidecar_assets.checked),
+        copy_artwork_dirs: !!(f.copy_artwork_dirs && f.copy_artwork_dirs.checked),
         trusted_proxies: f.trusted_proxies.value.split("\n").map(function (line) {
           return line.trim();
         }).filter(Boolean),

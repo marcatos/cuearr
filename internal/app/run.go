@@ -196,7 +196,7 @@ func (r JobRunner) stageSidecars(job domain.Job, staging string, tracks []string
 	for _, t := range tracks {
 		reserved = append(reserved, filepath.Base(t))
 	}
-	res, err := StageSidecars(filepath.Dir(job.ImagePath), staging, reserved)
+	res, err := StageSidecarsWithArtwork(filepath.Dir(job.ImagePath), staging, reserved, r.Settings().CopyArtworkDirs)
 	if err != nil {
 		log.Warn("sidecar copy skipped", "job_id", job.ID, "error", err.Error())
 		return SidecarResult{Skipped: []SidecarSkip{{Name: filepath.Base(filepath.Dir(job.ImagePath)), Reason: "source folder unreadable"}}}

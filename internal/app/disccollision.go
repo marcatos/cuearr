@@ -228,20 +228,43 @@ func joinPublishedDiscs(finalOut, publishDir string, incoming map[int]bool) (joi
 		out.Discs = append(out.Discs, d)
 	}
 	for _, name := range manifest.Sidecars {
-		if filepath.Base(name) != name || name == publicationFile {
+		if !sidecarPath(name) || name == publicationFile {
 			continue
 		}
 		src := filepath.Join(finalOut, name)
-		info, err := os.Lstat(src)
-		if err != nil || !info.Mode().IsRegular() {
-			continue
-		}
 		dst := filepath.Join(publishDir, name)
 		if _, err := os.Lstat(dst); err == nil {
 			continue
 		}
-		if err := linkOrCopy(src, dst); err != nil {
-			return joinedPublication{}, fmt.Errorf("keep sidecar %q: %w", name, err)
+		if filepath.Base(name) != name {
+			// A published manifest is not trusted to read outside finalOut.
+			root, err := os.OpenRoot(finalOut)
+			if err != nil {
+				return joinedPublication{}, err
+			}
+			info, err := root.Lstat(name)
+			limit, signature, badSignature := sidecarRule(name)
+			if err != nil || !info.Mode().IsRegular() || limit == 0 || info.Size() > limit {
+				root.Close()
+				continue
+			}
+			if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+				root.Close()
+				return joinedPublication{}, err
+			}
+			reason := copySidecar(root, name, dst, info, limit, signature, badSignature)
+			root.Close()
+			if reason != "" {
+				return joinedPublication{}, fmt.Errorf("keep sidecar %q: %s", name, reason)
+			}
+		} else {
+			info, err := os.Lstat(src)
+			if err != nil || !info.Mode().IsRegular() {
+				continue
+			}
+			if err := linkOrCopy(src, dst); err != nil {
+				return joinedPublication{}, fmt.Errorf("keep sidecar %q: %w", name, err)
+			}
 		}
 		out.Sidecars = append(out.Sidecars, name)
 	}

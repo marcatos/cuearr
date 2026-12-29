@@ -97,7 +97,9 @@ type Settings struct {
 	// .jpg/.png) and rip logs (*.log, *.accurip) from the source folder into
 	// the published album folder. Off by default.
 	CopySidecarAssets bool
-	Auth              AuthSettings
+	// CopyArtworkDirs includes allowlisted artwork folders. Off by default.
+	CopyArtworkDirs bool
+	Auth            AuthSettings
 }
 
 func (s Settings) CommandTimeoutSeconds() int {

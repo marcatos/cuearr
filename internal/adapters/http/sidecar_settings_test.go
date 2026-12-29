@@ -28,19 +28,19 @@ func TestSidecarSettingDefaultsOffAndRoundTrips(t *testing.T) {
 		out, _ := io.ReadAll(resp.Body)
 		return resp.StatusCode, string(out)
 	}
-	if _, got := call(http.MethodGet, ""); !strings.Contains(got, `"copy_sidecar_assets":false`) {
+	if _, got := call(http.MethodGet, ""); !strings.Contains(got, `"copy_sidecar_assets":false`) || !strings.Contains(got, `"copy_artwork_dirs":false`) {
 		t.Fatalf("default GET: %s", got)
 	}
-	if code, body := call(http.MethodPut, `{"engine":"shntool","copy_sidecar_assets":true}`); code != http.StatusOK {
+	if code, body := call(http.MethodPut, `{"engine":"shntool","copy_sidecar_assets":true,"copy_artwork_dirs":true}`); code != http.StatusOK {
 		t.Fatalf("put=%d %s", code, body)
 	}
-	if !settings.s.CopySidecarAssets {
+	if !settings.s.CopySidecarAssets || !settings.s.CopyArtworkDirs {
 		t.Fatal("copy_sidecar_assets not stored")
 	}
-	if _, got := call(http.MethodGet, ""); !strings.Contains(got, `"copy_sidecar_assets":true`) {
+	if _, got := call(http.MethodGet, ""); !strings.Contains(got, `"copy_sidecar_assets":true`) || !strings.Contains(got, `"copy_artwork_dirs":true`) {
 		t.Fatalf("GET after enable: %s", got)
 	}
-	if code, _ := call(http.MethodPut, `{"engine":"shntool"}`); code != http.StatusOK || settings.s.CopySidecarAssets {
+	if code, _ := call(http.MethodPut, `{"engine":"shntool"}`); code != http.StatusOK || settings.s.CopySidecarAssets || settings.s.CopyArtworkDirs {
 		t.Fatal("omitting the field must turn the copy off")
 	}
 }

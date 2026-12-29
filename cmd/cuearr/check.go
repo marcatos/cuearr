@@ -92,8 +92,9 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 	asJSON := fs.Bool("json", false, "print the report as JSON")
 	pregap := fs.String("pregap", domain.PregapDrop, "pregap mode to preview: drop or keep")
 	out := fs.String("out", "", "output root to preview the published folder and check disc collisions (read only)")
+	artworkDirs := fs.Bool("artwork-dirs", false, "preview recognized artwork folders")
 	fs.Usage = func() {
-		fmt.Fprintln(stderr, "usage: cuearr check [--json] [--pregap drop|keep] [--out DIR] <album-folder|album.cue|album.flac|album.wv>")
+		fmt.Fprintln(stderr, "usage: cuearr check [--json] [--pregap drop|keep] [--out DIR] [--artwork-dirs] <album-folder|album.cue|album.flac|album.wv>")
 		fs.PrintDefaults()
 	}
 	// Accept flags after the path too: "cuearr check /watch/x --json".
@@ -123,7 +124,7 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 	// Detection logs at info level; check prints its own report instead.
 	prev := slog.Default()
 	slog.SetDefault(slog.New(slog.NewTextHandler(io.Discard, nil)))
-	report := CheckAlbum(context.Background(), positional[0], *pregap, *out)
+	report := checkAlbumWithOptions(context.Background(), positional[0], *pregap, *out, *artworkDirs)
 	slog.SetDefault(prev)
 	if *asJSON {
 		enc := json.NewEncoder(stdout)
@@ -141,6 +142,10 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 // CheckAlbum inspects one album folder the way the scanner and worker would,
 // strictly read-only.
 func CheckAlbum(ctx context.Context, target, pregap, outRoot string) CheckReport {
+	return checkAlbumWithOptions(ctx, target, pregap, outRoot, false)
+}
+
+func checkAlbumWithOptions(ctx context.Context, target, pregap, outRoot string, artworkDirs bool) CheckReport {
 	start := time.Now()
 	report := CheckReport{Path: target, Verdict: "rejected", Pregap: pregap}
 	defer func() { report.Duration = time.Since(start) }()
@@ -291,7 +296,7 @@ func CheckAlbum(ctx context.Context, target, pregap, outRoot string) CheckReport
 	for _, t := range report.Tracks {
 		reserved = append(reserved, t.File)
 	}
-	if side, err := app.PreviewSidecars(filepath.Dir(plan.CuePath), reserved); err != nil {
+	if side, err := app.PreviewSidecarsWithArtwork(filepath.Dir(plan.CuePath), reserved, artworkDirs); err != nil {
 		report.Warnings = append(report.Warnings, "sidecar preview: "+err.Error())
 	} else {
 		report.Sidecars = side.Copied

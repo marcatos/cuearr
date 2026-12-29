@@ -287,13 +287,16 @@ func moveTracks(staging, destDir string, files []string) error {
 func moveSidecars(res SidecarResult, destDir string) ([]string, error) {
 	var moved []string
 	for _, name := range res.Copied {
-		if filepath.Base(name) != name || name == publicationFile {
+		if !sidecarPath(name) || name == publicationFile {
 			continue
 		}
 		dst := filepath.Join(destDir, name)
 		if _, err := os.Lstat(dst); err == nil {
 			slog.Default().Warn("sidecar skipped: name already published", "name", name)
 			continue
+		}
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			return nil, err
 		}
 		if err := renamePath(filepath.Join(res.Dir, name), dst); err != nil {
 			return nil, err

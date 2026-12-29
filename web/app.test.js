@@ -206,7 +206,7 @@ test("settings submission preserves zero polling and sends connector values", as
   assert.match(browser.element("view").innerHTML, /id="lidarr_poll_interval_sec" name="lidarr_poll_interval_sec" value="0"/);
   const form = {};
   for (const name of ["watch_dirs", "out_dir", "in_place", "max_retries", "retry_backoff_sec", "min_free_mb",
-    "metrics_enabled", "copy_sidecar_assets", "trusted_proxies", "webhook_url", "webhook_secret", "plex_refresh_enabled", "plex_url", "plex_token", "plex_section", "plex_path_from", "plex_path_to", "jellyfin_refresh_enabled", "jellyfin_url", "jellyfin_api_key", "jellyfin_path_from", "jellyfin_path_to", "navidrome_refresh_enabled", "navidrome_url", "navidrome_username", "navidrome_password", "lidarr_url",
+    "metrics_enabled", "copy_sidecar_assets", "copy_artwork_dirs", "trusted_proxies", "webhook_url", "webhook_secret", "plex_refresh_enabled", "plex_url", "plex_token", "plex_section", "plex_path_from", "plex_path_to", "jellyfin_refresh_enabled", "jellyfin_url", "jellyfin_api_key", "jellyfin_path_from", "jellyfin_path_to", "navidrome_refresh_enabled", "navidrome_url", "navidrome_username", "navidrome_password", "lidarr_url",
     "lidarr_import_enabled", "lidarr_poll_interval_sec", "lidarr_queue_poll_interval_sec", "lidarr_command_timeout_sec", "lidarr_path_map", "keep_pregap", "oidc_domains",
     "browser_api_key", "oidc_enabled", "oidc_issuer", "oidc_client_id", "oidc_redirect_url",
     "password", "api_key", "oidc_client_secret", "lidarr_api_key"]) {
@@ -261,16 +261,18 @@ test("sidecar copy toggle is off by default, explained, and saved when ticked", 
   assert.match(html, /Off by default; copies cover\/folder artwork and rip logs into published album folders/);
   const form = {};
   for (const name of ["watch_dirs", "out_dir", "in_place", "max_retries", "retry_backoff_sec", "min_free_mb",
-    "metrics_enabled", "copy_sidecar_assets", "trusted_proxies", "webhook_url", "plex_refresh_enabled", "plex_url", "plex_token", "plex_section", "plex_path_from", "plex_path_to", "lidarr_url",
+    "metrics_enabled", "copy_sidecar_assets", "copy_artwork_dirs", "trusted_proxies", "webhook_url", "plex_refresh_enabled", "plex_url", "plex_token", "plex_section", "plex_path_from", "plex_path_to", "lidarr_url",
     "lidarr_import_enabled", "lidarr_poll_interval_sec", "lidarr_queue_poll_interval_sec", "lidarr_command_timeout_sec", "lidarr_path_map", "keep_pregap", "oidc_domains",
     "browser_api_key", "oidc_enabled", "oidc_issuer", "oidc_client_id", "oidc_redirect_url",
     "password", "api_key", "oidc_client_secret", "lidarr_api_key"]) {
     form[name] = { value: "", checked: false };
   }
   form.copy_sidecar_assets.checked = true;
+  form.copy_artwork_dirs.checked = true;
   const submit = browser.element("settings-form").onsubmit({ preventDefault() {}, target: form });
   const body = JSON.parse(browser.requests[1].options.body);
   assert.equal(body.copy_sidecar_assets, true);
+  assert.equal(body.copy_artwork_dirs, true);
   browser.respond(1, {});
   await submit;
 });
@@ -285,7 +287,7 @@ test("webhook secret is a write-only password field sent only when typed", async
   assert.match(html, /X-Cuearr-Signature: sha256=HMAC-SHA256/);
   const form = {};
   for (const name of ["watch_dirs", "out_dir", "in_place", "max_retries", "retry_backoff_sec", "min_free_mb",
-    "metrics_enabled", "copy_sidecar_assets", "trusted_proxies", "webhook_url", "webhook_secret", "plex_refresh_enabled", "plex_url", "plex_token", "plex_section", "plex_path_from", "plex_path_to", "lidarr_url",
+    "metrics_enabled", "copy_sidecar_assets", "copy_artwork_dirs", "trusted_proxies", "webhook_url", "webhook_secret", "plex_refresh_enabled", "plex_url", "plex_token", "plex_section", "plex_path_from", "plex_path_to", "lidarr_url",
     "lidarr_import_enabled", "lidarr_poll_interval_sec", "lidarr_queue_poll_interval_sec", "lidarr_command_timeout_sec", "lidarr_path_map", "keep_pregap", "oidc_domains",
     "browser_api_key", "oidc_enabled", "oidc_issuer", "oidc_client_id", "oidc_redirect_url",
     "password", "api_key", "oidc_client_secret", "lidarr_api_key"]) {
@@ -302,9 +304,10 @@ test("webhook secret is a write-only password field sent only when typed", async
 
 test("sidecar copy toggle renders checked when enabled", async function () {
   const browser = browserAt("#/settings");
-  browser.respond(0, { engine: "shntool", copy_sidecar_assets: true });
+  browser.respond(0, { engine: "shntool", copy_sidecar_assets: true, copy_artwork_dirs: true });
   await settle();
   assert.match(browser.element("view").innerHTML, /name="copy_sidecar_assets" id="copy_sidecar_assets" checked \/>/);
+  assert.match(browser.element("view").innerHTML, /name="copy_artwork_dirs" id="copy_artwork_dirs" checked \/>/);
 });
 
 test("empty queue explains the next step", async function () {
